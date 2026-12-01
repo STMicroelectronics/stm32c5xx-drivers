@@ -144,6 +144,7 @@ extern "C" {
 /** @defgroup RCC_LL_EC_HSIK HSI kernel clock out divider factor
   * @{
   */
+#define LL_RCC_HSIK_DIV_1__DEFAULT        0x00000000U                                                 /*!< HSI kernel clock divided by 1 (reset value) */
 #define LL_RCC_HSIK_DIV_1                 RCC_CR2_HSIKDIV_0                                           /*!< HSI kernel clock divided by 1   */
 #define LL_RCC_HSIK_DIV_1_5               RCC_CR2_HSIKDIV_1                                           /*!< HSI kernel clock divided by 1.5 */
 #define LL_RCC_HSIK_DIV_2                 (RCC_CR2_HSIKDIV_1 | RCC_CR2_HSIKDIV_0)                     /*!< HSI kernel clock divided by 2   */
@@ -166,6 +167,7 @@ extern "C" {
 /** @defgroup RCC_LL_EC_PSIK PSI kernel clock out divider factor
   * @{
   */
+#define LL_RCC_PSIK_DIV_1__DEFAULT        0x00000000U                                                 /*!< PSI kernel clock divided by 1 (reset value) */
 #define LL_RCC_PSIK_DIV_1                 RCC_CR2_PSIKDIV_0                                           /*!< PSI kernel clock divided by 1   */
 #define LL_RCC_PSIK_DIV_1_5               RCC_CR2_PSIKDIV_1                                           /*!< PSI kernel clock divided by 1.5 */
 #define LL_RCC_PSIK_DIV_2                 (RCC_CR2_PSIKDIV_1 | RCC_CR2_PSIKDIV_0)                     /*!< PSI kernel clock divided by 2   */
