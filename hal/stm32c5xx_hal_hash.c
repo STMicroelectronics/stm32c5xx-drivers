@@ -229,7 +229,7 @@ static hal_status_t HASH_ResumeDMA(hal_hash_handle_t *hhash);
 static void HASH_WriteKey(hal_hash_handle_t *hhash, const uint8_t *p_key, uint32_t key_size_byte);
 static void HASH_GetDigestMsg(const hal_hash_handle_t *hhash, uint8_t *p_msg_digest, uint8_t input_size_byte);
 static uint32_t HASH_GetDigestLength(hal_hash_algo_t algorithm);
-static hal_status_t HASH_WaitUntilTimeout(hal_hash_handle_t *hhash, uint32_t timeout_ms, uint32_t tick_start);
+static hal_status_t HASH_WaitUntilTimeout(const hal_hash_handle_t *hhash, uint32_t timeout_ms, uint32_t tick_start);
 static hal_status_t HASH_WaitOnFlag(hal_hash_handle_t *hhash, uint32_t flag, uint32_t flag_state,
                                     uint32_t timeout_ms);
 static void HASH_SetHMACMode(const hal_hash_handle_t *hhash, uint32_t key_size_bytes);
@@ -332,14 +332,14 @@ static void HASH_HMAC_SwitchToStep3(hal_hash_handle_t *hhash);
   * @{
 This section provides functions allowing to:
 - Initialize the HASH handle and associate it to a given HASH peripheral instance.
-- DeInitialize the HASH peripheral.
+- Deinitialize the HASH peripheral.
   */
 /**
   * @brief Initialize the selected HAL HASH handle and associate an HASH peripheral instance.
   * @param  hhash             Pointer to a hal_hash_handle_t structure.
   * @param  instance          HASH instance.
   * @retval HAL_INVALID_PARAM Invalid parameter.
-  * @retval HAL_OK            HASH handle has been correctly initialized.
+  * @retval HAL_OK            HASH handle is correctly initialized.
   */
 hal_status_t HAL_HASH_Init(hal_hash_handle_t *hhash, hal_hash_t instance)
 {
@@ -387,7 +387,7 @@ hal_status_t HAL_HASH_Init(hal_hash_handle_t *hhash, hal_hash_t instance)
 }
 
 /**
-  * @brief DeInitialize the HASH peripheral.
+  * @brief Deinitialize the HASH peripheral.
   * @param hhash Pointer to a hal_hash_handle_t structure.
   */
 void HAL_HASH_DeInit(hal_hash_handle_t *hhash)
@@ -426,7 +426,7 @@ This subsection provides a set of functions allowing to set and get the HASH con
   * @param  hhash             Pointer to a hal_hash_handle_t structure
   * @param  p_config          Pointer to a hal_hash_config_t structure that contains the configuration for HASH module.
   * @retval HAL_INVALID_PARAM Invalid parameter.
-  * @retval HAL_OK            HASH instance has been correctly configured.
+  * @retval HAL_OK            HASH instance is correctly configured.
   */
 hal_status_t HAL_HASH_SetConfig(hal_hash_handle_t *hhash, const hal_hash_config_t *p_config)
 {
@@ -2130,7 +2130,8 @@ hal_status_t HAL_HASH_Abort(hal_hash_handle_t *hhash, uint32_t timeout_ms)
   if (HASH_WaitUntilTimeout(hhash, timeout_ms, tick_start) != HAL_OK)
   {
     hhash->phase = HASH_PHASE_READY;
-    hhash->global_state = HAL_HASH_STATE_CONFIGURED;
+    hhash->global_state = ((is_hash_compute_active == 1U) || (is_hash_update_active == 1U)) ?
+                          HAL_HASH_STATE_CONFIGURED : HAL_HASH_HMAC_STATE_CONFIGURED;
     return HAL_TIMEOUT;
   }
 
@@ -2698,7 +2699,7 @@ hal_status_t HAL_HASH_ResumeComputation(hal_hash_handle_t *hhash)
   * @brief  Request suspension for hash interrupt mode processing update.
   * @param  hhash     Pointer to a hal_hash_handle_t structure.
   * @retval HAL_INVALID_PARAM        Invalid parameter.
-  * @retval HAL_ERROR An error has been occurred.
+  * @retval HAL_ERROR An error has occurred.
   * @retval HAL_OK    The HASH processing suspension is well requested.
   */
 hal_status_t HAL_HASH_RequestSuspendUpdate(hal_hash_handle_t *hhash)
@@ -2745,7 +2746,7 @@ hal_status_t HAL_HASH_RequestSuspendUpdate(hal_hash_handle_t *hhash)
   * @param hhash  Pointer to a hal_hash_handle_t structure.
   * @retval HAL_INVALID_PARAM Invalid parameter.
   * @retval HAL_BUSY          Process is already ongoing.
-  * @retval HAL_ERROR         An error has been occurred.
+  * @retval HAL_ERROR         An error has occurred.
   * @retval HAL_OK            HASH suspended processing is resumed.
   */
 hal_status_t HAL_HASH_ResumeUpdate(hal_hash_handle_t *hhash)
@@ -2790,6 +2791,7 @@ void HAL_HASH_SaveContext(hal_hash_handle_t *hhash, hal_hash_suspended_context_t
 {
   uint32_t csr_ptr;
   uint32_t csr_count = 0;
+  uint32_t remain_idx;
 
   ASSERT_DBG_PARAM(hhash != NULL);
   ASSERT_DBG_PARAM(p_context != NULL);
@@ -2844,14 +2846,20 @@ void HAL_HASH_SaveContext(hal_hash_handle_t *hhash, hal_hash_suspended_context_t
   p_context->input_size_byte         = hhash->input_size_byte;
   p_context->output_size_byte        = hhash->output_size_byte;
   p_context->digest_size_byte        = hhash->digest_size_byte;
+  p_context->block_size_byte         = hhash->block_size_byte;
   p_context->key_size_byte           = hhash->key_size_byte;
+  for (remain_idx = 0U; remain_idx < sizeof(p_context->remain_bytes); remain_idx++)
+  {
+    p_context->remain_bytes[remain_idx] = hhash->remain_bytes[remain_idx];
+  }
+  p_context->remain_bytes_number     = hhash->remain_bytes_number;
   p_context->phase                   = hhash->phase;
+  p_context->p_input_buff            = hhash->p_input_buff;
+  p_context->p_output_buff           = hhash->p_output_buff;
 #if defined (USE_HAL_HASH_REGISTER_CALLBACKS) && (USE_HAL_HASH_REGISTER_CALLBACKS == 1)
   p_context->p_abort_cplt_callback   = hhash->p_abort_cplt_callback;
   p_context->p_digest_cplt_callback  = hhash->p_digest_cplt_callback;
   p_context->p_error_callback        = hhash->p_error_callback;
-  p_context->p_input_buff            = hhash->p_input_buff;
-  p_context->p_output_buff           = hhash->p_output_buff;
   p_context->p_input_cplt_callback   = hhash->p_input_cplt_callback;
   p_context->p_suspend_cplt_callback = hhash->p_suspend_cplt_callback;
 #endif /* USE_HAL_HASH_REGISTER_CALLBACKS */
@@ -2876,6 +2884,7 @@ void HAL_HASH_RestoreContext(hal_hash_handle_t *hhash, const hal_hash_suspended_
 {
   uint32_t csr_ptr;
   uint32_t csr_count = 0U;
+  uint32_t remain_idx;
 
   ASSERT_DBG_PARAM(hhash != NULL);
   ASSERT_DBG_PARAM(p_context != NULL);
@@ -2929,14 +2938,20 @@ void HAL_HASH_RestoreContext(hal_hash_handle_t *hhash, const hal_hash_suspended_
   hhash->input_size_byte         = p_context->input_size_byte;
   hhash->output_size_byte        = p_context->output_size_byte;
   hhash->digest_size_byte        = p_context->digest_size_byte;
+  hhash->block_size_byte         = p_context->block_size_byte;
   hhash->key_size_byte           = p_context->key_size_byte;
+  for (remain_idx = 0U; remain_idx < sizeof(hhash->remain_bytes); remain_idx++)
+  {
+    hhash->remain_bytes[remain_idx] = p_context->remain_bytes[remain_idx];
+  }
+  hhash->remain_bytes_number     = p_context->remain_bytes_number;
   hhash->phase                   = p_context->phase;
+  hhash->p_input_buff            = p_context->p_input_buff;
+  hhash->p_output_buff           = p_context->p_output_buff;
 #if defined (USE_HAL_HASH_REGISTER_CALLBACKS) && (USE_HAL_HASH_REGISTER_CALLBACKS == 1)
   hhash->p_abort_cplt_callback   = p_context->p_abort_cplt_callback;
   hhash->p_digest_cplt_callback  = p_context->p_digest_cplt_callback;
   hhash->p_error_callback        = p_context->p_error_callback;
-  hhash->p_input_buff            = p_context->p_input_buff;
-  hhash->p_output_buff           = p_context->p_output_buff;
   hhash->p_input_cplt_callback   = p_context->p_input_cplt_callback;
   hhash->p_suspend_cplt_callback = p_context->p_suspend_cplt_callback;
 #endif /* USE_HAL_HASH_REGISTER_CALLBACKS */
@@ -3128,7 +3143,7 @@ static void HASH_UpdateDMAXferCplt(hal_dma_handle_t *hdma)
 
   /**
     * Keep the global state to HAL_HASH_STATE_UPDATE_ACTIVE as up to HAL_HASH_Finish() to set
-    * the state bck to HAL_HASH_STATE_CONFIGURED
+    * the state back to HAL_HASH_STATE_CONFIGURED
     */
   hhash->global_state = HAL_HASH_STATE_UPDATE_ACTIVE;
 
@@ -3269,7 +3284,7 @@ static void HASH_GetDigestMsg(const hal_hash_handle_t *hhash, uint8_t *p_msg_dig
   * @retval HAL_TIMEOUT A timeout has occurred.
   * @retval HAL_OK      Operation completed.
   */
-static hal_status_t HASH_WaitUntilTimeout(hal_hash_handle_t *hhash, uint32_t timeout_ms, uint32_t tick_start)
+static hal_status_t HASH_WaitUntilTimeout(const hal_hash_handle_t *hhash, uint32_t timeout_ms, uint32_t tick_start)
 {
   STM32_UNUSED(hhash);
 
@@ -3307,7 +3322,7 @@ static void HASH_SetHMACMode(const hal_hash_handle_t *hhash, uint32_t key_size_b
 /** @brief suspend the DMA.
   * @param hhash specifies the HASH handle.
   * @retval HAL_TIMEOUT A timeout has occurred.
-  * @retval HAL_ERROR   An error has been occurred.
+  * @retval HAL_ERROR   An error has occurred.
   * @retval HAL_OK      DMA suspended.
   */
 static hal_status_t HASH_SuspendDMA(hal_hash_handle_t *hhash)
@@ -3385,7 +3400,7 @@ static hal_status_t HASH_SuspendDMA(hal_hash_handle_t *hhash)
 /** @brief Resume the DMA.
   * @param hhash Pointer to a HASH handle structure.
   * @retval HAL_TIMEOUT A timeout has occurred.
-  * @retval HAL_ERROR   An error has been occurred.
+  * @retval HAL_ERROR   An error has occurred.
   * @retval HAL_OK      DMA resumed.
   */
 static hal_status_t HASH_ResumeDMA(hal_hash_handle_t *hhash)
@@ -3509,7 +3524,7 @@ static void HASH_WriteBlock(hal_hash_handle_t *hhash)
 /**
   * @brief Process One block of data in IT mode.
   * @param hhash      Pointer to a hal_hash_handle_t structure.
-  * @retval HAL_ERROR An error has been occurred.
+  * @retval HAL_ERROR An error has occurred.
   * @retval HAL_OK    Operation completed.
   */
 static hal_status_t HASH_WriteBlock_IT(hal_hash_handle_t *hhash)
@@ -3546,7 +3561,7 @@ static hal_status_t HASH_WriteBlock_IT(hal_hash_handle_t *hhash)
 /**
   * @brief Write Last block (remaining valid words less than to block size or remaining bytes) to HASH_DIN register.
   * @param hhash      Pointer to a HASH handle structure.
-  * @retval HAL_ERROR An error has been occurred.
+  * @retval HAL_ERROR An error has occurred.
   * @retval HAL_OK    Operation completed.
   */
 static hal_status_t HASH_WriteLastBlock(hal_hash_handle_t *hhash)
@@ -3570,7 +3585,7 @@ static hal_status_t HASH_WriteLastBlock(hal_hash_handle_t *hhash)
 }
 
 /**
-  * @brief Feed the remaining words for the incompleted block to the HASH_DIN register.
+  * @brief Feed the remaining words for the incomplete block to the HASH_DIN register.
   * @param hhash               Pointer to a hal_hash_handle_t structure.
   * @param remaining_words_nbr Number of remaining word to write to HASH_DIN register.
   * @retval HAL_TIMEOUT HASH digest computation exceeds timeout
@@ -3603,7 +3618,7 @@ static hal_status_t HASH_WriteIncompleteBlock(hal_hash_handle_t *hhash, uint32_t
   * @param flag         Specifies the HASH flag to check.
   * @param flag_state   The Flag status (SET or RESET).
   * @param wait_cycles  Specify wait cycles value in millisecond.
-  * @retval HAL_ERROR   An error has been occurred.
+  * @retval HAL_ERROR   An error has occurred.
   * @retval HAL_OK      Operation completed.
   */
 static hal_status_t HASH_WaitOnFlag(hal_hash_handle_t *hhash, uint32_t flag, uint32_t flag_state,
@@ -3634,7 +3649,7 @@ static void HASH_SaveRemainingBytes(hal_hash_handle_t *hhash, uint32_t remain_by
 {
   uint8_t old_remain_bytes_number;
 
-  old_remain_bytes_number = (hhash->remain_bytes_number != 0) ? hhash->remain_bytes_number : 0U;
+  old_remain_bytes_number = (hhash->remain_bytes_number != 0U) ? hhash->remain_bytes_number : 0U;
 
   hhash->remain_bytes_number = (uint8_t)(remain_bytes_nbr % HASH_WORD_SIZE_BYTE);
   /* Save remaining bytes */
@@ -3677,7 +3692,7 @@ static void HASH_AppendLastIncompleteWord(hal_hash_handle_t *hhash)
 /**
   * @brief HASH/HMAC process Data in IT mode: Each Block write to HASH_DIN, then Write the last incomplete block.
   * @param hhash Pointer to a HASH handle structure.
-  * @retval HAL_ERROR An error has been occurred.
+  * @retval HAL_ERROR An error has occurred.
   * @retval HAL_OK    Operation completed.
   */
 static hal_status_t HASH_HMAC_ComputeProcessData_IT(hal_hash_handle_t *hhash)
@@ -3717,7 +3732,7 @@ static hal_status_t HASH_HMAC_ComputeProcessData_IT(hal_hash_handle_t *hhash)
   *        - Handles the last incomplete block (if any)
   *        - Saves remaining bytes for later processing
   * @param hhash Pointer to a HASH handle structure.
-  * @retval HAL_ERROR An error has been occurred.
+  * @retval HAL_ERROR An error has occurred.
   * @retval HAL_OK    Operation completed.
   */
 static hal_status_t HASH_HMAC_UpdateProcessData_IT(hal_hash_handle_t *hhash)
@@ -3734,7 +3749,7 @@ static hal_status_t HASH_HMAC_UpdateProcessData_IT(hal_hash_handle_t *hhash)
   }
   else /* Still remaining words: Last block less than to block size length */
   {
-    remaining_words_nbr = (uint8_t)((hhash->input_size_byte - hhash->input_data_count_byte)) / HASH_WORD_SIZE_BYTE;
+    remaining_words_nbr = (hhash->input_size_byte - hhash->input_data_count_byte) / HASH_WORD_SIZE_BYTE;
     if (remaining_words_nbr != 0U)
     {
       if (HASH_WriteIncompleteBlock(hhash, remaining_words_nbr) != HAL_OK)
@@ -3744,7 +3759,7 @@ static hal_status_t HASH_HMAC_UpdateProcessData_IT(hal_hash_handle_t *hhash)
     }
 
     remain_bytes_number = (uint8_t)((hhash->input_size_byte - hhash->input_data_count_byte) % HASH_WORD_SIZE_BYTE);
-    if (remain_bytes_number != 0)
+    if (remain_bytes_number != 0U)
     {
       HASH_SaveRemainingBytes(hhash, remain_bytes_number);
     }

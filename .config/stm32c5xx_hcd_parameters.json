@@ -92,6 +92,23 @@
                 }
               ],
               "default": "HCD"
+            },
+            "pins": {
+              "type": "string",
+              "title": "Notification about D+/ D- pins",
+              "description": "D+ and D- pins for this USB instance are neither alternate nor additional functions. These two signals are directly connected to the internal PHY and are not mapped to GPIOs, therefore they are not exposed for configuration.",
+              "actions": [
+                {
+                  "type": "disable",
+                  "message": "notification about D+/D- pins is only relevant for USB OTG HS peripheral",
+                  "condition": "true"
+                },
+                {
+                  "type": "exclude",
+                  "condition": "(!$get('pinout.peripheralCanBeMapped', $resource.name, 'DM'))||(!$get('pinout.peripheralCanBeMapped', $resource.name, 'DP'))"
+                }
+              ],
+              "default": "These pins will not be exposed in GPIOs section"
             }
           }
         },

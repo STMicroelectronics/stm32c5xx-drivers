@@ -95,7 +95,7 @@
               "properties": {
                 "auto_trimming": {
                   "title": "Auto-trimming",
-                  "description": "Enable the automatic hardware adjustment of HSI144 oscillator trimming.",
+                  "description": "Enable the automatic hardware adjustment of HSI144 or HSI192 oscillator trimming.",
                   "type": "boolean",
                   "actions": [
                     {
@@ -108,7 +108,7 @@
                 },
                 "trimming_value": {
                   "title": "Trimming value",
-                  "description": "Adjust the HSI144 oscillator trimming value. This value is relevant only when auto-trimming is disabled.",
+                  "description": "Adjust the HSI144 or HSI192 oscillator trimming value. This value is relevant only when auto-trimming is disabled.",
                   "type": "integer",
                   "default": 48,
                   "minimum": 0,
@@ -131,7 +131,7 @@
               "type": "object",
               "properties": {
                 "sync_source": {
-                  "title": "Synchronization signal source",
+                  "title": "Source",
                   "type": "string",
                   "actions": [
                     {
@@ -141,34 +141,27 @@
                     },
                     {
                       "type": "error",
-                      "condition": "($basic.init === false) && ($basic.sync_signal.sync_source === 'LSE') && ($get('envVar.value', 'RCC_PROJECT_LSE') !== true)",
+                      "condition": "($basic.init === false) && ($value === 'LSE') && ($get('envVar.value', 'RCC_PROJECT_LSE') !== true)",
                       "message": "LSE clock must be enabled."
                     },
                     {
                       "type": "error",
-                      "condition": "($basic.init === false) && (($basic.sync_signal.sync_source === 'OTG_FS') || ($basic.sync_signal.sync_source === 'OTG_HS') || ($basic.sync_signal.sync_source === 'USB')) && !$get('peripheral.isBound', 'USB_DRD_FS.HOST')",
-                      "message": "USB host must be enabled."
+                      "condition": "($basic.init === false) && ($value === 'USB') && (!$get('peripheral.isBound', 'USB_DRD_FS.HOST')) && (!$get('peripheral.isBound', 'USB_DRD_FS.DEVICE'))",
+                      "message": "USB DRD FS (HOST/DEVICE) must be enabled."
                     },
                     {
                       "type": "error",
-                      "condition": "($basic.init === false) && ($basic.sync_signal.sync_source === 'HSE_1MHZ') && ($get('envVar.value', 'RCC_PROJECT_HSE') !== true)",
-                      "message": "HSE clock must be enabled."
-                    },
-                    {
-                      "type": "error",
-                      "condition": "($basic.init === false) && ($basic.sync_signal.sync_source === 'HSE_1MHZ') && ($get('clock.frequency','HSE_Divider_RTC') !== 1000000)",
-                      "message": "HSE divider RTC frequency must be set to 1 MHz."
+                      "condition": "($basic.init === false) && ($value === 'HSE_1MHZ') && (($get('envVar.value', 'RCC_PROJECT_HSE') !== true) || ($get('clock.frequency','HSE_Divider_RTC') !== 1000000))",
+                      "message": "HSE clock must be enabled and HSE divider RTC frequency must be set to 1 MHz."
                     }
                   ],
                   "oneOf": [
                     {
-                      "title": "GPIO as synchronization source",
-                      "description": "GPIO is selected as sync source.",
+                      "title": "GPIO",
                       "const": "GPIO"
                     },
                     {
-                      "title": "LSE as synchronization source",
-                      "description": "LSE is selected as sync source.",
+                      "title": "LSE",
                       "const": "LSE",
                       "actions": [
                         {
@@ -178,13 +171,18 @@
                       ]
                     },
                     {
-                      "title": "USB SOF as synchronization source",
-                      "description": "USB SOF is selected as sync source.",
+                      "title": "USB SOF",
                       "const": "USB"
+                      ,
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$get('peripheral.isPhysicallyAvailableInCurrentDevice', 'USB')"
+                        }
+                      ]
                     },
                     {
-                      "title": "HSE 1 MHz as synchronization source",
-                      "description": "HSE 1 MHz is selected as sync source.",
+                      "title": "HSE 1 MHz",
                       "const": "HSE_1MHZ",
                       "actions": [
                         {
@@ -208,10 +206,10 @@
                       "semaphore": true
                     }
                   ],
-                  "default": "USB"
+                  "default": "GPIO"
                 },
                 "sync_polarity": {
-                  "title": "Synchronization signal polarity",
+                  "title": "Polarity",
                   "type": "string",
                   "actions": [
                     {
@@ -222,18 +220,20 @@
                   ],
                   "oneOf": [
                     {
-                      "title": "Synchronization active on rising edge",
+                      "title": "Rising edge",
+                      "description": "Synchronization active on rising edge.",
                       "const": "RISING"
                     },
                     {
-                      "title": "Synchronization active on falling edge",
+                      "title": "Falling edge",
+                      "description": "Synchronization active on falling edge.",
                       "const": "FALLING"
                     }
                   ],
                   "default": "RISING"
                 },
                 "sync_divider": {
-                  "title": "Synchronization signal divider",
+                  "title": "Divider",
                   "type": "integer",
                   "actions": [
                     {
@@ -244,35 +244,35 @@
                   ],
                   "oneOf": [
                     {
-                      "title": "Not divided",
+                      "title": "1",
                       "const": 1
                     },
                     {
-                      "title": "Divided by 2",
+                      "title": "2",
                       "const": 2
                     },
                     {
-                      "title": "Divided by 4",
+                      "title": "4",
                       "const": 4
                     },
                     {
-                      "title": "Divided by 8",
+                      "title": "8",
                       "const": 8
                     },
                     {
-                      "title": "Divided by 16",
+                      "title": "16",
                       "const": 16
                     },
                     {
-                      "title": "Divided by 32",
+                      "title": "32",
                       "const": 32
                     },
                     {
-                      "title": "Divided by 64",
+                      "title": "64",
                       "const": 64
                     },
                     {
-                      "title": "Divided by 128",
+                      "title": "128",
                       "const": 128
                     }
                   ],
@@ -286,7 +286,7 @@
               "properties": {
                 "counter_reload": {
                   "title": "Counter reload",
-                  "description": "The value to be loaded in the frequency error counter with each synchronization event.",
+                  "description": "Set the counter reload value used at each synchronization event.",
                   "type": "integer",
                   "default": 47999,
                   "minimum": 0,
@@ -304,7 +304,7 @@
                 },
                 "frequency_error_limit": {
                   "title": "Frequency error limit",
-                  "description": "The value to be used to evaluate the captured frequency error value.",
+                  "description": "Set the frequency error limit value used to evaluate the captured frequency error.",
                   "type": "integer",
                   "default": 34,
                   "minimum": 0,
@@ -326,7 +326,7 @@
         },
         "security_privilege": {
           "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
+          "description": "Manage security and privileged access level attributes.",
           "#comment": "Use for instance for CRS",
           "type": "object",
           "actions": [
@@ -339,7 +339,7 @@
               "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
               "attributes": {
                 "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
+                "description": "Manage privileged access level attributes."
               }
             }
           ],
@@ -462,6 +462,12 @@
             "gpio": {
               "title": "GPIO",
               "type": "object",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.sync_signal.sync_source === 'GPIO') && ($basic.init === false)"
+                }
+              ],
               "properties": {
                 "sync_gpio": {
                   "title": "Sync",
@@ -475,10 +481,10 @@
                   "objectType": "need.pinout.signals",
                   "variables": [
                     {
-                        "on": "update-value",
-                        "name": "HAL_GPIO_PROJECT_USE_HAL",
-                        "condition": "$info.layer === 'HAL'",
-                        "semaphore": true
+                      "on": "update-value",
+                      "name": "HAL_GPIO_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
                     }
                   ],
                   "owner": "$resource.id",
@@ -532,12 +538,12 @@
                   "type": "object",
                   "objectType": "need.interrupt.lines",
                   "variables": [
-                      {
-                          "on": "update-value",
-                          "name": "HAL_CORTEX_PROJECT_USE_HAL",
-                          "condition": "$info.layer === 'HAL'",
-                          "semaphore": true
-                      }
+                    {
+                      "on": "update-value",
+                      "name": "HAL_CORTEX_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
+                    }
                   ],
                   "owner": "$resource.id",
                   "needs": [

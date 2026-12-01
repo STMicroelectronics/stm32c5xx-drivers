@@ -15,7 +15,7 @@
 /* Private constants -----------------------------------------------------------------------------------------------*/
 
 /* Private variables -----------------------------------------------------------------------------------------------*/
-const global_api = {};  /* The list of global APIs */
+const global_api = {}; /* The list of global APIs */
 const pvdin_level = {}; /* LEVEL corresponding to PVDIN signal */
 const pwr_config = {}; /* Object containing the PWR resources that are enabled ()*/
 const pwr_periph_independent_supply = {}; /* Array containing peripheral independent supply activation status */
@@ -47,7 +47,7 @@ function helper_pwr_get_lut_table(ip_version) {
     return LL_PWR_functionsV1;
   }
   else{
-    console.error(`[ERROR] helper_pwr_get_lut_table bad input`);
+    console.error(`helper_pwr_get_lut_table bad input`);
     return null;
   }
 }
@@ -55,8 +55,8 @@ function helper_pwr_get_lut_table(ip_version) {
 /**
  * Returns string associated to wake up initialization.
  *
- * @param {String} series - Current series must be 'C5', 'G5', 'H7P', 'V8', 'V9', 'C0', 'U0', 'U5'.
- * @returns {String} - Code to print in handlbars template
+ * @param {String} series - Current target series.
+ * @returns {String} - Code to print in handlebars template
  */
 function helper_pwr_get_ll_wkup_pin_codegen_init(series)
 {
@@ -74,23 +74,6 @@ function helper_pwr_get_ll_wkup_pin_codegen_init(series)
       polref:"LL_PWR_WAKEUP_PIN_POLARITY_REF", pullref:"LL_PWR_WAKEUP_PIN_PULL_REF",
       pullshift:"LL_PWR_WAKEUP_PINS_PULL_SHIFT_OFFSET",
       polrefpos:"LL_PWR_WAKEUP_PIN_POLARITY_REF_POS", pullrefpos:"LL_PWR_WAKEUP_PIN_PULL_REF_POS"};
-
-  Wkup_LUT['V8'] = {conf:"pol_pull", reg:"WKUPCR",
-      polref:"LL_PWR_WAKEUP_PIN_POLARITY_REF", pullref:"LL_PWR_WAKEUP_PIN_PULL_REF",
-      pullshift:"LL_PWR_WAKEUP_PINS_PULL_SHIFT_OFFSET",
-      polrefpos:"LL_PWR_WAKEUP_PIN_POLARITY_REF_POS", pullrefpos:"LL_PWR_WAKEUP_PIN_PULL_REF_POS"};
-
-  Wkup_LUT['V9'] = {conf:"pol_pull", reg:"WKUPCR",
-      polref:"LL_PWR_WKUPP1_LOW_LEVEL", pullref:"LL_PWR_WAKEUP_PIN1_PULL_UP",
-      pullshift:"LL_PWR_WAKEUP_PINS_PULL_SHIFT_OFFSET",
-      polrefpos:"LL_PWR_WKUPEPR_WKUPP1_POS", pullrefpos:"LL_PWR_WKUPEPR_WKUPPUPD1_POS"};
-
-  Wkup_LUT['C0'] = {conf:"pol"};
-
-  Wkup_LUT['U0'] = {conf:"pol"};
-
-  Wkup_LUT['U5'] = {conf:"pol_source"};
-
 
   let result = '';
   try {
@@ -111,11 +94,11 @@ function helper_pwr_get_ll_wkup_pin_codegen_init(series)
     }
     else
     {
-      console.error(`[ERROR] helper_pwr_get_ll_wkup_pin_codegen_init Unknow series: ${series}`);
+      console.error(`helper_pwr_get_ll_wkup_pin_codegen_init Unknow series: ${series}`);
     }
     console.info(`helper_pwr_get_ll_wkup_pin_codegen_init result : \r\n ${result}`);
   } catch (e) {
-    console.error(`[ERROR] helper_pwr_get_ll_wkup_pin_codegen_init: ${e}`);
+    console.error(`helper_pwr_get_ll_wkup_pin_codegen_init: ${e}`);
   }
   return result;
 }
@@ -145,7 +128,7 @@ function helper_pwr_get_ll_wkup_pin_codegen_core(series, wakeuppin, polarity, pu
       result =  `  /* Get wakeup pin information */\r\n`;
       result += `  register_value = LL_PWR_READ_REG(${Wkup_LUT[series].reg});\r\n`;
       result += `  temp_pin = ${wakeuppin};\r\n`;
-      result += `  position    = STM32_POSITION_VAL(temp_pin);\r\n`;
+      result += `  position = STM32_POSITION_VAL(temp_pin);\r\n`;
       result += `  current_pin = 1UL << position;\r\n`;
       result += `  while (temp_pin != 0U)\r\n`;
       result += `  {\r\n`;
@@ -157,8 +140,8 @@ function helper_pwr_get_ll_wkup_pin_codegen_core(series, wakeuppin, polarity, pu
       result += `                                 + ((uint32_t)(${pull}) << (${Wkup_LUT[series].pullrefpos} \\\r\n`;
       result += `                                 + (position * ${Wkup_LUT[series].pullshift}))));\r\n`;
       result += `    /* Update wakeup pin information */\r\n`;
-      result += `    temp_pin    &= (~current_pin);\r\n`;
-      result += `    position    = STM32_POSITION_VAL(temp_pin);\r\n`;
+      result += `    temp_pin &= (~current_pin);\r\n`;
+      result += `    position = STM32_POSITION_VAL(temp_pin);\r\n`;
       result += `    current_pin = 1UL << position;\r\n`;
       result += `  }\r\n`;
       result += `  /* Set new value in one register access */\r\n`;
@@ -196,11 +179,11 @@ function helper_pwr_get_ll_wkup_pin_codegen_core(series, wakeuppin, polarity, pu
     }
     else
     {
-      console.error(`[ERROR] helper_pwr_get_ll_wkup_pin_codegen_core Unknow series: ${series}`);
+      console.error(`helper_pwr_get_ll_wkup_pin_codegen_core Unknow series: ${series}`);
     }
     console.info(`helper_pwr_get_ll_wkup_pin_codegen_core result : \r\n ${result}`);
   } catch (e) {
-    console.error(`[ERROR] helper_pwr_get_ll_wkup_pin_codegen_core: ${e}`);
+    console.error(`helper_pwr_get_ll_wkup_pin_codegen_core: ${e}`);
   }
   return result;
 }
@@ -229,7 +212,7 @@ function helper_pwr_get_context(componentId){
     context = configuration;
     console.info(`helper_pwr_get_context: context=${JSON.stringify(context)}`);
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_get_context: ${error}`);
+    console.error(`helper_pwr_get_context: ${error}`);
     return null;
   }
   return context;
@@ -238,10 +221,10 @@ function helper_pwr_get_context(componentId){
 /**
  * Returns the string to be displayed in config panel
  *
- * @param {String} level - The Level being processed.
+ * @param {String} level - The level being processed.
  * @param {String} description - Level description
- * @param {String} pvdin_signal - signal description
- * @param {String} value - const value of OneOf
+ * @param {String} pvdin_signal - Signal description
+ * @param {String} value - Const value of OneOf
  * @returns {String} String to be displayed
  */
 function helper_pwr_get_level_string(level, description, pvdin_signal, value) {
@@ -253,7 +236,7 @@ function helper_pwr_get_level_string(level, description, pvdin_signal, value) {
     console.info(`helper_pwr_get_level_string: level_const=${JSON.stringify(value)}`);
 
     if (description === 'PVD_IN') {
-      levelString = `${level} (External input voltage using ${pvdin_signal})`
+      levelString = `External input voltage ${pvdin_signal} vs VREFINT`
       pvdin_level.level = value;
     } else {
       levelString = `${level} (${description})`
@@ -262,7 +245,7 @@ function helper_pwr_get_level_string(level, description, pvdin_signal, value) {
     console.info(`helper_pwr_get_level_string: output=${JSON.stringify(levelString)}`);
 
   } catch (e) {
-    console.error('[ERROR] helper_pwr_get_level_string: ${e}');
+    console.error(`helper_pwr_get_level_string: ${e}`);
   }
   return levelString;
 }
@@ -270,24 +253,21 @@ function helper_pwr_get_level_string(level, description, pvdin_signal, value) {
 /**
  * Returns if PVDIN GPIO must be configured or not
  *
- * @param {String} level - The Level title being processed.
- * @param {String} signal - signal name
+ * @param {String} level - The level title being processed
+ * @param {String} description - PWR features
  * @param {String} enable - PVD state
  * @returns {Boolean} true if the selected level contains the PVDIN signal name as description, false otherwise
  */
-function helper_pwr_pvdin_conf_check(level, signal, enable) {
+function helper_pwr_pvdin_conf_check(level, features, enable) {
   let ret = false;
 
   try {
-    console.info(`helper_pwr_pvdin_conf_check: level=${JSON.stringify(level)}`);
-    console.info(`helper_pwr_pvdin_conf_check: enable=${JSON.stringify(enable)}`);
-    console.info(`helper_pwr_pvdin_conf_check: pvdin_level=${JSON.stringify(pvdin_level)}`);
-
-    if ((level === pvdin_level.level) && (enable)) {
+    const level_desc_key = `pvd_level_${level}_desc`;
+    if ((features[level_desc_key] === 'PVD_IN') && (enable === true)) {
       ret = true;
     }
   } catch (e) {
-    console.error('[ERROR] helper_pwr_get_level_string: ${e}');
+    console.error(`helper_pwr_pvdin_conf_check: ${e}`);
   }
   return ret;
 }
@@ -374,7 +354,7 @@ function helper_pwr_get_wakeup_settings(config, layer, context) {
       }
     }
   } catch (e) {
-    console.error('[ERROR] helper_pwr_get_wakeup_settings: ${e}');
+    console.error(`helper_pwr_get_wakeup_settings: ${e}`);
   }
   return wakeupSettings;
 }
@@ -395,7 +375,7 @@ function helper_pwr_get_max_wakeup_settings_pin_num(wkupsettings) {
       }
     }
   } catch (e) {
-    console.error('[ERROR] helper_pwr_get_max_wakeup_settings_pin_num: ${e}');
+    console.error(`helper_pwr_get_max_wakeup_settings_pin_num: ${e}`);
   }
   console.info(`helper_pwr_get_max_wakeup_settings_pin_num output : ${maxpinnum}`);
   return maxpinnum
@@ -417,9 +397,8 @@ function helper_pwr_concatenate_pins(new_pins, global_pins) {
     else {
       result = global_pins + " | " + new_pins;
     }
-    //console.info('helper_concatenate_pins: result=${JSON.stringify(result)}');
   } catch (e) {
-    console.error(`[ERROR] helper_concatenate_pins: ${e}`);
+    console.error(`helper_pwr_concatenate_pins: ${e}`);
   }
   return result;
 }
@@ -446,7 +425,7 @@ function helper_pwr_reorder_pins(pins) {
     // Join the sorted pins back into a string
     result = result.join(' | ');
   } catch (e) {
-    console.error(`[ERROR] helper_pwr_reorder_pins: ${e}`);
+    console.error(`helper_pwr_reorder_pins: ${e}`);
   }
   return result;
 }
@@ -470,7 +449,7 @@ function helper_pwr_is_wakeup_available(feat) {
       }
     }
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_is_wakeup_available: ${error}`);
+    console.error(`helper_pwr_is_wakeup_available: ${error}`);
     return null;
   }
   return state;
@@ -507,17 +486,42 @@ function helper_pwr_sram_mode_availability(feat, mode) {
     console.info(`helper_pwr_sram_mode_availability: feat=${JSON.stringify(feat)}`);
     console.info(`helper_pwr_sram_mode_availability: mode=${JSON.stringify(mode)}`);
 
-    // Iterate over each SRAM possible
-    for (let i = 1; i <= 16; i++) {
-      const key = `sram_${i}_${mode}`;
-      const key_pages = `sram_${i}_pages_${mode}`
-      if ((feat[key] === true) && (feat[key_pages] > 0)) {
-        state = true;
-        break; // Exit the loop early if a true value is found
+    const modeText = String(mode || "").toLowerCase();
+    const modeSuffix = "_" + modeText;
+
+    for (const entry of Object.entries(feat)) {
+      const rawKey = entry[0];
+      const value = entry[1];
+      const keyLower = rawKey.toLowerCase();
+
+      // Keep only enabled mode flags, for example *_stop = true.
+      if (value !== true) {
+        continue;
       }
+      if (!keyLower.endsWith(modeSuffix)) {
+        continue;
+      }
+      if (keyLower.indexOf("_pages_") !== -1) {
+        continue;
+      }
+
+      // Base key before _mode, for example sram_1, fdcan_ram, backup_ram.
+      const baseRaw = rawKey.slice(0, rawKey.length - modeSuffix.length);
+      const baseLower = baseRaw.toLowerCase();
+
+      // Optional guard: keep only RAM-related entries.
+      if (baseLower.indexOf("ram") === -1) {
+        continue;
+      }
+
+      // Found at least one RAM in this mode
+      state = true;
+      break;
     }
+
+    console.info(`helper_pwr_sram_mode_availability: state=${state}`);
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_sram_mode_availability: ${error}`);
+    console.error(`helper_pwr_sram_mode_availability: ${error}`);
     return null;
   }
   return state;
@@ -536,23 +540,62 @@ function helper_pwr_sram_mode_get_info(feat, mode) {
     console.info(`helper_pwr_sram_mode_get_info: feat=${JSON.stringify(feat)}`);
     console.info(`helper_pwr_sram_mode_get_info: mode=${JSON.stringify(mode)}`);
 
-    // Iterate over each SRAM possible
-    for (let i = 1; i <= 16; i++) {
-      const key = `sram_${i}_${mode}`;
-      const pagesKey = `sram_${i}_pages_${mode}`;
+    const modeText = String(mode || "").toLowerCase();
+    const modeSuffix = "_" + modeText;
 
-      // Check if the SRAM is configured in the specified mode
-      if (feat[key] === true) {
-        const sramName = `SRAM${i}`;
-        const numberOfPages = feat[pagesKey] || 0; // Default to 0 if pages are not defined
+    // Build case-insensitive key lookup to find pages key even if source casing differs.
+    const keyByLower = {};
+    Object.keys(feat).forEach(function(k) {
+      keyByLower[k.toLowerCase()] = k;
+    });
 
-        // Add the SRAM name and number of pages to the settings array
-        settingsArray.push({ name: sramName, pages: numberOfPages });
+    for (const entry of Object.entries(feat)) {
+      const rawKey = entry[0];
+      const value = entry[1];
+      const keyLower = rawKey.toLowerCase();
+
+      // Keep only enabled mode flags, for example *_stop = true.
+      if (value !== true) {
+        continue;
       }
+      if (!keyLower.endsWith(modeSuffix)) {
+        continue;
+      }
+      if (keyLower.indexOf("_pages_") !== -1) {
+        continue;
+      }
+
+      // Base key before _mode, for example sram_1, fdcan_ram, backup_ram.
+      const baseRaw = rawKey.slice(0, rawKey.length - modeSuffix.length);
+      const baseLower = baseRaw.toLowerCase();
+
+      // Optional guard: keep only RAM-related entries.
+      if (baseLower.indexOf("ram") === -1) {
+        continue;
+      }
+
+      // Resolve matching pages key if it exists.
+      const pagesLower = baseLower + "_pages_" + modeText;
+      const pagesKey = keyByLower[pagesLower];
+      const numberOfPages = pagesKey ? (Number(feat[pagesKey]) || 0) : 0;
+
+      // Name formatting:
+      // sram_4 -> SRAM4
+      // fdcan_ram -> FDCAN RAM
+      // backup_ram -> BACKUP RAM
+      let sramName;
+      const indexedSramMatch = /^sram_(\d+)$/i.exec(baseRaw);
+      if (indexedSramMatch) {
+        sramName = "SRAM" + indexedSramMatch[1];
+      } else {
+        sramName = baseRaw.replace(/_/g, ' ').toUpperCase();
+      }
+
+      settingsArray.push({ name: sramName, pages: numberOfPages });
     }
     console.info(`helper_pwr_sram_mode_get_info: output=${JSON.stringify(settingsArray)}`);
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_sram_mode_get_info: ${error}`);
+    console.error(`helper_pwr_sram_mode_get_info: ${error}`);
     return null;
   }
   return settingsArray;
@@ -587,7 +630,7 @@ function helper_pwr_srampages_info(numpages) {
 
     console.info(`helper_pwr_srampages_info: output=${JSON.stringify(settingsArray)}`);
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_srampages_info: ${error}`);
+    console.error(`helper_pwr_srampages_info: ${error}`);
     return null;
   }
   return settingsArray;
@@ -627,7 +670,7 @@ function helper_pwr_get_voltage_scaling(feat, frequency) {
     console.info(`Available voltage scaling values for frequency ${frequency} Hz:`, frequencyRanges);
 
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_get_voltage_scaling: ${error}`);
+    console.error(`helper_pwr_get_voltage_scaling: ${error}`);
     return null;
   }
   return frequencyRanges;
@@ -655,7 +698,7 @@ function helper_pwr_is_voltage_scaling_compatible(feat, vos, frequency) {
     }
 
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_is_voltage_scaling_compatible: ${error}`);
+    console.error(`helper_pwr_is_voltage_scaling_compatible: ${error}`);
     return null;
   }
   return compatibility;
@@ -696,7 +739,7 @@ function helper_pwr_sram_retention_config(config, layer) {
     console.info(`helper_pwr_sram_retention_config: config=${JSON.stringify(config)}`);
     console.info(`helper_pwr_sram_retention_config: layer=${JSON.stringify(layer)}`);
 
-    // Check if the mode exists
+    /* Check if the mode exists */
     ['run_mode', 'stop_mode', 'standby_mode'].forEach(mode => {
       const modeshort = mode.replace('_mode', '');
       const modeEntry = configArray.find(setting => setting[0] === mode);
@@ -705,6 +748,7 @@ function helper_pwr_sram_retention_config(config, layer) {
         const sramArray = modeEntry[1];
 
         sramArray.forEach((sram, sramIndex) => {
+          const sramName = String(sram?._foreignKey || '').toUpperCase().replace(/\s+/g, '');
           const pages = sram.configuration;
           const nbpages = pages.length;
           const fullretention = (nbpages === 1);
@@ -714,10 +758,10 @@ function helper_pwr_sram_retention_config(config, layer) {
 
           for (let i = 0; i < nbpages; i++) {
             if (!pages[i].enable) {
-              // Check how many pages in SRAM are disabled
+              /* Check how many pages in SRAM are disabled */
               disabledPages.push(i + 1);
             } else {
-              // Check how many pages in SRAM are enabled
+              /* Check how many pages in SRAM are enabled */
               enabledPages.push(i + 1);
             }
           }
@@ -743,78 +787,87 @@ function helper_pwr_sram_retention_config(config, layer) {
           let pageDefinesStr = '';
           let allDefines = [];
 
-          if (disabledPages.length !== 0) {
-            // At least one page retention is disabled
-            if (fullretention) {
-              // SRAM only has one page
+          if (sramName === 'BACKUPRAM') {
+            if (enabledPages.length !== 0) {
+              /* Return values for backup ram */
               ramSettings.push({
-                sram: `SRAM${sramIndex + 1}`,
-                mode: `${modeshort.toUpperCase()}`,
+                sram: 'BKPRAM',
+                mode: `${modeshort.toUpperCase()}_VBAT`,
                 fullretention: true
               });
-            } else {
-              // SRAM has more than one page
-              let start = disabledPages[0];
-              let end = start;
+            }
+          } else {
+            if (disabledPages.length !== 0) {
+              /* At least one page retention is disabled */
+              if (fullretention) {
+                /* RAM only has one page */
+                ramSettings.push({
+                  sram: sramName,
+                  mode: `${modeshort.toUpperCase()}`,
+                  fullretention: true
+                });
+              } else {
+                /* SRAM has more than one page */
+                let start = disabledPages[0];
+                let end = start;
 
-              for (let idx = 1; idx < disabledPages.length; idx++) {
-                const current = disabledPages[idx];
-                if (current === end +1) {
-                  // The disabled pages are consecutive
-                  end = current;
-                } else {
-                  // Generate the list of disabled pages for this range
-                  let disabledPageIndices = [];
-                  let sramName = `SRAM${sramIndex + 1}`;
-                  for (let i = start; i <= end; i++) {
-                    disabledPageIndices.push(i);
+                for (let idx = 1; idx < disabledPages.length; idx++) {
+                  const current = disabledPages[idx];
+                  if (current === end +1) {
+                    /* The disabled pages are consecutive */
+                    end = current;
+                  } else {
+                    /* Generate the list of disabled pages for this range */
+                    let disabledPageIndices = [];
+                    for (let i = start; i <= end; i++) {
+                      disabledPageIndices.push(i);
+                    }
+                    let defines = disabledPageIndices.map(idx => `LL_PWR_${sramName}_PAGE${idx}_STOP_RETENTION`);
+                    allDefines = allDefines.concat(defines);
+
+                    /* Push the previous range and start a new one */
+                    ramSettings.push({
+                      sram: sramName,
+                      mode: `${modeshort.toUpperCase()}`,
+                      fullretention: false,
+                      page_idx: start,
+                      page_nbr: end - start + 1,
+                      enabledPagesStr
+                    });
+
+                    start = current;
+                    end = current;
                   }
-                  let defines = disabledPageIndices.map(idx => `LL_PWR_${sramName}_PAGE${idx}_STOP_RETENTION`);
-                  allDefines = allDefines.concat(defines);
-
-                  // Push the previous range and start a new one
-                  ramSettings.push({
-                    sram: `SRAM${sramIndex + 1}`,
-                    mode: `${modeshort.toUpperCase()}`,
-                    fullretention: false,
-                    page_idx: start,
-                    page_nbr: end - start + 1,
-                    enabledPagesStr
-                  });
-
-                  start = current;
-                  end = current;
                 }
+
+                /* Generate the list of disabled pages for the last range */
+                let disabledPageIndices = [];
+                for (let i = start; i <= end; i++) {
+                  disabledPageIndices.push(i);
+                }
+                let defines = disabledPageIndices.map(idx => `LL_PWR_${sramName}_PAGE${idx}_STOP_RETENTION`);
+                allDefines = allDefines.concat(defines);
+
+                pageDefinesStr = allDefines.join(' | ');
+
+                /* Push the last range */
+                ramSettings.push({
+                  sram: sramName,
+                  mode: `${modeshort.toUpperCase()}`,
+                  fullretention: false,
+                  page_idx: start,
+                  page_nbr: end - start + 1,
+                  enabledPagesStr,
+                  pageDefinesStr
+                });
               }
-
-              // Generate the list of disabled pages for the last range
-              let disabledPageIndices = [];
-              let sramName = `SRAM${sramIndex + 1}`;
-              for (let i = start; i <= end; i++) {
-                disabledPageIndices.push(i);
-              }
-              let defines = disabledPageIndices.map(idx => `LL_PWR_${sramName}_PAGE${idx}_STOP_RETENTION`);
-              allDefines = allDefines.concat(defines);
-
-              pageDefinesStr = allDefines.join(' | ');
-
-              // Push the last range
-              ramSettings.push({
-                sram: `SRAM${sramIndex + 1}`,
-                mode: `${modeshort.toUpperCase()}`,
-                fullretention: false,
-                page_idx: start,
-                page_nbr: end - start + 1,
-                enabledPagesStr,
-                pageDefinesStr
-              });
             }
           }
         })
       }
     })
   } catch (e) {
-    console.error(`[ERROR] helper_pwr_sram_retention_config: ${e}`);
+    console.error(`helper_pwr_sram_retention_config: ${e}`);
   }
 
   let lastKey = '';
@@ -945,9 +998,9 @@ function helper_pwr_get_irq_handler(nvic_api, exti_api, resource, config) {
 }
 
 /**
- * Tracks the activation/ deactivation count for each hardware resource's independent supply.
+ * Tracks the activation / deactivation count for each hardware resource's independent supply.
  *
- * Each time this function is called with a hardware resource, it increments/ decrements the activation count
+ * Each time this function is called with a hardware resource, it increments / decrements the activation count
  * for that resource. It then returns an array of objects, each containing a resource name and its
  * corresponding activation count.
  * @param {String} hw_resource - hardware resource.
@@ -961,17 +1014,78 @@ function helper_pwr_get_irq_handler(nvic_api, exti_api, resource, config) {
  *   "XSPI2": 1
  * }
  */
-function helper_pwr_isPeriph_independent_supply_activated(hw_resource, action) {
-  // Initialize the count for this resource if not present
+function helper_pwr_is_periph_independent_supply_activated(hw_resource, action) {
+  /* Initialize the count for this resource if not present */
   if (!pwr_periph_independent_supply[hw_resource]) {
     pwr_periph_independent_supply[hw_resource] = 0;
   }
+
+  /* Increment or decrement the peripheral independent supply count depending on the action */
   if (action === "activate") {
     pwr_periph_independent_supply[hw_resource]++;
   } else if (action === "deactivate") {
     pwr_periph_independent_supply[hw_resource]--;
   }
+
   return pwr_periph_independent_supply;
+}
+
+/**
+ * Checks whether a hardware resource is an analog peripheral.
+ *
+ * A resource is considered analog if its name starts with ADC, DAC or COMP.
+ *
+ * @param {String} hw_resource - Hardware resource.
+ * @returns {Boolean} is_analog_resource - Indicates if the hardware resource is an analog resource.
+ */
+function helper_pwr_is_periph_analog_resource(hw_resource) {
+  let is_analog_resource = false;
+
+  /* Convert the hardware resource name to uppercase */
+  resource_name = String(hw_resource).toUpperCase();
+
+  /* Check if the hardware resource is an analog peripheral */
+  if (resource_name.startsWith("ADC") || resource_name.startsWith("COMP") || resource_name.startsWith("DAC")) {
+    is_analog_resource = true;
+  } else {
+    is_analog_resource = false;
+  }
+
+  return is_analog_resource;
+}
+
+/**
+ * Add "ANALOG" to the list if any ADC, COMP, or DAC modules is present.
+ *
+ * @param {Array} modules - List of activated modules.
+ * @returns {Array} Update module list.
+ */
+function helper_pwr_add_analog_module(modules) {
+  let updatedModules = [];
+  let hasAnalog = false;
+
+  /* Check if modules is a valid array */
+  if (!Array.isArray(modules)) {
+    return updatedModules;
+  }
+
+  for (const moduleName of modules) {
+    const name = String(moduleName || "").toUpperCase();
+
+    /* Check if an analog module is present */
+    if (name.startsWith("ADC") || name.startsWith("COMP") || name.startsWith("DAC")) {
+      updatedModules.push(moduleName);
+      hasAnalog = true;
+    } else {
+      updatedModules.push(moduleName);
+    }
+  }
+
+  if (hasAnalog) {
+    updatedModules.push("ANALOG");
+  }
+
+  return updatedModules;
 }
 
 /**
@@ -989,7 +1103,7 @@ function helper_pwr_get_pvdin_or_vdd_level(level, ip_description) {
     const pvdin_level = ip_description?.features?.pvd_level_pvdin;
     return (pvdin_level === `LEVEL_${level}`) ? pvdin_ref : vdd_level;
   } catch (error) {
-    console.error(`[ERROR] helper_pwr_get_pvdin_or_vdd_level: ${error}`);
+    console.error(`helper_pwr_get_pvdin_or_vdd_level: ${error}`);
   }
 }
 
@@ -1015,6 +1129,8 @@ module.exports = {
   helper_pwr_is_voltage_scaling_compatible,
   helper_pwr_breakpoint,
   helper_pwr_get_irq_handler,
-  helper_pwr_isPeriph_independent_supply_activated,
+  helper_pwr_is_periph_independent_supply_activated,
+  helper_pwr_is_periph_analog_resource,
+  helper_pwr_add_analog_module,
   helper_pwr_get_pvdin_or_vdd_level
 };

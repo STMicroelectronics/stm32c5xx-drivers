@@ -332,11 +332,11 @@ function helper_gpio_get_gpioconfig_standalone_object(
 
 
 /**
- * Need to create the master label and secondary ones based on HW and SW labels
+ * Create the standalone GPIO aliases based on HW and SW labels.
  * @param {Array} hwLabels: Array of hardware label strings (or arrays)
  * @param {Array} swLabels: Array of software label strings (or arrays)
- * @returns {object} return the master label and the secondary ones
- * {"other_labels":["SECONDARY"],"master_label":"GPIO_USER"}
+ * @returns {object} Standalone GPIO alias object
+ * {"other_labels":["GPIO_ALT"],"master_label":"GPIO_USER"}
  */
 function helper_gpio_create_aliases(hwLabels, swLabels) {
   // Flatten arrays (only 1 level deep) to handle both flat arrays and arrays of arrays
@@ -349,19 +349,19 @@ function helper_gpio_create_aliases(hwLabels, swLabels) {
   let master_label = null;
 
   try {
-    // Check if HW label exists and is not an empty string; set as master label if so
+    // Prefer the first HW label when it exists.
     if (flat_hwLabels.length > 0 && flat_hwLabels[0] !== "") {
       master_label = flat_hwLabels[0].toUpperCase();
     }
-    // If no HW label, check if SW label exists and is not an empty string; set as master label if so
+    // Otherwise, use the first SW label when it exists.
     else if (flat_swLabels.length > 0 && flat_swLabels[0] !== "") {
       master_label = flat_swLabels[0].toUpperCase();
     }
 
-    // If a master label was found, build the list of other (secondary) labels
+    // Build the complete standalone GPIO label set around the preferred label.
     if (master_label) {
       result.master_label = master_label;
-      // Combine all HW and SW labels, filter out empty and master label, and convert to uppercase
+      // Combine HW and SW labels, filter empty/preferred duplicates, and convert to uppercase.
       const all_labels = [...flat_hwLabels, ...flat_swLabels];
       result.other_labels = all_labels
         .filter((label) => label && label.toUpperCase() !== master_label)
@@ -374,6 +374,34 @@ function helper_gpio_create_aliases(hwLabels, swLabels) {
     console.error(`helper_gpio_create_aliases: ${e}`);
   }
   return result;
+}
+
+/**
+ * Create the GPIO labels used by a peripheral (PPP) from software labels only.
+ * The first label is the preferred GPIO label used in generated code.
+ * @param {Array|string} swLabels Software label string(s), optionally nested
+ * @returns {Array<string>} Uppercase GPIO labels, with the preferred label first
+ */
+function helper_gpio_create_ppp_gpio_aliases(swLabels) {
+  try {
+    const flat_sw_labels = Array.isArray(swLabels)
+      ? swLabels.flat()
+      : swLabels !== undefined && swLabels !== null
+        ? [swLabels]
+        : [];
+    const seen_gpio_labels = new Set();
+    return flat_sw_labels
+      .filter((label) => label !== undefined && label !== null && String(label) !== "")
+      .map((label) => String(label).toUpperCase())
+      .filter((label) => {
+        if (seen_gpio_labels.has(label)) return false;
+        seen_gpio_labels.add(label);
+        return true;
+      });
+  } catch (e) {
+    console.error(`helper_gpio_create_ppp_gpio_aliases: ${e}`);
+    return [];
+  }
 }
 
 function helper_gpio_add_pad_right(str, length) {
@@ -509,7 +537,9 @@ function helper_gpio_group_pins_by_port(cfg, grouped, layer) {
     if (!cfg || typeof cfg !== "object") return result;
     const port = cfg.port;
     const pins = Array.isArray(cfg.pin) ? cfg.pin : [];
-    const masterLabels = Array.isArray(cfg.aliases?.master_label) ? cfg.aliases.master_label : [];
+    const gpioLabels = Array.isArray(cfg.aliases?.master_label)
+      ? cfg.aliases.master_label
+      : [];
 
     if (port === undefined || port === null) return result;
 
@@ -526,7 +556,7 @@ function helper_gpio_group_pins_by_port(cfg, grouped, layer) {
     pins.forEach((pinStr, idx) => {
       if (pinStr === undefined || pinStr === null) return;
       const indexNum = Number(pinStr);
-      const label = masterLabels[idx];
+      const label = gpioLabels[idx];
       const hasLabel = typeof label === "string" && label.length > 0;
       const macro = hasLabel ? `${label}_PIN` : `${fallbackPrefix}${pinStr}`;
 
@@ -539,7 +569,7 @@ function helper_gpio_group_pins_by_port(cfg, grouped, layer) {
     portEntry._pinItems.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
     portEntry.pins = portEntry._pinItems.map((p) => p.macro);
 
-    // If (and only if) there is exactly one pin for this port and it has a master label,
+    // If (and only if) there is exactly one pin for this port and it has a GPIO label,
     // use the alias port macro in generated calls.
     if (portEntry._pinItems.length === 1 && portEntry._pinItems[0]?.label) {
       portEntry.port_param = `${portEntry._pinItems[0].label}_PORT`;
@@ -685,14 +715,15 @@ function helper_gpio_get_irq_handler(nvic_api, exti_api, resource, config) {
 }
 
 /**
- * Generate C macro definitions for GPIO pin aliases based on hardware and software labels.
+ * Generate C macro definitions for peripheral GPIO pins from software labels only.
  * @detail This helper function queries the pinout API to retrieve all GPIO pins allocated to a given hardware
- *         resource instance. For each pin, it extracts hardware and software labels and generates aligned C `#define`
+ *         resource instance. For each pin, it extracts software labels and generates aligned C `#define`
  *         macros for port and pin aliases.
  *         The macros are formatted according to the specified software layer (`HAL` or `LL`):
  *         - For `HAL`, port macros are prefixed with `HAL_GPIO` and pin macros with `HAL_GPIO_PIN`.
  *         - For `LL`, port macros use the port name (e.g., `GPIOA`), while pin macros keep the `LL_GPIO_PIN` prefix.
- *         Both a master label and user-defined aliases are supported, each generating a set of port and pin macros.
+ *         Every GPIO label generates a set of port and pin macros. The first software label is preferred by
+ *         peripheral source templates when a single label is needed.
  *         The generated string can be inserted directly into header files to provide convenient symbolic names for
  *         GPIO pins used in firmware development.
  * @param {object} pinout_api - API object providing access to pinout configuration and needs.
@@ -715,22 +746,12 @@ function helper_gpio_generate_aliases(pinout_api, current_resource, layer) {
     list_pins.forEach((pin) => {
       const pin_config = pinout_api.getNeedById(pin.needId);
       const swlabels = pin_config.configuration.label_name || [];
-      const hwLabels = pin_config.userLabels || [];
-      const list_labels = helper_gpio_create_aliases(hwLabels, swlabels);
+      const gpio_labels = helper_gpio_create_ppp_gpio_aliases(swlabels);
 
-      if (list_labels.master_label !== undefined && list_labels.master_label !== "") {
-        result += `\r\n/** Primary aliases for ${pin_config.signalName} pin */`;
-        let port_macro_value = getPortMacroValue(pin_config.gpioPad.port, layer);
-        let right_part = helper_gpio_add_pad_right(`${list_labels.master_label}_PORT`, 37);
-        result += `\r\n#define ${right_part} ${port_macro_value}`;
-        right_part = helper_gpio_add_pad_right(`${list_labels.master_label}_PIN`, 37);
-        result += `\r\n#define ${right_part} ${layer}_GPIO_PIN_${pin_config.gpioPad.index}\r\n`;
-      }
-
-      if (list_labels.other_labels && list_labels.other_labels.length > 0) {
-        result += `\r\n/** Secondary aliases for ${pin_config.signalName} pin */`;
-        list_labels.other_labels.forEach((label) => {
-          let port_macro_value = getPortMacroValue(pin_config.gpioPad.port, layer);
+      if (gpio_labels.length > 0) {
+        result += `\r\n/** GPIO pin aliases for ${pin_config.signalName} */`;
+        gpio_labels.forEach((label) => {
+          const port_macro_value = getPortMacroValue(pin_config.gpioPad.port, layer);
           let right_part = helper_gpio_add_pad_right(`${label}_PORT`, 37);
           result += `\r\n#define ${right_part} ${port_macro_value}`;
           right_part = helper_gpio_add_pad_right(`${label}_PIN`, 37);
@@ -745,15 +766,75 @@ function helper_gpio_generate_aliases(pinout_api, current_resource, layer) {
 }
 
 /**
+ * Filter allocated GPIO needs with selectors derived from their signal names.
+ * A signal such as "SPI1_RX" has the selector "RX" for the "SPI1" resource.
+ * Selector matching is case-insensitive.
+ * @param {object} pinout_api
+ * @param {Array<object>} gpio_needs
+ * @param {string} current_resource
+ * @param {Array<string>|string|undefined} selectors Comma-separated selector string, selector array, or undefined
+ * @returns {Array<object>} Selected GPIO needs
+ */
+function helper_gpio_filter_needs_by_selectors(pinout_api, gpio_needs, current_resource, selectors) {
+  const needs = Array.isArray(gpio_needs) ? gpio_needs : [];
+
+  try {
+    if (selectors === undefined || selectors === null) {
+      return needs;
+    }
+
+    const normalized_selectors = (Array.isArray(selectors) ? selectors : [selectors])
+      .filter((selector) => selector !== undefined && selector !== null)
+      .flatMap((selector) => String(selector).split(","))
+      .map((selector) => String(selector).trim().toUpperCase());
+
+    if (normalized_selectors.includes("ALL_PINS")) {
+      return needs;
+    }
+
+    const resource_prefix = `${String(current_resource).trim().toUpperCase()}_`;
+
+    return needs.filter((gpio_need) => {
+      let signal_name = gpio_need?.signalName;
+      if (signal_name === undefined || signal_name === null) {
+        signal_name = pinout_api.getNeedById(gpio_need.needId)?.signalName;
+      }
+      if (signal_name === undefined || signal_name === null) {
+        return false;
+      }
+
+      const normalized_signal_name = String(signal_name).trim().toUpperCase();
+      const selector = normalized_signal_name.startsWith(resource_prefix)
+        ? normalized_signal_name.slice(resource_prefix.length)
+        : normalized_signal_name;
+
+      return normalized_selectors.includes(selector);
+    });
+  } catch (e) {
+    console.error(`helper_gpio_filter_needs_by_selectors: ${e}`);
+  }
+
+  return [];
+}
+
+/**
  * Aggregate GPIO configuration for a hardware resource.
  * @param {object} pinout_api
  * @param {string} current_resource
+ * @param {Array<string>|string|undefined} selectors Comma-separated signal selectors, or "all_pins"/undefined for every pin
  * @returns {object} { list_port:[], list_config_pins:[] }
  */
-function helper_gpio_get_allocated_resource_needs(pinout_api, current_resource) {
+function helper_gpio_get_allocated_resource_needs(pinout_api, current_resource, selectors) {
   let result = { list_port: [], list_config_pins: [] };
   try {
-    const gpio_needs = pinout_api.getAllocatedResourceNeedsByHwInstance(current_resource) || [];
+    let gpio_needs = [];
+    if(current_resource.indexOf("USB") !== -1){
+      gpio_needs = pinout_api.getAllocatedResourceNeedsByResourceName(current_resource) || [];
+    }
+    else{
+      gpio_needs = pinout_api.getAllocatedResourceNeedsByHwInstance(current_resource) || [];
+    }
+    gpio_needs = helper_gpio_filter_needs_by_selectors(pinout_api, gpio_needs, current_resource, selectors);
     gpio_needs.forEach((gpio_need) => {
       const gpio_ctxt = pinout_api.getNeedById(gpio_need.needId);
       if (!gpio_ctxt) return;
@@ -769,14 +850,6 @@ function helper_gpio_get_allocated_resource_needs(pinout_api, current_resource) 
       } else {
         current_config.label_name = [];
       }
-      // HW labels
-      if (gpio_ctxt.userLabels) {
-        let hw = gpio_ctxt.userLabels;
-        if (!Array.isArray(hw)) hw = [hw];
-        current_config.userLabels = [hw];
-      } else {
-        current_config.userLabels = [];
-      }
       let current_gpio = gpio_ctxt.gpioPad || { port: "B", index: 6 };
       if (!result.list_port.includes(current_gpio.port)) {
         result.list_port.push(current_gpio.port);
@@ -784,22 +857,17 @@ function helper_gpio_get_allocated_resource_needs(pinout_api, current_resource) 
       if (gpio_ctxt.AFid !== undefined && gpio_ctxt.AFid !== null) {
         current_config.af = String(gpio_ctxt.AFid);
       }
-      if (gpio_ctxt.labels) current_config.hw_label = gpio_ctxt.labels;
       current_config.port = current_gpio.port;
       if (current_config.maxSpeed && !current_config.speed) current_config.speed = current_config.maxSpeed;
       if (current_config.outputType && !current_config.output_type) current_config.output_type = current_config.outputType;
       if (current_config.pullMode && !current_config.pull) current_config.pull = current_config.pullMode;
 
-      // Per-pin aliases derived from HW + SW labels
+      // Per-pin GPIO aliases derived from SW labels only
       const sw_labels_flat = gpio_ctxt.configuration?.label_name
         ? (Array.isArray(gpio_ctxt.configuration.label_name) ? gpio_ctxt.configuration.label_name : [gpio_ctxt.configuration.label_name])
         : [];
-      const hw_labels_flat = gpio_ctxt.userLabels
-        ? (Array.isArray(gpio_ctxt.userLabels) ? gpio_ctxt.userLabels : [gpio_ctxt.userLabels])
-        : [];
-      const per_pin_aliases = helper_gpio_create_aliases(hw_labels_flat, sw_labels_flat);
-      const per_pin_master_label = per_pin_aliases?.master_label ? String(per_pin_aliases.master_label) : "";
-      const per_pin_other_labels = Array.isArray(per_pin_aliases?.other_labels) ? per_pin_aliases.other_labels : [];
+      const per_pin_gpio_labels = helper_gpio_create_ppp_gpio_aliases(sw_labels_flat);
+      const per_pin_gpio_label = per_pin_gpio_labels[0] || "";
       let existing = result.list_config_pins.find((cfg) =>
         cfg.port === current_config.port &&
         cfg.mode === current_config.mode &&
@@ -822,20 +890,14 @@ function helper_gpio_get_allocated_resource_needs(pinout_api, current_resource) 
           if (!Array.isArray(newLabels)) newLabels = [newLabels];
           existing.label_name.push(newLabels);
         }
-        if (gpio_ctxt.userLabels) {
-          let newHw = gpio_ctxt.userLabels;
-          if (!Array.isArray(newHw)) newHw = [newHw];
-          existing.userLabels.push(newHw);
-        }
-
-        // Accumulate aliases per pin (aligned with existing.pin order)
+        // Accumulate GPIO labels per pin (aligned with existing.pin order)
         if (!existing.aliases || typeof existing.aliases !== "object") {
           existing.aliases = { master_label: [], other_labels: [] };
         }
         if (!Array.isArray(existing.aliases.master_label)) existing.aliases.master_label = [];
         if (!Array.isArray(existing.aliases.other_labels)) existing.aliases.other_labels = [];
-        existing.aliases.master_label.push(per_pin_master_label);
-        existing.aliases.other_labels.push(per_pin_other_labels);
+        existing.aliases.master_label.push(per_pin_gpio_label);
+        existing.aliases.other_labels.push(per_pin_gpio_labels.slice(1));
       } else {
         current_config.signalName = gpio_ctxt.signalName ? [gpio_ctxt.signalName] : [];
         current_config.pin = [current_gpio.index.toString()];
@@ -850,16 +912,10 @@ function helper_gpio_get_allocated_resource_needs(pinout_api, current_resource) 
           if (!Array.isArray(labels)) labels = [labels];
           current_config.label_name = [labels];
         }
-        if (gpio_ctxt.userLabels && !current_config.userLabels.length) {
-          let hw = gpio_ctxt.userLabels;
-          if (!Array.isArray(hw)) hw = [hw];
-          current_config.userLabels = [hw];
-        }
-
-        // Aliases are stored per pin, aligned with the grouped pin list
+        // GPIO labels are stored per pin, aligned with the grouped pin list
         current_config.aliases = {
-          master_label: [per_pin_master_label],
-          other_labels: [per_pin_other_labels],
+          master_label: [per_pin_gpio_label],
+          other_labels: [per_pin_gpio_labels.slice(1)],
         };
         result.list_config_pins.push(current_config);
       }
@@ -928,6 +984,55 @@ function helper_gpio_get_default_speed(port, index) {
   return result;
 }
 
+/**
+ * Replace all occurrences of a substring in a target string with a given replacement value.
+ * This function validates the input string and search substring before performing a global replacement.
+ * If the target value is not a string, an empty string is returned.
+ * If the search value is not a valid non-empty string, the original target string is returned unchanged.
+ * @param {string} targetString Original string in which the replacement will be performed
+ * @param {string} findChar Substring to search for in the target string
+ * @param {string} replaceChar Replacement value used for each matched substring
+ * @returns {string} updated string after replacement
+ */
+function helper_gpio_replace(targetString, findChar, replaceChar) {
+  if (typeof targetString !== 'string') {
+    return '';
+  }
+
+  if (typeof findChar !== 'string' || findChar.length === 0) {
+    return targetString;
+  }
+
+  return targetString.split(findChar).join(replaceChar ?? '');
+}
+
+/**
+ * Check whether retime is available for a GPIO pin.
+ * The function reads RETIME_CFG as a bit string and evaluates the bit at the given index.
+ * @param {string} retime RETIME_CFG value in hexadecimal string format, for example "16'h0780".
+ * @param {integer} index Bit index to test (0-based, from right to left).
+ * @returns {boolean} True if the selected bit is "1"; otherwise false.
+ */
+function helper_gpio_get_retime_cfg(retime, index) {
+  let result = false;
+  //console.info(`helper_gpio_get_retime_cfg: retime ==> ${JSON.stringify(retime)}, index ==> ${JSON.stringify(index)}`);
+  try {
+    if (retime === undefined || retime === null || typeof retime !== "string"){
+      return result;
+    }
+    if (retime.includes("'h")) {
+      const string_hex_config_value = retime.split("'h")[1];
+      const string_binary_config_value = parseInt(string_hex_config_value, 16).toString(2);
+      const pos = string_binary_config_value.length - 1 - index;
+      if (pos >= 0) {
+        result = string_binary_config_value[pos] === "1";
+      }
+    }
+  } catch (e) {
+    console.error(`helper_gpio_get_retime_cfg: ${e}`);
+  }
+  return result;
+}
 module.exports = {
   helper_gpio_retrieve_exti_object,
 
@@ -937,6 +1042,8 @@ module.exports = {
 
   helper_gpio_create_aliases,
 
+  helper_gpio_create_ppp_gpio_aliases,
+
   helper_gpio_add_pad_right,
 
   helper_gpio_merge_exti_cfg,
@@ -945,11 +1052,15 @@ module.exports = {
 
   helper_gpio_need_get_irq_handler,
 
+  helper_gpio_get_retime_cfg,
+
   helper_gpio_get_irq_handler,
 
   helper_gpio_generate_aliases,
 
   helper_gpio_get_default_pull,
 
-  helper_gpio_get_default_speed
+  helper_gpio_get_default_speed,
+
+  helper_gpio_replace
 };

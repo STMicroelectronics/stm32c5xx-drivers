@@ -57,6 +57,11 @@ extern "C" {
     {{/unless}}
   {{/with}}
 {{/each}}
+{{#unless @root.include_mx_def}}
+  {{#if (gt @root.codegen_ctxt.init_model 0)}}
+#include "mx_def.h"
+  {{/if}}
+{{/unless}}
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
@@ -106,10 +111,12 @@ void {{@root.fct_name}}_deinit(void);
   * @retval Pointer on the {{@root.current_resource}} Handle
   */
 hal_crs_handle_t *{{@root.fct_name}}_gethandle(void);
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='prototype'}}
 {{/if}}
 
-{{#if (eq @root.current_layer 'HAL')}}
-{{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='prototype'}}
+{{#if (eq @root.current_layer 'LL')}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type=' prototype '}}
 {{/if}}
 
 {{#with security_privilege}}

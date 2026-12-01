@@ -95,7 +95,7 @@
               "properties": {
                 "tampers": {
                   "type": "array",
-                  "rendering": "channels-tabs",
+                  "rendering": "channel-tabs",
                   "itemsVar": "tamper",
                   "itemId": "id",
                   "itemVar": "tamper",
@@ -162,7 +162,15 @@
                             "condition": "$item.use_channel"
                           }
                         ],
-                        "title": "Mode"
+                        "title": "Mode",
+                        "variables": [
+                          {
+                            "on": "update-value",
+                            "name": "ACTIVE_TAMPER_USED",
+                            "condition": "$item.mode === 'Active'",
+                            "semaphore": true
+                          }
+                        ]
                       },
                       "trigger": {
                         "type": "string",
@@ -219,7 +227,7 @@
                           {
                             "type": "set",
                             "condition": "$basic.tamper_global_config.passive.passive_filter",
-                            "computed": {
+                            "attributes": {
                               "default": "LOW"
                             }
                           }
@@ -359,7 +367,8 @@
                           },
                           {
                             "type": "disable",
-                            "condition": "!$basic.tamper_global_config.active.output_shared"
+                            "condition": "!$basic.tamper_global_config.active.output_shared",
+                            "message": "Disable tamper output when active tamper output is not shared."
                           },
                           {
                             "type": "set",
@@ -376,11 +385,11 @@
                 },
                 "internal_tampers": {
                   "type": "array",
-                  "rendering": "channels-tabs",
+                  "rendering": "channel-tabs",
                   "source": "Array.from({ length: ($common.helper_tamp_internal_array_length($resource.parentDescription.features))}, (_, i) => ({ id: ($common.helper_tamp_internal_array_get_id(i)), name: ($common.helper_tamp_internal_array_get_name(i)) }))",
                   "itemId": "id",
                   "itemVar": "internal_tamper",
-                  "title": "Internal Tampers",
+                  "title": "Internal tampers",
                   "itemTitle": "name",
                   "items": {
                     "type": "object",
@@ -454,7 +463,8 @@
                   "actions": [
                     {
                       "type": "enable",
-                      "condition": "($common.helper_tamp_check_passive_mode($basic.tamper_indiv_config.tampers))"
+                      "condition": "($common.helper_tamp_check_passive_mode($basic.tamper_indiv_config.tampers))",
+                      "message": "Enable passive tamper settings when a passive tamper is used."
                     }
                   ],
                   "properties": {
@@ -488,7 +498,8 @@
                       "actions": [
                         {
                           "type": "enable",
-                          "condition": "$basic.tamper_global_config.passive.precharge"
+                          "condition": "$basic.tamper_global_config.passive.precharge",
+                          "message": "Enable precharge duration when pull-up precharge is enabled."
                         }
                       ],
                       "title": "Pull-up precharge duration",
@@ -519,7 +530,8 @@
                       "actions": [
                         {
                           "type": "enable",
-                          "condition": "$basic.tamper_global_config.passive.passive_filter"
+                          "condition": "$basic.tamper_global_config.passive.passive_filter",
+                          "message": "Enable filter type activation when the passive filter is enabled."
                         }
                       ],
                       "default": 2
@@ -592,7 +604,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$common.helper_tamp_check_active_mode($basic.tamper_indiv_config.tampers)"
+                      "condition": "$common.helper_tamp_check_active_mode($basic.tamper_indiv_config.tampers)",
+                      "message": "Enable active tamper settings when an active tamper is used."
                     }
                   ],
                   "properties": {
@@ -648,8 +661,8 @@
                       "display_format": [
                         "dec"
                       ],
-                      "description": "The period when the output signals changes.",
-                      "title": "Output periode"
+                      "description": "CK_APER divider exponent, from 0 to 7. Active tamper outputs change at CK_APER = CK_ATPRE / 2^output_period, where CK_ATPRE is RTCCLK divided by asynchronous_prescaler.",
+                      "title": "Output period"
                     },
                     "active_filter": {
                       "title": "Active filter",
@@ -661,39 +674,39 @@
                       "oneOf": [
                         {
                           "const": 1,
-                          "title": "1"
+                          "title": "\u00F7 1"
                         },
                         {
                           "const": 2,
-                          "title": "2"
+                          "title": "\u00F7 2"
                         },
                         {
                           "const": 4,
-                          "title": "4"
+                          "title": "\u00F7 4"
                         },
                         {
                           "const": 8,
-                          "title": "8"
+                          "title": "\u00F7 8"
                         },
                         {
                           "const": 16,
-                          "title": "16"
+                          "title": "\u00F7 16"
                         },
                         {
                           "const": 32,
-                          "title": "32"
+                          "title": "\u00F7 32"
                         },
                         {
                           "const": 64,
-                          "title": "64"
+                          "title": "\u00F7 64"
                         },
                         {
                           "const": 128,
-                          "title": "128"
+                          "title": "\u00F7 128"
                         },
                         {
                           "const": 256,
-                          "title": "256",
+                          "title": "\u00F7 256",
                           "actions": [
                             {
                               "type": "include",
@@ -703,7 +716,7 @@
                         },
                         {
                           "const": 512,
-                          "title": "512",
+                          "title": "\u00F7 512",
                           "actions": [
                             {
                               "type": "include",
@@ -713,7 +726,7 @@
                         },
                         {
                           "const": 1024,
-                          "title": "1024",
+                          "title": "\u00F7 1024",
                           "actions": [
                             {
                               "type": "include",
@@ -723,11 +736,11 @@
                         },
                         {
                           "const": 2048,
-                          "title": "2048"
+                          "title": "\u00F7 2048"
                         },
                         {
                           "const": 4096,
-                          "title": "4096",
+                          "title": "\u00F7 4096",
                           "actions": [
                             {
                               "type": "include",
@@ -737,7 +750,7 @@
                         },
                         {
                           "const": 8192,
-                          "title": "8192",
+                          "title": "\u00F7 8192",
                           "actions": [
                             {
                               "type": "include",
@@ -747,7 +760,7 @@
                         },
                         {
                           "const": 16384,
-                          "title": "16384",
+                          "title": "\u00F7 16384",
                           "actions": [
                             {
                               "type": "include",
@@ -757,7 +770,7 @@
                         },
                         {
                           "const": 32768,
-                          "title": "32768",
+                          "title": "\u00F7 32768",
                           "actions": [
                             {
                               "type": "include",
@@ -908,7 +921,8 @@
                     "actions": [
                       {
                         "type": "disable",
-                        "condition": "true"
+                        "condition": "true",
+                        "message": "Disable manual editing of the managed resource name."
                       },
                       {
                         "type": "set",
@@ -924,348 +938,6 @@
             }
           }
         },
-        "security_privilege": {
-         "title": "Security and privilege",
-         "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-         "description": "Security and privileged access levels attributes management.",
-         "properties": {
-		       "security": {
-                "title": "Security",
-                "type": "object",
-                "properties": {
-                  "set_all_items_attr": {
-                    "title": "Set all items security attribute",
-                    "type": "boolean",
-                    "default": true
-                  },
-                  "all_items_attr": {
-                    "title": "All items security attribute",
-                    "type": "string",
-                    "oneOf": [
-                      {
-                        "title": "Secure",
-                        "const": "SEC"
-                      },
-                      {
-                        "title": "Non-secure",
-                        "const": "NSEC"
-                      }
-                    ],
-                    "actions": [
-                      {
-                        "type": "disable",
-                        "condition": "!$security_privilege.security.set_all_items_attr"
-                      },
-                      {
-                        "type": "set",
-                        "computed": {
-                          "default": "(($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')) ? 'SEC' : 'NSEC'"
-                        }
-                      }
-                    ]
-                  },
-                  "access_levels": {
-                    "title": "Access levels",
-                    "type": "object",
-                    "properties": {
-                      "tamper_protection": {
-                        "title": "Tamper protection",
-                        "type": "string",
-                        "default": "SEC",
-                        "oneOf": [
-                          {
-                            "title": "Secure",
-                            "const": "SEC"
-                          },
-                          {
-                            "title": "Non-secure",
-                            "const": "NSEC"
-                          }
-                        ],
-                        "actions": [
-                          {
-                            "type": "set",
-                            "condition": "($security_privilege.security.set_all_items_attr)",
-                            "computed": {
-                              "const": "$security_privilege.security.all_items_attr"
-                            }
-                          },
-                          {
-                            "type": "info",
-                            "condition": "$security_privilege.security.set_all_items_attr",
-                            "message": "This value cannot be changed while \"Set all items security attribute\" is enabled."
-                          }
-                        ]
-                      },
-                      "monotonic_counter_1_protection": {
-                        "title": "Monotonic counter 1 protection",
-                        "type": "string",
-                        "default": "SEC",
-                        "oneOf": [
-                          {
-                            "title": "Secure",
-                            "const": "SEC"
-                          },
-                          {
-                            "title": "Non-secure",
-                            "const": "NSEC"
-                          }
-                        ],
-                        "actions": [
-                          {
-                            "type": "set",
-                            "condition": "($security_privilege.security.set_all_items_attr)",
-                            "computed": {
-                              "const": "$security_privilege.security.all_items_attr"
-                            }
-                          },
-                          {
-                            "type": "info",
-                            "condition": "$security_privilege.security.set_all_items_attr",
-                            "message": "This value cannot be changed while \"Set all items security attribute\" is enabled."
-                          }
-                        ]
-                      }
-                    }
-                  }
-                },
-                "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('swproject.getCurrentEngine').secure === 'Secure-only'",
-                  "message": "In Secure-only engine, all items are Secure."
-                }
-              ]
-              },
-              "privilege": {
-                "title": "Privilege",
-                "type": "object",
-                "properties": {
-                  "set_all_items_attr": {
-                    "title": "Set all items privilege attribute",
-                    "type": "boolean",
-                    "default": true
-                  },
-                  "all_items_attr": {
-                    "title": "All items privilege attribute",
-                    "type": "string",
-                    "oneOf": [
-                      {
-                        "title": "Privileged",
-                        "const": "PRIV"
-                      },
-                      {
-                        "title": "Unprivileged",
-                        "const": "NPRIV"
-                      }
-                    ],
-                    "actions": [
-                      {
-                        "type": "disable",
-                        "condition": "!$security_privilege.privilege.set_all_items_attr"
-                      },
-                      {
-                        "type": "set",
-                        "computed": {
-                          "default": "(($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')) ? 'PRIV' : 'NPRIV'"
-                        }
-                      }
-                    ]
-                  },
-                  "access_levels": {
-                    "title": "Access levels",
-                    "type": "object",
-                    "properties": {
-                      "tamper_protection": {
-                        "title": "Tamper protection",
-                        "type": "string",
-                        "default": "PRIV",
-                        "oneOf": [
-                          {
-                            "title": "Privileged",
-                            "const": "PRIV"
-                          },
-                          {
-                            "title": "Unprivileged",
-                            "const": "NPRIV"
-                          }
-                        ],
-                        "actions": [
-                          {
-                            "type": "set",
-                            "condition": "($security_privilege.privilege.set_all_items_attr)",
-                            "computed": {
-                              "const": "$security_privilege.privilege.all_items_attr"
-                            }
-                          },
-                          {
-                            "type": "info",
-                            "condition": "$security_privilege.privilege.set_all_items_attr",
-                            "message": "This value cannot be changed while \"Set all items privilege attribute\" is enabled."
-                          }
-                        ]
-                      },
-                      "backup_registers_zone_1_protection": {
-                        "title": "Backup registers zone 1 protection",
-                        "type": "string",
-                        "default": "PRIV",
-                        "oneOf": [
-                          {
-                            "title": "Privileged",
-                            "const": "PRIV"
-                          },
-                          {
-                            "title": "Unprivileged",
-                            "const": "NPRIV"
-                          }
-                        ],
-                        "actions": [
-                          {
-                            "type": "set",
-                            "condition": "($security_privilege.privilege.set_all_items_attr)",
-                            "computed": {
-                              "const": "$security_privilege.privilege.all_items_attr"
-                            }
-                          },
-                          {
-                            "type": "info",
-                            "condition": "$security_privilege.privilege.set_all_items_attr",
-                            "message": "This value cannot be changed while \"Set all items privilege attribute\" is enabled."
-                          }
-                        ]
-                      },
-                      "backup_registers_zone_2_protection": {
-                        "title": "Backup registers zone 2 protection",
-                        "type": "string",
-                        "default": "PRIV",
-                        "oneOf": [
-                          {
-                            "title": "Privileged",
-                            "const": "PRIV"
-                          },
-                          {
-                            "title": "Unprivileged",
-                            "const": "NPRIV"
-                          }
-                        ],
-                        "actions": [
-                          {
-                            "type": "set",
-                            "condition": "($security_privilege.privilege.set_all_items_attr)",
-                            "computed": {
-                              "const": "$security_privilege.privilege.all_items_attr"
-                            }
-                          },
-                          {
-                            "type": "info",
-                            "condition": "$security_privilege.privilege.set_all_items_attr",
-                            "message": "This value cannot be changed while \"Set all items privilege attribute\" is enabled."
-                          }
-                        ]
-                      },
-                        "monotonic_counter_1_protection": {
-                        "title": "Monotonic counter 1 protection",
-                        "type": "string",
-                        "default": "PRIV",
-                        "oneOf": [
-                          {
-                            "title": "Privileged",
-                            "const": "PRIV"
-                          },
-                          {
-                            "title": "Unprivileged",
-                            "const": "NPRIV"
-                          }
-                        ],
-                        "actions": [
-                          {
-                            "type": "set",
-                            "condition": "($security_privilege.privilege.set_all_items_attr)",
-                            "computed": {
-                              "const": "$security_privilege.privilege.all_items_attr"
-                            }
-                          },
-                          {
-                            "type": "info",
-                            "condition": "$security_privilege.privilege.set_all_items_attr",
-                            "message": "This value cannot be changed while \"Set all items privilege attribute\" is enabled."
-                          }
-                        ]
-                      } ,
-                        "monotonic_counter_2_protection": {
-                        "title": "Monotonic counter 2 protection",
-                        "type": "string",
-                        "default": "PRIV",
-                        "oneOf": [
-                          {
-                            "title": "Privileged",
-                            "const": "PRIV"
-                          },
-                          {
-                            "title": "Unprivileged",
-                            "const": "NPRIV"
-                          }
-                        ],
-                        "actions": [
-                          {
-                            "type": "set",
-                            "condition": "($security_privilege.privilege.set_all_items_attr)",
-                            "computed": {
-                              "const": "$security_privilege.privilege.all_items_attr"
-                            }
-                          },
-                          {
-                            "type": "info",
-                            "condition": "$security_privilege.privilege.set_all_items_attr",
-                            "message": "This value cannot be changed while \"Set all items privilege attribute\" is enabled."
-                          }
-                        ]
-                      }
-                    }
-                  }
-                }
-              },
-              "illegal_access": {
-                "title": "Illegal access interrupt",
-                "type": "boolean",
-                "default": false,
-                "synchronize": true,
-                "synchronizeOn": {
-                  "component": "ST-HAL",
-                  "path": "rif-iac-peripheral",
-                  "custom": "$resource.id"
-                },
-                "actions": [
-                  {
-                    "type": "include",
-                    "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                  },
-                  {
-                    "type": "disable",
-                    "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                  }
-                ]
-              }
-            }
-          },
         "system": {
           "type": "object",
           "title": "System",

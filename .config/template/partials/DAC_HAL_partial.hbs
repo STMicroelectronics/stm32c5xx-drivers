@@ -150,6 +150,13 @@
   {
     return NULL;
   }
+
+  if (HAL_DAC_EnableChannelSawtoothWave(&h{{uppercase @root.current_resource}},
+                                        HAL_DAC_CHANNEL_{{add @index 1}}) != HAL_OK)
+  {
+    return NULL;
+  }
+
 {{~/with~}}{{!sawtooth_config}}
 {{else}}{{#if (eq type 'TRIANGLE')}}
   /* Triangle wave generation configuration */

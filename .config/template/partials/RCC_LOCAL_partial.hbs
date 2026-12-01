@@ -175,7 +175,7 @@
 {{>RCC_LOCAL fct='generate_clock_source_info' clock_source='ETH1_DIV' frequency=frequency resources=resources}}
 {{>RCC_LOCAL fct='generate_set_divider' divider='ETH1_DIV'}}
 
-  	{{/with~}}
+    {{/with~}}
 
     {{#with PLAY_DIV}}
 {{>RCC_LOCAL fct='generate_clock_source_info' clock_source='PLAY_DIV' frequency=frequency resources=resources}}
@@ -287,6 +287,7 @@
 
     {{~#if (or (eq osc 'psis') (eq osc 'psik') (eq osc 'psidiv3') (eq osc 'psidiv4'))}}
 {{>RCC_LOCAL fct='generate_psi_src_enable_with_checks' psi_src=@root.system_config.psi_config.source_to_enable direct=direct}}
+
 {{>RCC_LOCAL fct='generate_psi_config_with_checks' direct=direct}}
     {{/if~}}
 
@@ -322,23 +323,29 @@
 {{else if (eq fct 'generate_enable_hsis')}}
 {{!  Generate the enable of the HSIS ~}}
 {{!> RCC fct='generate_enable_hsis' ~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsis')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_HSIS_Enable() != HAL_OK)
+  if (HAL_RCC_HSIS_Enable{{#if @root.IT}}_IT{{/if}}() != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else}} {{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_HSIRDY);
+    {{/if}}
   LL_RCC_HSIS_Enable();
-  while(LL_RCC_HSIS_IsReady() != 1U)
-  {
-  }
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSIS_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_hsis')}}
 {{!  Generate the disable of the HSIS  ~}}
 {{!> RCC fct='generate_disable_hsis'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsis')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_HSIS_Disable() != HAL_OK)
   {
@@ -346,40 +353,55 @@
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_HSIRDY);
+    {{/if}}
   LL_RCC_HSIS_Disable();
-  while(LL_RCC_HSIS_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSIS_IsReady() != 0U);
 
   {{/if~}}
 
 {{else if (eq fct 'generate_enable_hsidiv3')}}
 {{!     Generate the enable of the HSIDIV3 ~}}
-{{!> RCC fct='generate_enable_hsidiv3' ~}}
+{{!> RCC fct='generate_enable_hsidiv3' [return='']~}}
+{{!> When specific return is required for ll layer, use the 'return' argument ~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsidiv3')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_HSIDIV3_Enable() != HAL_OK)
+  if (HAL_RCC_HSIDIV3_Enable{{#if @root.IT}}_IT{{/if}}() != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else if @root.do_rcc_ll_optim}}
   /* LL_RCC_HSIDIV3_Enable();
-  while(LL_RCC_HSIDIV3_IsReady() != 1U)
-  {
-  }
+  do
+  {}
+  while(LL_RCC_HSIDIV3_IsReady() != 1U);
   */
 
   {{else}}
+    {{~#if (or return (eq return ''))}}
+      {{~assign 'return_if_failed' return~}}
+    {{else}}
+      {{~assign 'return_if_failed' 'SYSTEM_CLOCK_ERROR'~}}
+    {{/if}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_HSIDIV3RDY);
+    {{/if}}
   LL_RCC_HSIDIV3_Enable();
-  while(LL_RCC_HSIDIV3_IsReady() != 1U)
-  {
-  }
 
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed=@root.return_if_failed}}
+  while(LL_RCC_HSIDIV3_IsReady() != 1U);
+
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_hsidiv3')}}
-{{!     Generate the enable of the HSIDIV3 ~}}
+{{!     Generate the disable of the HSIDIV3 ~}}
 {{!> RCC fct='generate_disable_hsidiv3' ~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsidiv3')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_HSIDIV3_Disable() != HAL_OK)
   {
@@ -387,40 +409,54 @@
   }
 
   {{else}}{{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_HSIDIV3RDY);
+    {{/if}}
   LL_RCC_HSIDIV3_Disable();
-  while(LL_RCC_HSIDIV3_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSIDIV3_IsReady() != 0U);
 
   {{/if~}}
 
 {{else if (eq fct 'generate_enable_hsidiv4')}}
 {{!     Generate the enable of the HSIDIV4 ~}}
-{{!> RCC fct='generate_enable_hsidiv4' ~}}
+{{!> RCC fct='generate_enable_hsidiv4' [return='']~}}
+{{!> When specific return is required for ll layer, use the 'return' argument ~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsidiv4')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_HSIDIV4_Enable() != HAL_OK)
+  if (HAL_RCC_HSIDIV4_Enable{{#if @root.IT}}_IT{{/if}}() != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else if @root.do_rcc_ll_optim}}
   /* LL_RCC_HSIDIV4_Enable();
-  while(LL_RCC_HSIDIV4_IsReady() != 1U)
-  {
-  }
+  do
+  {}
+  while(LL_RCC_HSIDIV4_IsReady() != 1U);
   */
 
   {{else}}
+    {{~#if (or return (eq return ''))}}
+      {{~assign 'return_if_failed' return~}}
+    {{else}}
+      {{~assign 'return_if_failed' 'SYSTEM_CLOCK_ERROR'~}}
+    {{/if}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_HSIDIV4RDY);
+    {{/if}}
   LL_RCC_HSIDIV4_Enable();
-  while(LL_RCC_HSIDIV4_IsReady() != 1U)
-  {
-  }
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed=@root.return_if_failed}}
+  while(LL_RCC_HSIDIV4_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_hsidiv4')}}
-{{!     Generate the enable of the HSIDIV4 ~}}
+{{!     Generate the disable of the HSIDIV4 ~}}
 {{!> RCC fct='generate_disable_hsidiv4' ~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsidiv4')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_HSIDIV4_Disable() != HAL_OK)
   {
@@ -428,34 +464,42 @@
   }
 
   {{else}}{{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_HSIDIV4RDY);
+    {{/if}}
   LL_RCC_HSIDIV4_Disable();
-  while(LL_RCC_HSIDIV4_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSIDIV4_IsReady() != 0U);
 
   {{/if~}}
 
 {{else if (eq fct 'generate_enable_hsik')}}
 {{!  Generate the enable of the HSIK ~}}
 {{!> RCC fct='generate_enable_hsik' ~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsik')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_HSIK_Enable(HAL_RCC_HSIK_DIV{{@root.system_config.divider.hsik}}) != HAL_OK)
+  if (HAL_RCC_HSIK_Enable{{#if @root.IT}}_IT{{/if}}(HAL_RCC_HSIK_DIV{{@root.system_config.divider.hsik}}) != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else}}{{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_HSIKRDY);
+    {{/if}}
   LL_RCC_HSIK_SetDivider(LL_RCC_HSIK_DIV_{{@root.system_config.divider.hsik}});
   LL_RCC_HSIK_Enable();
-  while(LL_RCC_HSIK_IsReady() != 1U)
-  {
-  }
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSIK_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_hsik')}}
 {{!  Generate the disable of the HSIK with HAL or LL driver ~}}
 {{!> RCC fct='generate_disable_hsik'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'hsik')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_HSIK_Disable() != HAL_OK)
   {
@@ -463,33 +507,41 @@
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_HSIKRDY);
+    {{/if}}
   LL_RCC_HSIK_Disable();
-  while(LL_RCC_HSIK_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSIK_IsReady() != 0U);
 
   {{/if~}}
 
 {{else if (eq fct 'generate_enable_psis')}}
 {{!  Generate the enable of the PSIS ~}}
 {{!> RCC fct='generate_enable_psis'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psis')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_PSIS_Enable() != HAL_OK)
+  if (HAL_RCC_PSIS_Enable{{#if @root.IT}}_IT{{/if}}() != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else}}{{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_PSIRDY);
+    {{/if}}
   LL_RCC_PSIS_Enable();
-  while(LL_RCC_PSIS_IsReady() != 1U)
-  {
-  }
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIS_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_psis')}}
 {{!     Generate the disable of the PSIS with HAL or LL driver ~}}
 {{!> RCC fct='generate_disable_psis'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psis')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_PSIS_Disable() != HAL_OK)
   {
@@ -497,33 +549,41 @@
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_PSIRDY);
+    {{/if}}
   LL_RCC_PSIS_Disable();
-  while(LL_RCC_PSIS_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIS_IsReady() != 0U);
 
   {{/if~}}
 
 {{else if (eq fct 'generate_enable_psidiv3')}}
 {{!  Generate the enable of the PSIDIV3 ~}}
 {{!> RCC fct='generate_enable_psidiv3'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psidiv3')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_PSIDIV3_Enable() != HAL_OK)
+  if (HAL_RCC_PSIDIV3_Enable{{#if @root.IT}}_IT{{/if}}() != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else}}{{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_PSIDIV3RDY);
+    {{/if}}
   LL_RCC_PSIDIV3_Enable();
-  while(LL_RCC_PSIDIV3_IsReady() != 1U)
-  {
-  }
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIDIV3_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_psidiv3')}}
-{{!  Generate the enable of the PSIDIV3 ~}}
+{{!  Generate the disable of the PSIDIV3 ~}}
 {{!> RCC fct='generate_disable_psidiv3'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psidiv3')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_PSIDIV3_Disable() != HAL_OK)
   {
@@ -531,33 +591,41 @@
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_PSIDIV3RDY);
+    {{/if}}
   LL_RCC_PSIDIV3_Disable();
-  while(LL_RCC_PSIDIV3_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIDIV3_IsReady() != 0U);
 
   {{/if~}}
 
 {{else if (eq fct 'generate_enable_psidiv4')}}
 {{!  Generate the enable of the PSIDIV4 ~}}
 {{!> RCC fct='generate_enable_psidiv4'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psidiv4')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_PSIDIV4_Enable() != HAL_OK)
+  if (HAL_RCC_PSIDIV4_Enable{{#if @root.IT}}_IT{{/if}}() != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else}}{{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_PSIDIV4RDY);
+    {{/if}}
   LL_RCC_PSIDIV4_Enable();
-  while(LL_RCC_PSIDIV4_IsReady() != 1U)
-  {
-  }
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIDIV4_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_psidiv4')}}
 {{!  Generate the enable of the PSIDIV4 ~}}
 {{!> RCC fct='generate_disable_psidiv4'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psidiv4')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_PSIDIV4_Disable() != HAL_OK)
   {
@@ -565,34 +633,42 @@
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_PSIDIV4RDY);
+    {{/if}}
   LL_RCC_PSIDIV4_Disable();
-  while(LL_RCC_PSIDIV4_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIDIV4_IsReady() != 0U);
 
   {{/if~}}
 
 {{else if (eq fct 'generate_enable_psik')}}
 {{!  Generate the enable of the PSIK ~}}
 {{!> RCC fct='generate_enable_psik' ~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psik')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_PSIK_Enable(HAL_RCC_PSIK_DIV{{@root.system_config.divider.psik}}) != HAL_OK)
+  if (HAL_RCC_PSIK_Enable{{#if @root.IT}}_IT{{/if}}(HAL_RCC_PSIK_DIV{{@root.system_config.divider.psik}}) != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else}}{{! No LL Optim}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_PSIKRDY);
+    {{/if}}
   LL_RCC_PSIK_SetDivider(LL_RCC_PSIK_DIV_{{@root.system_config.divider.psik}});
   LL_RCC_PSIK_Enable();
-  while(LL_RCC_PSIK_IsReady() != 1U)
-  {
-  }
+    {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIK_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_psik')}}
 {{!  Generate the disable of the PSIK  ~}}
 {{!> RCC fct='generate_disable_psik'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'psik')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_PSIK_Disable() != HAL_OK)
   {
@@ -600,10 +676,12 @@
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_PSIKRDY);
+    {{/if}}
   LL_RCC_PSIK_Disable();
-  while(LL_RCC_PSIK_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='2UL' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_PSIK_IsReady() != 0U);
 
   {{/if~}}
 
@@ -611,23 +689,29 @@
 {{else if (eq fct 'generate_enable_lsi')}}
 {{!  Generate the enable of the LSI ~}}
 {{!> RCC fct='generate_enable_lsi'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'lsi')}}
   {{~#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_LSI_Enable() != HAL_OK)
+  if (HAL_RCC_LSI_Enable{{#if @root.IT}}_IT{{/if}}() != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_LSIRDY);
+    {{/if}}
   LL_RCC_LSI_Enable();
-  while(LL_RCC_LSI_IsReady() != 1U)
-  {
-  }
+    {{#if @root.IT}}
+{{>SYSTEM fct='system_timeout_loop' timing='((20u * 128u * 1000u) / LSI_VALUE)' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_LSI_IsReady() != 1U);
 
+    {{/if}}
   {{/if~}}
 
 {{else if (eq fct 'generate_disable_lsi')}}
 {{!  Generate the disable of the LSI ~}}
 {{!> RCC fct='generate_disable_lsi'~}}
+  {{~assign 'IT' (includes @root.system_config.interrupts 'lsi')}}
   {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_LSI_Disable() != HAL_OK)
   {
@@ -635,10 +719,12 @@
   }
 
   {{else}}
+    {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_LSIRDY);
+    {{/if}}
   LL_RCC_LSI_Disable();
-  while(LL_RCC_LSI_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='((20u * 128u * 1000u) / LSI_VALUE)' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_LSI_IsReady() != 0U);
 
   {{/if~}}
 
@@ -651,23 +737,28 @@
   {{else if (eq @root.rcc_ctx.basic.hse.state 'OFF')}}
 #warning "Configured a HSE source in CubeMx RCC panel"
   {{else}}
+    {{~assign 'IT' (includes @root.system_config.interrupts 'hse')}}
     {{#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_HSE_Enable(HAL_RCC_HSE_{{@root.rcc_ctx.basic.hse.state}}) != HAL_OK)
+  if (HAL_RCC_HSE_Enable{{#if @root.IT}}_IT{{/if}}(HAL_RCC_HSE_{{@root.rcc_ctx.basic.hse.state}}) != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
     {{else}}
+      {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_HSERDY);
+      {{/if}}
       {{#if (eq @root.rcc_ctx.basic.hse.state "BYPASS")}}
   LL_RCC_HSE_ConfigBypass(LL_RCC_HSE_ANALOG_MODE);
       {{else if (eq @root.rcc_ctx.basic.hse.state "BYPASS_DIGITAL")}}
   LL_RCC_HSE_ConfigBypass(LL_RCC_HSE_DIGITAL_MODE);
       {{/if}}
   LL_RCC_HSE_Enable();
-  while(LL_RCC_HSE_IsReady() != 1U)
-  {
-  }
+      {{#if (not @root.IT)}}
+{{>SYSTEM fct='system_timeout_loop' timing='HSE_STARTUP_TIMEOUT' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSE_IsReady() != 1U);
 
+      {{/if}}
     {{/if}}
   {{/if~}}
 
@@ -678,6 +769,7 @@
 #warning "HSE cannot be disabled. No source configured in CubeMx RCC panel"
 
   {{else}}
+    {{~assign 'IT' (includes @root.system_config.interrupts 'hse')}}
     {{~#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_HSE_Disable() != HAL_OK)
   {
@@ -685,10 +777,12 @@
   }
 
     {{else}}
+      {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_HSERDY);
+      {{/if}}
   LL_RCC_HSE_Disable();
-  while(LL_RCC_HSE_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='HSE_STARTUP_TIMEOUT' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_HSE_IsReady() != 0U);
 
     {{/if}}
   {{/if~}}
@@ -706,6 +800,7 @@
 #warning "LSE disable cannot be generated. No source configured in CubeMx RCC panel"
 
   {{else}}
+    {{~assign 'IT' (includes @root.system_config.interrupts 'lse')}}
     {{~#if (eq @root.current_layer 'HAL')}}
 {{>PWR_HAL fct='generate_write_protection_disable'}}
   if (HAL_RCC_LSE_Disable() != HAL_OK)
@@ -716,11 +811,13 @@
 {{>PWR_HAL fct='generate_write_protection_enable'}}
 
     {{~else}}
+      {{#if @root.IT}}
+  LL_RCC_DisableIT(LL_RCC_IT_LSERDY);
+      {{/if}}
 {{>PWR_LL fct='generate_write_protection_disable'}}
   LL_RCC_LSE_Disable();
-  while(LL_RCC_LSE_IsReady() != 0U)
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='LSE_STARTUP_TIMEOUT' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_LSE_IsReady() != 0U);
 {{>PWR_LL fct='generate_write_protection_enable'}}
 
     {{/if}}
@@ -784,7 +881,7 @@
 
 {{else if (eq fct 'generate_set_system_clock')}}
 {{!  Generate the setting of system clock ~}}
-{{!> RCC fct='generate_set_system_clock'}}
+{{!>RCC_LOCAL fct='generate_set_system_clock'}}
   {{~assign 'system_clock_name' @root.system_config.clock_source.name~}}
   {{#if default }}
     {{~assign 'c5_feature_group' (helper_rcc_detect_feature_group)~}}
@@ -804,55 +901,68 @@
   {{else}}
     {{#if (and @root.do_rcc_ll_optim (or (eq @root.system_clock_name 'HSIDIV3') (eq @root.system_clock_name 'HSIDIV4')))}}
   /* LL_RCC_SetSysClkSource(LL_RCC_SYS_CLKSOURCE_{{@root.system_clock_name}}); */
-  /* Wait till System clock is ready */
-  /* while(LL_RCC_GetSysClkSource() != LL_RCC_SYS_CLKSOURCE_STATUS_{{@root.system_clock_name}})
-  {
-  }
+  /*
+  do
+  {}
+  while(LL_RCC_GetSysClkSource() != LL_RCC_SYS_CLKSOURCE_STATUS_{{@root.system_clock_name}});
   */
     {{else}}
+      {{~#if (or return (eq return ''))}}
+        {{~assign 'return_if_failed' return~}}
+      {{else}}
+        {{~assign 'return_if_failed' 'SYSTEM_CLOCK_ERROR'~}}
+      {{/if}}
   LL_RCC_SetSysClkSource(LL_RCC_SYS_CLKSOURCE_{{@root.system_clock_name}});
   /* Wait till System clock is ready */
-  while(LL_RCC_GetSysClkSource() != LL_RCC_SYS_CLKSOURCE_STATUS_{{@root.system_clock_name}})
-  {
-  }
+{{>SYSTEM fct='system_timeout_loop' timing='5000UL' return_if_failed=@root.return_if_failed}}
+  while(LL_RCC_GetSysClkSource() != LL_RCC_SYS_CLKSOURCE_STATUS_{{@root.system_clock_name}});
     {{/if}}
   {{/if}}
 
-{{else if (eq fct 'generate_set_system_clock_full')}}
-{{!  Generate the setting of system clock ~}}
-{{!> RCC fct='generate_set_system_clock'}}
+{{else if (eq fct 'generate_set_flash_config')}}
+{{!  Generate the setting of flash latency and programming delay ~}}
+{{!> RCC fct='generate_set_flash'}}
 
   {{~#if (eq @root.current_layer 'HAL')}}
     {{#with @root.system_config}}
-      {{#if (gt frequencies.ahb frequencies.default)}}
-  /** Frequency will be increased */
-  HAL_FLASH_ITF_SetLatency(HAL_FLASH, HAL_FLASH_ITF_LATENCY_{{flash_latency}});
-      {{/if}}
-{{>RCC_LOCAL fct='generate_set_system_clock'}}
-
-      {{#if (lte frequencies.ahb frequencies.default)}}
-  /** Frequency will be decreased */
-  HAL_FLASH_ITF_SetLatency(HAL_FLASH, HAL_FLASH_ITF_LATENCY_{{flash_latency}});
-      {{/if}}
-  HAL_FLASH_ITF_SetProgrammingDelay(HAL_FLASH, HAL_FLASH_ITF_PROGRAM_DELAY_{{flash_programming_delay}});
+  if (HAL_FLASH_ITF_SetLatency(HAL_FLASH, HAL_FLASH_ITF_LATENCY_{{flash_latency}}) != HAL_OK)
+  {
+    return SYSTEM_CLOCK_ERROR;
+  }
+  if (HAL_FLASH_ITF_SetProgrammingDelay(HAL_FLASH, HAL_FLASH_ITF_PROGRAM_DELAY_{{flash_programming_delay}}) != HAL_OK)
+  {
+    return SYSTEM_CLOCK_ERROR;
+  }
     {{/with}}
-
   {{~else}}
     {{#with @root.system_config}}
-      {{#if (gt frequencies.ahb frequencies.default)}}
-  /** Frequency will be increased */
   LL_FLASH_SetLatency(FLASH, LL_FLASH_LATENCY_{{flash_latency}}WS);
-      {{/if}}
-{{>RCC_LOCAL fct='generate_set_system_clock'}}
-
-      {{#if (lte frequencies.ahb frequencies.default)}}
-  /** Frequency will be decreased */
-  LL_FLASH_SetLatency(FLASH, LL_FLASH_LATENCY_{{flash_latency}}WS);
-      {{/if}}
+  if (LL_FLASH_GetLatency(FLASH) != LL_FLASH_LATENCY_{{flash_latency}}WS)
+  {
+    return SYSTEM_CLOCK_ERROR;
+  }
   LL_FLASH_SetProgrammingDelay(FLASH, LL_FLASH_PROGRAM_DELAY_{{flash_programming_delay}});
-
     {{/with}}
   {{/if~}}
+
+{{else if (eq fct 'generate_set_system_clock_sequence')}}
+{{!  Generate the setting of system clock ~}}
+{{!> RCC fct='generate_set_system_clock_sequence'}}
+
+  {{#with @root.system_config}}
+    {{#if (gt frequencies.ahb frequencies.default)}}
+  /** Frequency will be increased */
+{{>RCC_LOCAL fct='generate_set_flash_config'}}
+    {{/if}}
+
+{{>RCC_LOCAL fct='generate_set_prescaler'}}
+{{>RCC_LOCAL fct='generate_set_system_clock'}}
+
+    {{#if (lte frequencies.ahb frequencies.default)}}
+  /** Frequency has been decreased */
+{{>RCC_LOCAL fct='generate_set_flash_config'}}
+    {{/if}}
+  {{/with}}
 
 {{else if (eq fct 'generate_set_prescaler')}}
 {{!     Generate the enable of the HSI ~}}
@@ -886,7 +996,7 @@
 {{else if (eq fct 'generate_init_systick')}}
 {{!     Generate the systick configuration, if needed ~}}
 {{!> RCC fct='generate_init_systick'}}
-  {{#if (helper_rcc_is_cortex_clock_source_needed)}}
+  {{#if (helper_rcc_is_cortex_external_clock_required)}}
 
   /** Systick Initialization */
     {{#with @root.system_config.systick_source}}
@@ -926,7 +1036,11 @@
 
   {{else}}
   LL_SetSystemCoreClock({{@root.system_config.clock_source.frequency}}U);
+    {{#if (not @root.only_ll)}}
+  HAL_InitTick(uwTickFreq, uwTickPrio);
+    {{else}}
   LL_Init1msTick(SystemCoreClock);
+    {{/if}}
 
   {{/if}}
 
@@ -962,7 +1076,7 @@
       {{#if (eq @root.current_layer 'HAL')}}
   HAL_RCC_RTC_SetHSEPrescaler({{@root.rtc_divider}}U);
 
-     {{else }}
+      {{else}}
   LL_RCC_SetRTC_HSEPrescaler({{@root.rtc_divider}}U);
       {{/if}}
     {{/if}}
@@ -981,13 +1095,13 @@
 
   {{else if (eq divider 'PLAY_DIV')}}
     {{#if (eq @root.current_layer 'HAL')}}
-  if (HAL_RCC_PLAY1_SetKernelClkPrescaler(HAL_RCC_PLAY1_PRESCALER{{@root.system_config.divider.play}}) != HAL_OK)
+  if (HAL_RCC_PLAY1_SetKernelClkDivider(HAL_RCC_PLAY1_DIV{{@root.system_config.divider.play}}) != HAL_OK)
   {
     return SYSTEM_CLOCK_ERROR;
   }
 
     {{else}}
-  {{helper_common_gen_ll_code "LL_RCC_SetPLAY1Prescaler" (concat 'LL_RCC_PLAY1_PRESCALER_' @root.system_config.divider.play)}}
+  {{helper_common_gen_ll_code "LL_RCC_SetPLAY1Divider" (concat 'LL_RCC_PLAY1_DIV_' @root.system_config.divider.play)}}
 
     {{/if}}
 
@@ -1055,6 +1169,7 @@
     {{/if}}
 
     {{#if additional.clk_outputs.lsco}}
+      {{~assign 'c5_lsco_group' (helper_rcc_detect_lsco_group)~}}
       {{#if (eq @root.system_config.clk_outputs.lsco.src 'LSE')}}
 {{>RCC_LOCAL fct='generate_enable_osc_with_checks' osc='lse' direct=true nb_resources=1}}
       {{/if}}
@@ -1064,7 +1179,7 @@
     {{/if}}
 
     {{~#if (eq @root.current_layer 'HAL')}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource}}
+{{>GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_PERIPHERAL_ERROR' init_model=@root.codegen_ctxt.init_model fct_name=@root.rcc_root_fct_name}}
 
       {{~#if additional.clk_outputs.mco1}}
   HAL_RCC_SetConfigMCO(HAL_RCC_MCO1_SRC_{{@root.system_config.clk_outputs.mco1.src}}, HAL_RCC_MCO1_PRESCALER{{@root.system_config.clk_outputs.mco1.div}});
@@ -1074,7 +1189,7 @@
       {{/if}}
       {{#if additional.clk_outputs.lsco}}
 {{>PWR_HAL fct='generate_write_protection_disable'}}
-        {{#if (eq @root.c5_feature_group "GROUP2")}}
+        {{#if (eq @root.c5_lsco_group "GROUP2")}}
   if (HAL_RCC_EnableLSCO(HAL_RCC_LSCO_SRC_{{@root.system_config.clk_outputs.lsco.src}}, HAL_RCC_LSCO_OUT_{{@root.system_config.clk_outputs.lsco.pin}}) != HAL_OK)
         {{else}}
   if (HAL_RCC_EnableLSCO(HAL_RCC_LSCO_SRC_{{@root.system_config.clk_outputs.lsco.src}}) != HAL_OK)
@@ -1087,7 +1202,7 @@
       {{/if}}
 
     {{else}}
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource}}
+{{>GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_PERIPHERAL_ERROR' init_model=@root.codegen_ctxt.init_model fct_name=@root.rcc_root_fct_name}}
 
       {{#if additional.clk_outputs.mco1}}
   {{helper_common_gen_ll_code "LL_RCC_ConfigMCO" (concat 'LL_RCC_MCO1SOURCE_' @root.system_config.clk_outputs.mco1.src) (concat 'LL_RCC_MCO1_PRESCALER_' @root.system_config.clk_outputs.mco1.div)}}
@@ -1097,7 +1212,7 @@
       {{/if}}
       {{#if additional.clk_outputs.lsco}}
 {{>PWR_LL fct='generate_write_protection_disable'}}
-        {{#if (eq @root.c5_feature_group "GROUP2")}}
+        {{#if (eq @root.c5_lsco_group "GROUP2")}}
   {{helper_common_gen_ll_code "LL_RCC_ConfigLSCO" (concat 'LL_RCC_LSCO_CLKSOURCE_' @root.system_config.clk_outputs.lsco.src) (concat 'LL_RCC_LSCO_OUTPUT_' @root.system_config.clk_outputs.lsco.pin)}}
         {{else}}
   {{helper_common_gen_ll_code "LL_RCC_ConfigLSCO" (concat 'LL_RCC_LSCO_CLKSOURCE_' @root.system_config.clk_outputs.lsco.src)}}
@@ -1137,6 +1252,31 @@
 
   {{/if}}
 
+
+{{else if (eq fct 'generate_enable_it_message')}}
+{{! Generate the RCC Enable interrupts - IRQ handle message  ~}}
+  {{#if (length @root.system_config.interrupts)}}
+
+/* WARNING: */
+    {{#if (eq (length @root.system_config.interrupts) 1)}}
+/* Configuration code only initiates the {{uppercase @root.system_config.interrupts.[0]}} oscillator startup sequence and enables the corresponding ready interrupt. */
+    {{else}}
+/* Configuration code only initiates the {{#each @root.system_config.interrupts as |interrupt|}}{{#unless @first}}{{#if @last}} and {{else}}, {{/if}}{{/unless}}{{uppercase interrupt}}{{/each}} oscillators start up sequence and enables the corresponding ready interrupts. */
+    {{/if}}
+/* To ensure correct operations, user code should implement the oscillator readiness check. */
+  {{/if}}
+
+{{else if (eq fct 'generate_configure_nvic')}}
+{{! Initialise the nvic_context by adding needs for NMI and RCC irq context  ~}}
+  {{~assign 'nvic_context' 'undefined'}}
+  {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context @root.rcc_ctx.system.nvic.css_interruption.needs @root.current_resource @root.rcc_ctx.system.nvic.css_irq_handler_generation)}}
+  {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context @root.rcc_ctx.system.nvic.nvic_config.needs @root.current_resource @root.rcc_ctx.system.nvic.irq_handler_generation)}}
+  {{#if @root.rcc_ctx.system.nvic.enable_interruption~}}
+{{! Configure and enable RCC_IRQ (no configuration for NMI) }}
+  /* Configure and enable the RCC interruption */
+{{>CORTEX fct='init' layer=@root.current_layer needs=@root.rcc_ctx.system.nvic.nvic_config.needs}}
+  {{/if}}
+
 {{else if (eq fct 'generate_enable_in_stop_mode')}}
 
   {{~#if @root.rcc_ctx.additional.hsi.enable_in_stop_mode}}
@@ -1162,6 +1302,39 @@
 
     {{/if}}
   {{/if~}}
+
+{{else if (eq fct 'generate_low_power_features')}}
+
+  {{~#if @root.rcc_ctx.additional.disable_kernel_clocks}}
+    {{#if (eq @root.current_layer 'HAL')}}
+  if (HAL_RCC_DisableAllKernelClocks() != HAL_OK)
+  {
+    return SYSTEM_CLOCK_ERROR;
+  }
+    {{else}}
+  /* Disable all possible kernel clocks */
+  LL_RCC_SetI2CClockSource(LL_RCC_I2C1_CLKSOURCE_NONE);
+      {{#if (helper_rcc_is_peripheral_has_clock_source_mux 'I2C2')}}
+  LL_RCC_SetI2CClockSource(LL_RCC_I2C2_CLKSOURCE_NONE);
+      {{/if}}
+      {{#if (helper_rcc_is_peripheral_has_clock_source_mux 'I2C3')}}
+  LL_RCC_SetI2CClockSource(LL_RCC_I2C3_CLKSOURCE_NONE);
+      {{/if}}
+  LL_RCC_SetI3CClockSource(LL_RCC_I3C1_CLKSOURCE_NONE);
+  LL_RCC_SetCK48ClockSource(LL_RCC_CK48_NONE);
+      {{#if (helper_rcc_is_peripheral_has_clock_source_mux 'XSPI1')}}
+  LL_RCC_SetXSPIClockSource(LL_RCC_XSPI1_CLKSOURCE_NONE);
+      {{/if}}
+      {{#if (helper_rcc_is_peripheral_has_clock_source_mux 'XSPI2')}}
+  LL_RCC_SetXSPIClockSource(LL_RCC_XSPI2_CLKSOURCE_NONE);
+      {{/if}}
+
+      {{#if (helper_rcc_is_peripheral_has_clock_source_mux 'ETH1')}}
+  LL_RCC_SetETH1ClockSource(LL_RCC_ETH1_CLKSOURCE_NONE);
+  LL_RCC_SetETH1ClockSource(LL_RCC_ETH1PTP_CLKSOURCE_NONE);
+      {{/if}}
+    {{/if}}
+  {{/if}}
 
 {{~else}}
 #warning "RCC partial local called but wrong step {{fct}}"

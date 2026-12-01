@@ -305,6 +305,7 @@ function helper_tamp_internal_convert(tamper) {
       INTERNAL_TAMPER_13: "TAMP_ITAMP13",
       INTERNAL_TAMPER_14: "TAMP_ITAMP14",
       INTERNAL_TAMPER_15: "TAMP_ITAMP15",
+      INTERNAL_TAMPER_16: "TAMP_ITAMP16",
     };
     return map_ll_tamper[tamper];
   } catch (e) {
@@ -333,7 +334,7 @@ function helper_tamp_passive_trigger_convert(trigger) {
 }
 
 /**
-  * Retrieve all the interruptions set by TAMP but not generated
+  * Retrieve all the interrupts set by TAMP but not generated
   * @param {object} nvic_api Getter on NVIC api
   * @param {object} exti_api Getter on EXTI api (may not used)
   * @param {object} resource Current resource
@@ -346,9 +347,9 @@ function helper_tamp_get_irq_handler(nvic_api, exti_api, resource, config) {
     // console.info(//   `helper_tamp_get_irq_handler: resource= ${resource}, config=${JSON.stringify(config)}`
     // );
 
-    /** Reference all the elements which enable the TAMP interruptions
-     * @type {Array} List of interruptions available for the TAMP
-     * @property {string} enable Name of the property which enables the interruption
+    /** Reference all the elements which enable the TAMP interrupts
+     * @type {Array} List of interrupts available for the TAMP
+     * @property {string} enable Name of the property which enables the interrupt
      * @property {string} irq_handler_generation Name of the property which indicates if IRQ handler generation is done or not
      * @property {string} nvic_context Name of the property which contains the NVIC context
      * @property {string} selector Suffix to be added to the alias name (empty if global interrupt, starts with underscore with NVIC selector if not empty)
@@ -357,10 +358,10 @@ function helper_tamp_get_irq_handler(nvic_api, exti_api, resource, config) {
       { enable: "enable_interruption", irq_handler_generation: "irq_handler_generation", nvic_context: "irq_config", selector: "" },
     ];
 
-    /** Parse the list of interruptions */
+    /** Parse the list of interrupts */
     for (let index = 0; index < list_interrupts.length; index++) {
       const element = list_interrupts[index];
-      /** Check if interruption has been enabled on the TAMP */
+      /** Check if interrupt has been enabled on the TAMP */
       const enableInterruption = config?.system?.nvic?.[element['enable']] ?? false;
       if (!enableInterruption) continue;
 
@@ -543,120 +544,6 @@ function helper_tamp_is_resource_enabled(resources) {
   return false;
 }
 
-/**
- * Classifies attribute settings across all access level entries.
- * Returns an object with three booleans:
- *  - allPositive: true only if every entry is 1
- *  - allNegative: true only if every entry is 0
- *  - allConsistent: true if all entries are either allPositive or allNegative
- * Empty or invalid inputs return all flags false to avoid vacuous truth.
- * @param {object} access_levels
- * @returns {{allPositive: boolean, allNegative: boolean, allConsistent: boolean}}
- */
-function helper_tamp_attribute_all_states(access_levels) {
-  const result = { allPositive: false, allNegative: false, allConsistent: false };
-  const map_attribute = {
-    SEC: 1,
-    PRIV: 1,
-    NSEC: 0,
-    NPRIV: 0,
-  };
-  try {
-    const values = Object.values(access_levels ?? {});
-
-    let allPositive = true;
-    let allNegative = true;
-    for (let v of values) {
-      if (typeof v === "boolean") {
-        v = Number(v);
-      }
-      if (typeof v === "string") {
-        v = map_attribute[v];
-      }
-      if (v !== 1) {
-        allPositive = false;
-      }
-      if (v !== 0) {
-        allNegative = false;
-      }
-      if (!allPositive && !allNegative) {
-        break;
-      }
-    }
-
-    result.allPositive = allPositive;
-    result.allNegative = allNegative;
-    result.allConsistent = allPositive || allNegative;
-    console.info(`helper_tamp_attribute_all_states result = ${JSON.stringify(result)}`);
-    return result;
-  } catch (e) {
-    console.error(`helper_tamp_attribute_all_states: ${e}`);
-    return result;
-  }
-}
-
-/**
- * Get security, privilege, public and lock items based on layer, security privilege, and access levels.
- * @param {string} layer
- * @param {string} attribute PRIV or SEC
- * @param {Array<string>} access_levels
- * @returns {Array<string>} The selected attribute items
- */
-function helper_tamp_get_attribute_items(
-  layer,
-  attribute,
-  access_levels
-) {
-  try {
-    console.info("helper_tamp_get_attribute_items:", access_levels);
-
-    let result = "";
-    const map_defined_attribute_items = {
-      tamper_protection: layer + "_TAMP_" + attribute + "_ITEM_TAMP",
-      backup_registers_zone_1_protection: layer + "_TAMP_" + attribute + "_ITEM_BACKUP_ZONE_1",
-      backup_registers_zone_2_protection: layer + "_TAMP_" + attribute + "_ITEM_BACKUP_ZONE_2",
-      monotonic_counter_1_protection: layer + "_TAMP_" + attribute + "_ITEM_CNT1",
-      monotonic_counter_2_protection: layer + "_TAMP_" + attribute + "_ITEM_CNT2",
-    };
-    const map_attribute = {
-      SEC: 1,
-      PRIV: 1,
-      NSEC: 0,
-      NPRIV: 0
-    };
-    let next_element = 0;
-    for (const key in access_levels) {
-      if (!Object.hasOwn(access_levels, key)) continue;
-      let element = access_levels[key];
-      if (typeof element === "boolean") {
-        element = Number(element);
-      }
-      if (typeof element === "string") {
-        element = map_attribute[element];
-      }
-      if (element > 0) {
-        if (next_element > 0) {
-          result += " | ";
-        }
-        if(layer == "LL"){
-          result += map_defined_attribute_items[key] + attribute;
-          result = result.replace("_ITEM_BACKUP_ZONE_1", "_ZONE_BKPRW");
-          result = result.replace("_ITEM_BACKUP_ZONE_2", "_ZONE_BKPW");
-        }
-        else
-        {
-          result += map_defined_attribute_items[key];
-        }
-        next_element = 1;
-      }
-    }
-    return result;
-  } catch (error) {
-    console.error(`[ERROR] helper_ltdc_get_attribute_items: ${error.message}`);
-    return false;
-  }
-}
-
 function helper_tamp_get_gpio_need(pinout_api, gpio_config, tamper_id, direction) {
   try {
     if (tamper_id !== undefined) {
@@ -716,8 +603,6 @@ module.exports = {
   helper_tamp_default_resources,
   helper_tamp_is_resource_disabled,
   helper_tamp_is_resource_enabled,
-  helper_tamp_attribute_all_states,
-  helper_tamp_get_attribute_items,
   helper_tamp_get_gpio_need,
   helper_tamp_get_remap_define
 };

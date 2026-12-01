@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<package xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:stm32="https://developer.st.com/schemas/stm32cube/1.0.0" schemaVersion="1.7.55" xsi:noNamespaceSchemaLocation="PACK.xsd" xsi:schemaLocation="https://developer.st.com/schemas/stm32cube/1.0.0 stm32cube.xsd" Dvendor="STMicroelectronics:13" Dname="STM32C5*">
+<package xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:stm32="https://developer.st.com/schemas/stm32cube/1.2.0" schemaVersion="1.7.55" xsi:noNamespaceSchemaLocation="PACK.xsd" xsi:schemaLocation="https://developer.st.com/schemas/stm32cube/1.2.0 stm32cube.xsd" Dvendor="STMicroelectronics:13" Dname="STM32C5*">
   <vendor>STMicroelectronics</vendor>
   <name>stm32c5xx_hal_drivers</name>
   <environments>
@@ -7,6 +7,20 @@
       <stm32:pack type="HAL" friendlyName="stm32c5xx_drivers" shortDesc="STM32C5xx HAL Drivers">
         <relocation-info parent="" layer="" element=""/>
         <compatibility>
+          <release version="2.2.0">
+            <applicable-schema schemaType="sw-configuration" schemaVersion="3.9.0" />
+            <applicable-api-group apiType="codegen-getters">
+              <applicable-api apiType="clockAPI" apiVersion="1.0.0" />
+              <applicable-api apiType="DmaAPI" apiVersion="1.0.0" />
+              <applicable-api apiType="EnvVarAPI" apiVersion="1.0.0" />
+              <applicable-api apiType="ExtiAPI" apiVersion="1.0.0" />
+              <applicable-api apiType="NvicAPI" apiVersion="1.0.0" />
+              <applicable-api apiType="peripheralsResourceManagerAPI" apiVersion="1.0.0" />
+              <applicable-api apiType="pinoutAPI" apiVersion="1.3.0" />
+              <applicable-api apiType="SWConfigurationAPI" apiVersion="1.11.0" />
+              <applicable-api apiType="SWProjectAPI" apiVersion="1.0.0" />
+            </applicable-api-group>
+          </release>
           <release version="2.1.0">
             <applicable-schema schemaType="sw-configuration" schemaVersion="3.8.0" />
             <applicable-api-group apiType="codegen-getters">
@@ -52,6 +66,16 @@
     <changelog id="Release Notes" name="Release_Notes.html"/>
   </changelogs>
   <releases>
+    <release version="2.2.0" date="2026-10-29">
+
+Third Official release of STM32C5xx HAL Drivers supporting:
+- STM32C551xx, STM32C552xx, STM32C562xx devices
+- STM32C531xx, STM32C532xx, STM32C542xx devices
+- STM32C591xx, STM32C593xx, STM32C5A3xx devices
+- STM32C5Q1xx, STM32C5P1xx devices
+- STM32C5K1xx, STM32C5J1xx devices
+
+    </release>
     <release version="2.1.0" date="2026-05-04">
 
 Second Official release of STM32C5xx HAL Drivers supporting:
@@ -79,7 +103,8 @@ First Official release of STM32C5xx HAL Drivers supporting:
   </keywords>
   <requirements>
     <packages>
-      <package vendor="STMicroelectronics" name="stm32c5xx_dfp" version="2.1.0"/>
+      <package vendor="STMicroelectronics" name="stm32c5xx_dfp" version="2.2.0"/>
+      <package vendor="STMicroelectronics" name="CMSIS" version="6.3.0"/>
     </packages>
   </requirements>
   <conditions>
@@ -222,6 +247,11 @@ First Official release of STM32C5xx HAL Drivers supporting:
       <description>HAL PKA dependencies</description>
       <require condition="HAL CORE"/>
       <require Cclass="Device" Cgroup="STM32 LL" Csub="PKA"/>
+    </condition>
+    <condition id="HAL PLAY">
+      <description>HAL PLAY dependencies</description>
+      <require condition="HAL CORE"/>
+      <require Cclass="Device" Cgroup="STM32 LL" Csub="PLAY"/>
     </condition>
     <condition id="HAL PWR">
       <description>HAL PWR dependencies</description>
@@ -457,10 +487,16 @@ First Official release of STM32C5xx HAL Drivers supporting:
       <require condition="HAL System Init"/>
       <require Cclass="Device" Cgroup="STM32 HAL" Csub="PCD"/>
     </condition>
-    <condition id="HAL CORE GPIO Init and SMBUS">
-      <description>STMicroelectronics HAL SMBUS Init dependencies</description>
-      <require condition="CMSIS Core"/>
+    <condition id="HAL CORE GPIO Init and PLAY">
+      <description>STMicroelectronics HAL PLAY Init dependencies</description>
       <require condition="HAL GPIO Init"/>
+      <require condition="HAL System Init"/>
+      <require condition="HAL CORE"/>
+      <!-- <require Cclass="Device" Cgroup="STM32 HAL" Csub="PLAY"/> -->
+    </condition>
+    <condition id="HAL CORE GPIO DMA Init and SMBUS">
+      <description>STMicroelectronics HAL SMBUS Init dependencies</description>
+      <require condition="HAL CORE GPIO DMA Init"/>
       <require condition="HAL System Init"/>
       <!-- <require Cclass="Device" Cgroup="STM32 HAL" Csub="SMBUS"/> -->
     </condition>
@@ -512,7 +548,8 @@ First Official release of STM32C5xx HAL Drivers supporting:
       <require condition="HAL CORE DMA Init"/>
       <require condition="HAL System Init"/>
       <!-- <accept  Cclass="Device" Cgroup="STM32 HAL" Csub="AES"/>
-      <accept  Cclass="Device" Cgroup="STM32 LL" Csub="AES"/> -->
+      <accept  Cclass="Device" Cgroup="STM32 LL" Csub="AES"/>
+      <accept  Cclass="Device" Cgroup="STM32 HAL" Csub=""FLASH_ITF""/> -->
     </condition>
     <condition id="HAL CORE DMA Init and HASH">
       <description>STMicroelectronics HAL HASH Init dependencies</description>
@@ -616,17 +653,17 @@ First Official release of STM32C5xx HAL Drivers supporting:
     <condition id="NO OS">
       <description>NO MW used for HAL OS</description>
       <require condition="STM32C5"/>
-      <require Cclass="Device" Cgroup="STM32 HAL" Csub="template"/>
+      <!-- <require Cclass="Device" Cgroup="STM32 HAL" Csub="template"/> -->
     </condition>
     <condition id="MW FreeRTOS">
       <description>MW FreeRTOS used for HAL OS</description>
       <require condition="STM32C5"/>
-      <require Cclass="Device" Cgroup="STM32 HAL" Csub="template"/>
+      <!-- <require Cclass="Device" Cgroup="STM32 HAL" Csub="template"/> -->
     </condition>
     <condition id="TEMPLATE OS">
       <description>TEMPLATE OS used for HAL OS</description>
       <require condition="STM32C5"/>
-      <require Cclass="Device" Cgroup="STM32 HAL" Csub="template"/>
+      <!-- <require Cclass="Device" Cgroup="STM32 HAL" Csub="template"/> -->
     </condition>
   </conditions>
   <generators>
@@ -661,18 +698,18 @@ First Official release of STM32C5xx HAL Drivers supporting:
     <component Cclass="Device" Cgroup="STM32 HAL" Csub="RTC timebase template" Cversion="2.0.0" condition="HAL Common">
       <description>HAL RTC templates used for timebases based on RTC alarm or RTC wakeup</description>
       <files>
-        <file category="header" name="templates/timebases/stm32_hal_timebase.h" attr="template" select="timebase" version="2.0.0"/>
-        <file category="header" name="templates/timebases/mx_rtc.h" attr="config" version="2.0.0"/>
-        <file category="source" name="templates/timebases/mx_rtc.c" attr="config" version="2.0.0"/>
+        <file category="header" name="templates/timebases/stm32_hal_timebase.h" attr="template" select="timebase" version="0.1.0"/>
+        <file category="header" name="templates/timebases/mx_rtc.h" attr="config" version="0.1.0"/>
+        <file category="source" name="templates/timebases/mx_rtc.c" attr="config" version="0.1.0"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="timebases" Cvariant="RTC_ALARM" Cversion="2.0.0" condition="Timebase HAL RTC ALARM or WKUP">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="timebases" Cvariant="RTC_ALARM" Cversion="2.0.1" condition="Timebase HAL RTC ALARM or WKUP">
       <description>HAL timebases based on RTC alarm</description>
       <files>
         <file category="source" name="timebases/stm32_hal_timebase_rtc_alarm.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="timebases" Cvariant="RTC_WAKEUP" Cversion="2.0.0" condition="Timebase HAL RTC ALARM or WKUP">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="timebases" Cvariant="RTC_WAKEUP" Cversion="2.0.1" condition="Timebase HAL RTC ALARM or WKUP">
       <description>HAL timebases based on RTC wakeup</description>
       <files>
         <file category="source" name="timebases/stm32_hal_timebase_rtc_wakeup.c"/>
@@ -681,18 +718,18 @@ First Official release of STM32C5xx HAL Drivers supporting:
     <component Cclass="Device" Cgroup="STM32 HAL" Csub="TIM timebase template" Cversion="2.0.0" condition="HAL Common">
       <description>HAL templates</description>
       <files>
-        <file category="header" name="templates/timebases/stm32_hal_timebase.h" attr="template" select="timebase" version="2.0.0"/>
-        <file category="header" name="templates/timebases/mx_timx.h" attr="template" select="timebase" version="2.0.0"/>
-        <file category="source" name="templates/timebases/mx_timx.c" attr="template" select="timebase" version="2.0.0"/>
+        <file category="header" name="templates/timebases/stm32_hal_timebase.h" attr="template" select="timebase" version="0.1.0"/>
+        <file category="header" name="templates/timebases/mx_timx.h" attr="template" select="timebase" version="0.1.0"/>
+        <file category="source" name="templates/timebases/mx_timx.c" attr="template" select="timebase" version="0.1.0"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="timebases" Cvariant="TIM" Cversion="2.0.0" condition="Timebase HAL TIM">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="timebases" Cvariant="TIM" Cversion="2.0.1" condition="Timebase HAL TIM">
       <description>HAL timebases based on TIM</description>
       <files>
         <file category="source" name="timebases/stm32_hal_timebase_tim.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="Core" Cversion="2.0.0" condition="HAL Common">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="Core" Cversion="2.1.0" condition="HAL Common">
       <description>Common HAL driver</description>
       <files>
         <file category="include" name="hal/"/>
@@ -716,14 +753,14 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="doc" name="sbom_cdx.json"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL UTILS" Csub="I2C" Cversion="2.0.0" condition="HAL Common">
+    <component Cclass="Device" Cgroup="STM32 HAL UTILS" Csub="I2C" Cversion="2.0.1" condition="HAL Common">
       <description>Utilities I2C</description>
       <files>
         <file category="header" name="utils/i2c_timing/stm32_utils_i2c.h"/>
         <file category="source" name="utils/i2c_timing/stm32_utils_i2c.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL UTILS" Csub="I3C" Cversion="2.0.0" condition="HAL Common">
+    <component Cclass="Device" Cgroup="STM32 HAL UTILS" Csub="I3C" Cversion="2.0.1" condition="HAL Common">
       <description>Utilities I3C</description>
       <files>
         <file category="header" name="utils/i3c_timing/stm32_utils_i3c.h"/>
@@ -737,48 +774,48 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="source" name="utils/fdcan_timing/stm32_utils_fdcan.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ASSERT" Cversion="2.1.0" condition="HAL Common">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ASSERT" Cversion="2.2.0" condition="HAL Common">
       <description>HAL ASSERT template</description>
       <files>
-        <file category="header" name="templates/common/stm32_assert.h" attr="config" version="2.1.0"/>
+        <file category="header" name="templates/common/stm32_assert.h" attr="config" version="0.1.0"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="template" Cversion="2.1.0" condition="HAL Common">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="template" Cversion="2.2.0" condition="HAL Common">
       <description>HAL templates</description>
       <files>
-        <file category="header" name="templates/common/stm32_ll.h" attr="config" version="2.1.0"/>
-        <file category="header" name="templates/common/stm32c5xx_hal_conf.h" attr="config" version="2.1.0"/>
+        <file category="header" name="templates/common/stm32_ll.h" attr="config" version="0.1.0"/>
+        <file category="header" name="templates/common/stm32c5xx_hal_conf.h" attr="config" version="0.1.0"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ADC" Cversion="2.0.1" condition="HAL ADC">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ADC" Cversion="2.1.0" condition="HAL ADC">
       <description>Analog-to-digital converter (ADC) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_adc.h"/>
         <file category="source" name="hal/stm32c5xx_hal_adc.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="AES" Cversion="2.0.1" condition="HAL CORE DMA">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="AES" Cversion="2.1.0" condition="HAL CORE DMA">
       <description>Advanced Encryption Standard (AES) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_aes.h"/>
         <file category="source" name="hal/stm32c5xx_hal_aes.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="COMP" Cversion="2.1.0" condition="HAL COMP">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="COMP" Cversion="2.2.0" condition="HAL COMP">
       <description>Comparator (COMP) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_comp.h"/>
         <file category="source" name="hal/stm32c5xx_hal_comp.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CORDIC" Cversion="2.1.0" condition="HAL CORDIC">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CORDIC" Cversion="2.1.1" condition="HAL CORDIC">
       <description>CORDIC HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_cordic.h"/>
         <file category="source" name="hal/stm32c5xx_hal_cordic.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CORTEX" Cversion="2.0.0" condition="HAL CORTEX">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CORTEX" Cversion="2.1.0" condition="HAL CORTEX">
       <description>Cortex (CORTEX) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_cortex.h"/>
@@ -792,28 +829,28 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="source" name="hal/stm32c5xx_hal_crc.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CRS" Cversion="2.0.0" condition="HAL CRS">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CRS" Cversion="2.0.1" condition="HAL CRS">
       <description>Clock Recovery CORE (CRS) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_crs.h"/>
         <file category="source" name="hal/stm32c5xx_hal_crs.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CCB" Cversion="2.0.1" condition="HAL CORE">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="CCB" Cversion="2.1.0" condition="HAL CORE">
       <description>CCB HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_ccb.h"/>
         <file category="source" name="hal/stm32c5xx_hal_ccb.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="DAC" Cversion="2.0.1" condition="HAL DAC">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="DAC" Cversion="2.1.0" condition="HAL DAC">
       <description>Digital-to-analog converter (DAC) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_dac.h"/>
         <file category="source" name="hal/stm32c5xx_hal_dac.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="DBGMCU" Cversion="2.0.0" condition="HAL DBGMCU">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="DBGMCU" Cversion="2.1.0" condition="HAL DBGMCU">
       <description>Microcontroller debug unit (DBGMCU) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_dbgmcu.h"/>
@@ -827,7 +864,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="source" name="hal/stm32c5xx_dlyb_core.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="DMA" Cversion="2.1.0" condition="HAL DMA">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="DMA" Cversion="2.2.0" condition="HAL DMA">
       <description>DMA controller (DMA) HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -839,14 +876,14 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="source" name="hal/stm32c5xx_hal_dma.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ETH" Cversion="2.1.0" condition="HAL CORE">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ETH" Cversion="2.2.0" condition="HAL CORE">
       <description>ETH HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_eth.h"/>
         <file category="source" name="hal/stm32c5xx_hal_eth.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="EXTI" Cversion="2.1.0" condition="HAL EXTI">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="EXTI" Cversion="2.2.0" condition="HAL EXTI">
       <description>External interrupts and events (EXTI) controller</description>
       <environments>
         <environment name="STM32Cube">
@@ -858,28 +895,28 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="source" name="hal/stm32c5xx_hal_exti.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="FDCAN" Cversion="2.1.0" condition="HAL CORE">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="FDCAN" Cversion="2.2.0" condition="HAL CORE">
       <description>FDCAN HAL Driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_fdcan.h"/>
         <file category="source" name="hal/stm32c5xx_hal_fdcan.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="FLASH" Cversion="2.0.1" condition="HAL FLASH">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="FLASH" Cversion="2.0.2" condition="HAL FLASH">
       <description>Embedded FLASH memory HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_flash.h"/>
         <file category="source" name="hal/stm32c5xx_hal_flash.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="FLASH_ITF" Cversion="2.1.0" condition="HAL FLASH_ITF">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="FLASH_ITF" Cversion="2.1.1" condition="HAL FLASH_ITF">
       <description>Embedded FLASH Option Bytes HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_flash_itf.h"/>
         <file category="source" name="hal/stm32c5xx_hal_flash_itf.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="GPIO" Cversion="2.1.0" condition="HAL GPIO">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="GPIO" Cversion="2.2.0" condition="HAL GPIO">
       <description>General-purpose I/O (GPIO) HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -891,84 +928,91 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="source" name="hal/stm32c5xx_hal_gpio.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="HASH" Cversion="2.0.1" condition="HAL CORE DMA">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="HASH" Cversion="2.1.0" condition="HAL CORE DMA">
       <description>HASH HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_hash.h"/>
         <file category="source" name="hal/stm32c5xx_hal_hash.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="HCD" Cversion="2.1.0" condition="HAL CORE USB">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="HCD" Cversion="2.1.1" condition="HAL CORE USB">
       <description>HCD HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_hcd.h"/>
         <file category="source" name="hal/stm32c5xx_hal_hcd.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="I2C" Cversion="2.0.1" condition="HAL I2C">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="I2C" Cversion="2.1.0" condition="HAL I2C">
       <description>Inter-integrated circuit (I2C) interface HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_i2c.h"/>
         <file category="source" name="hal/stm32c5xx_hal_i2c.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="I3C" Cversion="2.0.1" condition="HAL I3C">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="I3C" Cversion="2.1.0" condition="HAL I3C">
       <description>Improved inter-integrated circuit (I3C) interface HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_i3c.h"/>
         <file category="source" name="hal/stm32c5xx_hal_i3c.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="I2S" Cversion="2.0.0" condition="HAL I2S">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="I2S" Cversion="2.1.0" condition="HAL I2S">
       <description>Integrated Inter-IC Sound Bus (I2S) interface HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_i2s.h"/>
         <file category="source" name="hal/stm32c5xx_hal_i2s.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ICACHE" Cversion="2.1.0" condition="HAL ICACHE">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="ICACHE" Cversion="2.1.1" condition="HAL ICACHE">
       <description>ICACHE HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_icache.h"/>
         <file category="source" name="hal/stm32c5xx_hal_icache.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="IWDG" Cversion="2.0.0" condition="HAL IWDG">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="IWDG" Cversion="2.1.0" condition="HAL IWDG">
       <description>Independent watchdog (IWDG) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_iwdg.h"/>
         <file category="source" name="hal/stm32c5xx_hal_iwdg.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="LPTIM" Cversion="2.1.0" condition="HAL LPTIM">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="LPTIM" Cversion="2.2.0" condition="HAL LPTIM">
       <description>Low-power timer (LPTIM) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_lptim.h"/>
         <file category="source" name="hal/stm32c5xx_hal_lptim.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="OPAMP" Cversion="2.1.0" condition="HAL OPAMP">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="OPAMP" Cversion="2.2.0" condition="HAL OPAMP">
       <description>OPAMP HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_opamp.h"/>
         <file category="source" name="hal/stm32c5xx_hal_opamp.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="PCD" Cversion="2.1.0" condition="HAL CORE USB">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="PCD" Cversion="2.2.0" condition="HAL CORE USB">
       <description>USB Peripheral controller (PCD) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_pcd.h"/>
         <file category="source" name="hal/stm32c5xx_hal_pcd.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="PKA" Cversion="2.0.1" condition="HAL PKA">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="PKA" Cversion="2.0.2" condition="HAL PKA">
       <description>PKA HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_pka.h"/>
         <file category="source" name="hal/stm32c5xx_hal_pka.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="PWR" Cversion="2.0.1" condition="HAL PWR">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="PLAY" Cversion="1.0.0" condition="HAL PLAY">
+      <description>PLAY HAL driver</description>
+      <files>
+        <file category="header" name="hal/stm32c5xx_hal_play.h"/>
+        <file category="source" name="hal/stm32c5xx_hal_play.c"/>
+      </files>
+    </component>
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="PWR" Cversion="2.1.0" condition="HAL PWR">
       <description>Power controller (PWR) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_pwr.h"/>
@@ -982,111 +1026,111 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="source" name="hal/stm32c5xx_hal_q.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RAMCFG" Cversion="2.0.0" condition="HAL RAMCFG">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RAMCFG" Cversion="2.0.1" condition="HAL RAMCFG">
       <description>RAMCFG HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_ramcfg.h"/>
         <file category="source" name="hal/stm32c5xx_hal_ramcfg.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RCC" Cversion="2.0.0" condition="HAL RCC">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RCC" Cversion="2.1.0" condition="HAL RCC">
       <description>Reset and clock control (RCC) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_rcc.h"/>
         <file category="source" name="hal/stm32c5xx_hal_rcc.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RNG" Cversion="2.0.0" condition="HAL RNG">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RNG" Cversion="2.1.0" condition="HAL RNG">
       <description>Random number generator (RNG) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_rng.h"/>
         <file category="source" name="hal/stm32c5xx_hal_rng.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RTC" Cversion="2.0.1" condition="HAL RTC">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="RTC" Cversion="2.1.0" condition="HAL RTC">
       <description>Real-time clock (RTC) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_rtc.h"/>
         <file category="source" name="hal/stm32c5xx_hal_rtc.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SMARTCARD" Cversion="2.0.0" condition="HAL SMARTCARD">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SMARTCARD" Cversion="2.1.0" condition="HAL SMARTCARD">
       <description>SMARTCARD HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_smartcard.h"/>
         <file category="source" name="hal/stm32c5xx_hal_smartcard.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SMBUS" Cversion="2.0.0" condition="HAL SMBUS">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SMBUS" Cversion="2.1.0" condition="HAL SMBUS">
       <description>SMBus (SMBUS) interface HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_smbus.h"/>
         <file category="source" name="hal/stm32c5xx_hal_smbus.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SPI" Cversion="2.0.1" condition="HAL SPI">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SPI" Cversion="2.1.0" condition="HAL SPI">
       <description>Serial peripheral interface (SPI) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_spi.h"/>
         <file category="source" name="hal/stm32c5xx_hal_spi.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SBS" Cversion="2.0.0" condition="HAL SBS">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="SBS" Cversion="2.1.0" condition="HAL SBS">
       <description>CORE configuration controller (SBS) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_sbs.h"/>
         <file category="source" name="hal/stm32c5xx_hal_sbs.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="TAMP" Cversion="2.0.1" condition="HAL TAMP">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="TAMP" Cversion="2.0.2" condition="HAL TAMP">
       <description>Tampers (TAMP) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_tamp.h"/>
         <file category="source" name="hal/stm32c5xx_hal_tamp.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="TIM" Cversion="2.0.1" condition="HAL TIM">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="TIM" Cversion="2.1.0" condition="HAL TIM">
       <description>Timers (TIM) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_tim.h"/>
         <file category="source" name="hal/stm32c5xx_hal_tim.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="UART" Cversion="2.0.1" condition="HAL UART">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="UART" Cversion="2.1.0" condition="HAL UART">
       <description>Universal asynchronous receiver transmitter (UART) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_uart.h"/>
         <file category="source" name="hal/stm32c5xx_hal_uart.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="USART" Cversion="2.0.0" condition="HAL USART">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="USART" Cversion="2.1.0" condition="HAL USART">
       <description>Universal synchronous asynchronous receiver transmitter (USART) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_usart.h"/>
         <file category="source" name="hal/stm32c5xx_hal_usart.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL DRIVERS CORE" Csub="USB CORE DEF" Cversion="2.1.0" condition="HAL CORE">
+    <component Cclass="Device" Cgroup="STM32 HAL DRIVERS CORE" Csub="USB CORE DEF" Cversion="2.2.0" condition="HAL CORE">
       <description>USB Core Def (USB CORE DEF) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_usb_core_def.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL DRIVERS CORE" Csub="USB DRD" Cversion="2.1.0" condition="HAL CORE">
+    <component Cclass="Device" Cgroup="STM32 HAL DRIVERS CORE" Csub="USB DRD" Cversion="2.2.0" condition="HAL CORE">
       <description>USB DRD Core (USB DRD) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_usb_drd_core.h"/>
         <file category="source" name="hal/stm32c5xx_usb_drd_core.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="WWDG" Cversion="2.0.1" condition="HAL WWDG">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="WWDG" Cversion="2.1.0" condition="HAL WWDG">
       <description>Window watchdog (WWDG) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_wwdg.h"/>
         <file category="source" name="hal/stm32c5xx_hal_wwdg.c"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 HAL" Csub="XSPI" Cversion="2.0.1" condition="HAL CORE XSPI">
+    <component Cclass="Device" Cgroup="STM32 HAL" Csub="XSPI" Cversion="2.1.0" condition="HAL CORE XSPI">
       <description>Octo-SPI/Hexa-SPI (XSPI) HAL driver</description>
       <files>
         <file category="header" name="hal/stm32c5xx_hal_xspi.h"/>
@@ -1095,7 +1139,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
     </component>
     <!-- END: STMicroelectronics STM32CubeC5 HAL -->
     <!-- START: STMicroelectronics STM32CubeC5 HAL CODE GEN -->
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Codegen" Csub="Generated Code" Cversion="2.0.0" condition="HAL Common">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Codegen" Csub="Generated Code" Cversion="2.0.1" condition="HAL Common">
       <description>Temporary component that will store all the resulting generated code</description>
       <files>
         <file category="genAsset" name=".config/gen_code.bat"/>
@@ -1103,7 +1147,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/HAL_Driver_codegen_template.gpdsc.hbs"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="System" Cversion="2.1.0" condition="HAL System Init">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="System" Cversion="2.2.0" condition="HAL System Init">
       <description>Code Generation for common System files</description>
       <environments>
         <environment name="STM32Cube">
@@ -1120,7 +1164,6 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/common/stm32_external_env_template.h.hbs"/>
         <file category="genAsset" name=".config/template/license/mx_stm32c5xx_hal_drivers_license_template.md.hbs"/>
         <file category="genAsset" name=".config/template/partials/ICACHE_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/common_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/icache_helpers.js"/>
@@ -1128,7 +1171,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook_system.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORE" Cversion="2.1.0" condition="HAL Generated code">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORE" Cversion="2.2.0" condition="HAL Generated code">
       <description>Code Generation for CORE files</description>
       <environments>
         <environment name="STM32Cube">
@@ -1144,21 +1187,13 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/common/stm32_hal_timebase_template.h.hbs"/>
         <file category="genAsset" name=".config/template/common/stm32c5xx_hal_conf_template.h.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/GPIO_HAL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/GPIO_LL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/EXTI_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/gpio_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/gpio_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/dma_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/dma_ll_optim_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/exti_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/exti_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/common_helpers.js"/>
         <file category="genAsset" name=".config/template/hooks/mapping_hook_system.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="GPIO" Cversion="2.1.0" condition="HAL GPIO Init" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="GPIO" Cversion="2.2.0" condition="HAL GPIO Init" maxInstances="10">
       <description>Code Generation for GPIO files</description>
       <environments>
         <environment name="STM32Cube">
@@ -1181,7 +1216,6 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/RCC_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/GPIO_HAL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/GPIO_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/EXTI_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/exti_helpers.js"/>
@@ -1193,7 +1227,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RCC" Cversion="2.1.0" condition="HAL CORE Init GPIO and RCC">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RCC" Cversion="2.2.0" condition="HAL CORE Init GPIO and RCC">
       <description>Code Generation for RCC files</description>
       <environments>
         <environment name="STM32Cube">
@@ -1233,7 +1267,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX DEBUG" Cversion="2.1.0" condition="HAL CORE Init GPIO and CORTEX" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX DEBUG" Cversion="2.2.0" condition="HAL CORE Init GPIO and CORTEX" maxInstances="10">
       <description>Init Code Generation for CORTEX Debug driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1249,6 +1283,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/CORTEX/mx_cortex_debug_template.c.hbs"/>
         <file category="genAsset" name=".config/template/CORTEX/mx_cortex_debug_template.h.hbs"/>
         <file category="genAsset" name=".config/template/helpers/common_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/debug_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/exti_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/exti_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/gpio_helpers.js"/>
@@ -1265,7 +1300,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX MPU" Cversion="2.1.0" condition="HAL CORE Init and CORTEX" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX MPU" Cversion="2.2.0" condition="HAL CORE Init and CORTEX" maxInstances="10">
       <description>Init Code Generation for CORTEX HAL MPU driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1285,13 +1320,12 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/CORTEX/mx_cortex_mpu_template.h.hbs"/>
         <file category="genAsset" name=".config/template/helpers/common_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/mpu_helpers.js"/>
-        <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX NVIC" Cversion="2.1.0" condition="HAL CORE Init and CORTEX" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX NVIC" Cversion="2.1.1" condition="HAL CORE Init and CORTEX" maxInstances="10">
       <description>Init Code Generation for CORTEX HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1314,7 +1348,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX SCB" Cversion="2.1.0" condition="HAL CORE Init and CORTEX" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX SCB" Cversion="2.1.1" condition="HAL CORE Init and CORTEX" maxInstances="10">
       <description>Init Code Generation for CORTEX HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1338,7 +1372,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX SYSTICK" Cversion="2.1.0" condition="HAL CORE Init and CORTEX" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORTEX SYSTICK" Cversion="2.1.1" condition="HAL CORE Init and CORTEX" maxInstances="10">
       <description>Init Code Generation for CORTEX HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1364,7 +1398,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CRC" Cversion="2.1.0" condition="HAL CORE Init and CRC" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CRC" Cversion="2.2.0" condition="HAL CORE Init and CRC" maxInstances="10">
       <description>Init Code Generation for CRC HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1390,7 +1424,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CCB" Cversion="2.1.0" condition="HAL CORE Init and CCB" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CCB" Cversion="2.2.0" condition="HAL CORE Init and CCB" maxInstances="10">
       <description>Init Code Generation for CCB HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1418,7 +1452,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="DMA" Cversion="2.1.0" condition="HAL CORE DMA Init" maxInstances="20">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="DMA" Cversion="2.1.1" condition="HAL CORE DMA Init" maxInstances="20">
       <description>Init Code Generation for DMA HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1452,7 +1486,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="ICACHE" Cversion="2.1.0" condition="HAL CORE Init and ICACHE" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="ICACHE" Cversion="2.1.1" condition="HAL CORE Init and ICACHE" maxInstances="10">
       <description>Init Code Generation for ICACHE HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1471,16 +1505,14 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/ICACHE/mx_icache_template.c.hbs"/>
         <file category="genAsset" name=".config/template/ICACHE/mx_icache_template.h.hbs"/>
         <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/common_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/icache_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/icache_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/nvic_helpers.js"/>
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="TIM" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and TIM" maxInstances="20">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="TIM" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and TIM" maxInstances="20">
       <description>Init Code Generation for TIM HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1522,7 +1554,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="HCD" Cversion="2.1.0" condition="HAL CORE GPIO Init and HCD" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="HCD" Cversion="2.2.0" condition="HAL CORE GPIO Init and HCD" maxInstances="10">
       <description>Init Code Generation for HCD HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1562,7 +1594,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/usb_mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="I2C" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and I2C" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="I2C" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and I2C" maxInstances="10">
       <description>Init Code Generation for I2C HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1591,8 +1623,6 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/DMA_HAL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/DMA_LL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/I2C_HAL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/I2C_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/dma_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/dma_ll_optim_helpers.js"/>
@@ -1608,7 +1638,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="I3C" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and I3C" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="I3C" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and I3C" maxInstances="10">
       <description>Init Code Generation for I3C HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1652,7 +1682,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="I2S" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and I2S" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="I2S" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and I2S" maxInstances="10">
       <description>Init Code Generation for I2S HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1696,7 +1726,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SPI" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and SPI" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SPI" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and SPI" maxInstances="10">
       <description>Init Code Generation for SPI HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1740,7 +1770,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="UART" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and UART" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="UART" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and UART" maxInstances="10">
       <description>Init Code Generation for UART HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1777,8 +1807,6 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/EXTI_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/UART_HAL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/UART_LL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/USART_HAL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/USART_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/DMA_HAL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/DMA_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
@@ -1796,7 +1824,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="IRDA" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and UART" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="IRDA" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and UART" maxInstances="10">
       <description>Init Code Generation for IRDA HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1843,7 +1871,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="USART" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and USART" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="USART" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and USART" maxInstances="10">
       <description>Init Code Generation for USART HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1889,7 +1917,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RNG" Cversion="2.1.0" condition="HAL CORE Init and RNG" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RNG" Cversion="2.2.0" condition="HAL CORE Init and RNG" maxInstances="10">
       <description>Code Generation for RNG files</description>
       <environments>
         <environment name="STM32Cube">
@@ -1919,7 +1947,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="FDCAN" Cversion="2.1.0" condition="HAL CORE GPIO Init and FDCAN" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="FDCAN" Cversion="2.2.0" condition="HAL CORE GPIO Init and FDCAN" maxInstances="10">
       <description>Init Code Generation for FDCAN HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -1981,11 +2009,9 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/DMA_HAL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/DMA_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/aes_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/dma_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/dma_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/nvic_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/rcc_helpers.js"/>
         <file category="genAsset" name=".config/template/partials/RCC_partial.hbs"/>
@@ -1993,7 +2019,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="ADC" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and ADC" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="ADC" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and ADC" maxInstances="10">
       <description>Init Code Generation for ADC HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2040,7 +2066,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="COMP" Cversion="2.1.0" condition="HAL CORE GPIO Init and COMP" maxInstances="12">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="COMP" Cversion="2.1.1" condition="HAL CORE GPIO Init and COMP" maxInstances="12">
       <description>Init Code Generation for COMP HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2080,7 +2106,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORDIC" Cversion="2.1.0" condition="HAL CORE DMA Init and CORDIC" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CORDIC" Cversion="2.1.1" condition="HAL CORE DMA Init and CORDIC" maxInstances="10">
       <description>Init Code Generation for CORDIC HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2115,7 +2141,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CRS" Cversion="2.1.0" condition="HAL CORE Init GPIO and CRS" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="CRS" Cversion="2.2.0" condition="HAL CORE Init GPIO and CRS" maxInstances="10">
       <description>Init Code Generation for CRS HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2151,7 +2177,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="DAC" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and DAC" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="DAC" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and DAC" maxInstances="10">
       <description>Init Code Generation for DAC HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2194,7 +2220,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="HASH" Cversion="2.1.0" condition="HAL CORE DMA Init and HASH" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="HASH" Cversion="2.2.0" condition="HAL CORE DMA Init and HASH" maxInstances="10">
       <description>Init Code Generation for HASH HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2216,10 +2242,8 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/DMA_HAL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/DMA_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/hash_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/dma_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/dma_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/nvic_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/rcc_helpers.js"/>
         <file category="genAsset" name=".config/template/partials/RCC_partial.hbs"/>
@@ -2228,7 +2252,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="LPTIM" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and LPTIM" maxInstances="20">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="LPTIM" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and LPTIM" maxInstances="20">
       <description>Init Code Generation for LPTIM HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2269,7 +2293,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="OPAMP" Cversion="2.1.0" condition="HAL CORE GPIO Init and OPAMP" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="OPAMP" Cversion="2.2.0" condition="HAL CORE GPIO Init and OPAMP" maxInstances="10">
       <description>Init Code Generation for OPAMP HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2307,7 +2331,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="XSPI" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and XSPI" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="XSPI" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and XSPI" maxInstances="10">
       <description>Init Code Generation for XSPI HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2332,10 +2356,8 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/DMA_HAL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/DMA_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/dma_helpers.js"/>
-        <file category="genAsset" name=".config/template/helpers/dma_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/gpio_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/gpio_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/exti_helpers.js"/>
@@ -2347,7 +2369,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="PKA" Cversion="2.1.0" condition="HAL CORE Init and PKA" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="PKA" Cversion="2.2.0" condition="HAL CORE Init and PKA" maxInstances="10">
       <description>Init Code Generation for PKA HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2377,7 +2399,44 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RAMCFG" Cversion="2.1.0" condition="HAL CORE Init and RAMCFG" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="PLAY" Cversion="2.0.0" condition="HAL CORE GPIO Init and PLAY" maxInstances="10">
+      <description>Init Code Generation for PLAY HAL driver</description>
+      <environments>
+        <environment name="STM32Cube">
+          <stm32:component>
+            <supported-resource-types>
+              <supported-resource-type>peripheral.pla</supported-resource-type>
+            </supported-resource-types>
+            <supported-configuration-types>
+              <supported-configuration-type>play</supported-configuration-type>
+            </supported-configuration-types>
+          </stm32:component>
+        </environment>
+      </environments>
+      <files>
+        <file category="genAsset" name=".config/stm32c5xx_play_parameters.json"/>
+        <file category="genAsset" name=".config/template/PLAY/mx_play_template.c.hbs"/>
+        <file category="genAsset" name=".config/template/PLAY/mx_play_template.h.hbs"/>
+        <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/RCC_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/GPIO_HAL_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/GPIO_LL_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/EXTI_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
+        <file category="genAsset" name=".config/template/helpers/play_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/play_ll_optim_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/nvic_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/gpio_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/gpio_ll_optim_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/exti_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/exti_ll_optim_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/rcc_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/common_helpers.js"/>
+        <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
+      </files>
+    </component>
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RAMCFG" Cversion="2.2.0" condition="HAL CORE Init and RAMCFG" maxInstances="10">
       <description>Init Code Generation for RAMCFG HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2406,7 +2465,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/ramcfg_mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SBS" Cversion="2.1.0" condition="HAL CORE Init and SBS" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SBS" Cversion="2.2.0" condition="HAL CORE Init and SBS" maxInstances="10">
       <description>Init Code Generation for SBS HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2437,7 +2496,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="PCD" Cversion="2.1.0" condition="HAL CORE GPIO Init and PCD" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="PCD" Cversion="2.2.0" condition="HAL CORE GPIO Init and PCD" maxInstances="10">
       <description>Init Code Generation for PCD HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2477,7 +2536,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/usb_mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="WWDG" Cversion="2.1.0" condition="HAL CORE Init and WWDG" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="WWDG" Cversion="2.2.0" condition="HAL CORE Init and WWDG" maxInstances="10">
       <description>Init Code Generation for WWDG HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2506,7 +2565,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RTC" Cversion="2.1.0" condition="HAL CORE GPIO Init and RTC" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="RTC" Cversion="2.2.0" condition="HAL CORE GPIO Init and RTC" maxInstances="10">
       <description>Init Code Generation for RTC HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2536,6 +2595,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/nvic_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/rtc_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/rtc_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/rcc_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/gpio_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/gpio_ll_optim_helpers.js"/>
@@ -2546,7 +2606,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="TAMP" Cversion="2.1.0" condition="HAL CORE GPIO Init and TAMP" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="TAMP" Cversion="2.2.0" condition="HAL CORE GPIO Init and TAMP" maxInstances="10">
       <description>Init Code Generation for TAMP HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2583,11 +2643,12 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/helpers/gpio_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/common_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/tamp_helpers.js"/>
+        <file category="genAsset" name=".config/template/helpers/tamp_ll_optim_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/pwr_helpers.js"/>
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SMARTCARD" Cversion="2.1.0" condition="HAL CORE GPIO DMA Init and SMARTCARD" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SMARTCARD" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and SMARTCARD" maxInstances="10">
       <description>Init Code Generation for SMARTCARD HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2633,7 +2694,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SMBUS" Cversion="2.1.0" condition="HAL CORE GPIO Init and SMBUS" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="SMBUS" Cversion="2.2.0" condition="HAL CORE GPIO DMA Init and SMBUS" maxInstances="10">
       <description>Init Code Generation for SMBUS HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2660,8 +2721,8 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/partials/EXTI_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/SYSTEM_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/CORTEX_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/I2C_HAL_partial.hbs"/>
-        <file category="genAsset" name=".config/template/partials/I2C_LL_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/DMA_HAL_partial.hbs"/>
+        <file category="genAsset" name=".config/template/partials/DMA_LL_partial.hbs"/>
         <file category="genAsset" name=".config/template/partials/LICENSE_partial.hbs"/>
         <file category="genAsset" name=".config/template/helpers/dma_helpers.js"/>
         <file category="genAsset" name=".config/template/helpers/dma_ll_optim_helpers.js"/>
@@ -2677,7 +2738,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="PWR" Cversion="2.1.0" condition="HAL CORE GPIO Init and PWR" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="PWR" Cversion="2.2.0" condition="HAL CORE GPIO Init and PWR" maxInstances="10">
       <description>Init Code Generation for PWR HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2715,7 +2776,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="ETH" Cversion="2.1.0" condition="HAL CORE GPIO Init and ETH" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="ETH" Cversion="2.2.0" condition="HAL CORE GPIO Init and ETH" maxInstances="10">
       <description>Init Code Generation for ETH HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2751,7 +2812,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="FLASH" Cversion="2.1.0" condition="HAL CORE Init and FLASH" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="FLASH" Cversion="2.1.1" condition="HAL CORE Init and FLASH" maxInstances="10">
       <description>Init Code Generation for FLASH HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2780,7 +2841,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="genAsset" name=".config/template/hooks/mapping_hook.js"/>
       </files>
     </component>
-    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="IWDG" Cversion="2.1.0" condition="HAL CORE Init and IWDG" maxInstances="10">
+    <component generator="stm32c5xx_hal_mx2codegen" Cclass="Device" Cgroup="STM32CubeMX2 Config" Csub="IWDG" Cversion="2.2.0" condition="HAL CORE Init and IWDG" maxInstances="10">
       <description>Init Code Generation for IWDG HAL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2815,19 +2876,19 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="include" name="ll/"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="ADC" Cversion="2.1.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="ADC" Cversion="2.2.0" condition="LL">
       <description>Analog-to-digital converter (ADC) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_adc.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="BUS" Cversion="2.0.1" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="BUS" Cversion="2.1.0" condition="LL">
       <description>LL BUS driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_bus.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="COMP" Cversion="2.1.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="COMP" Cversion="2.2.0" condition="LL">
       <description>COMP LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_comp.h"/>
@@ -2845,25 +2906,25 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_crc.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="CRS" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="CRS" Cversion="2.1.0" condition="LL">
       <description>(CRS) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_crs.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="DAC" Cversion="2.0.1" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="DAC" Cversion="2.1.0" condition="LL">
       <description>Digital-to-analog converter (DAC) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_dac.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="DBGMCU" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="DBGMCU" Cversion="2.1.0" condition="LL">
       <description>System configuration (DBGMCU) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_dbgmcu.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="DMA" Cversion="2.1.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="DMA" Cversion="2.2.0" condition="LL">
       <description>DMA controller (DMA) LL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2874,13 +2935,13 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_dma.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="FLASH" Cversion="2.1.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="FLASH" Cversion="2.1.1" condition="LL">
       <description>FLASH LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_flash.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="EXTI" Cversion="2.1.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="EXTI" Cversion="2.2.0" condition="LL">
       <description>Extended interrupts and events controller (EXTI) LL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2891,7 +2952,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_exti.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="GPIO" Cversion="2.1.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="GPIO" Cversion="2.2.0" condition="LL">
       <description>General-purpose I/O (GPIO) LL driver</description>
       <environments>
         <environment name="STM32Cube">
@@ -2908,7 +2969,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_i2c.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="I3C" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="I3C" Cversion="2.0.1" condition="LL">
       <description>Improved inter-integrated circuit (I3C) interface LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_i3c.h"/>
@@ -2926,7 +2987,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_iwdg.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="LPTIM" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="LPTIM" Cversion="2.0.1" condition="LL">
       <description>Low-power timer (LPTIM) interface LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_lptim.h"/>
@@ -2938,7 +2999,7 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_lpuart.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="OPAMP" Cversion="2.0.1" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="OPAMP" Cversion="2.1.0" condition="LL">
       <description>(OPAMP) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_opamp.h"/>
@@ -2950,19 +3011,25 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_pka.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="PWR" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="PLAY" Cversion="1.0.0" condition="LL">
+      <description>PLAY LL driver</description>
+      <files>
+        <file category="header" name="ll/stm32c5xx_ll_play.h"/>
+      </files>
+    </component>
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="PWR" Cversion="2.1.0" condition="LL">
       <description>Power controller (PWR) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_pwr.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="RAMCFG" Cversion="2.0.1" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="RAMCFG" Cversion="2.0.2" condition="LL">
       <description>RAM configuration controller (RAMCFG) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_ramcfg.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="RCC" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="RCC" Cversion="2.1.0" condition="LL">
       <description>Reset and clock control (RCC) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_rcc.h"/>
@@ -2974,13 +3041,13 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_rng.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="RTC" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="RTC" Cversion="2.1.0" condition="LL">
       <description>Real-time clock (RTC) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_rtc.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="TAMP" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="TAMP" Cversion="2.0.1" condition="LL">
       <description>(TAMP) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_tamp.h"/>
@@ -2992,25 +3059,25 @@ First Official release of STM32C5xx HAL Drivers supporting:
         <file category="header" name="ll/stm32c5xx_ll_spi.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="SBS" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="SBS" Cversion="2.1.0" condition="LL">
       <description>System configuration (SBS) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_sbs.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="SYSTEM" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="SYSTEM" Cversion="2.1.0" condition="LL">
       <description>System configuration LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_system.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="TIM" Cversion="2.1.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="TIM" Cversion="2.2.0" condition="LL">
       <description>Timers (TIM) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_tim.h"/>
       </files>
     </component>
-    <component Cclass="Device" Cgroup="STM32 LL" Csub="USART" Cversion="2.0.0" condition="LL">
+    <component Cclass="Device" Cgroup="STM32 LL" Csub="USART" Cversion="2.0.1" condition="LL">
       <description>Universal synchronous asynchronous receiver transmitter (USART) LL driver</description>
       <files>
         <file category="header" name="ll/stm32c5xx_ll_usart.h"/>
@@ -3048,8 +3115,8 @@ First Official release of STM32C5xx HAL Drivers supporting:
     <component Cclass="Device" Cgroup="STM32 HAL" Csub="HAL OS" Cvariant="TEMPLATE OS" Cversion="2.0.0" condition="TEMPLATE OS">
       <description>HAL OS port with CMSIS OS</description>
       <files>
-        <file category="header" name="templates/os_port/stm32_hal_os.h" attr="config" version="2.0.0"/>
-        <file category="source" name="templates/os_port/stm32_hal_os.c" attr="config" version="2.0.0"/>
+        <file category="header" name="templates/os_port/stm32_hal_os.h" attr="config" version="0.1.0"/>
+        <file category="source" name="templates/os_port/stm32_hal_os.c" attr="config" version="0.1.0"/>
       </files>
     </component>
   </components>

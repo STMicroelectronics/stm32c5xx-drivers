@@ -39,13 +39,13 @@
   {{~assign 'current_layer' @root.PWR_ctx.info.layer~}}
   {{~log "PWR template current_resource:" @root.current_resource~}}
   {{#with @root.PWR_ctx}}
-  {{~assign "modules_activated" (@root.peripheralsResourceManagerAPI.getPeripheralsBoundToSoftwareInstances)~}}
-  {{#if (and runtime.enable runtime.lp_exit (inArray @root.modules_activated 'RCC'))}}
+    {{~assign "modules_activated" (helper_pwr_add_analog_module (@root.peripheralsResourceManagerAPI.getPeripheralsBoundToSoftwareInstances))~}}
+    {{#if (and runtime.enable runtime.lp_exit (inArray @root.modules_activated 'RCC'))}}
 #include "mx_rcc.h"
-  {{else}}
-    {{#> RCC fct='include_rcc'}}
-    {{/RCC}}
-  {{/if}}
+    {{else}}
+      {{#> RCC fct='include_rcc'}}
+      {{/RCC}}
+    {{/if}}
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
 /* Private macros ------------------------------------------------------------*/
@@ -54,131 +54,186 @@
 {{!
     GLOBAL ASSIGNMENT for HAL & LL
 ~}}
-  {{#if (eq @root.current_layer 'HAL')}}
-    {{#> GPIO_HAL fct='gpio_exti_get_variables' resource=@root.current_resource}}
-    {{/GPIO_HAL}}
-  {{/if}}
-  {{#if (and additional.voltage_detection_configuration.pvd_configuration.enable_exti additional.voltage_detection_configuration.pvd_configuration.enable)~}}
-    {{~assign 'pvd_exti_needs' system.exti.pvd_exti_config.needs~}}
-    {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.pvd_exti_needs~}}
-    {{/EXTI}}
-  {{/if}}
-  {{#if (and additional.voltage_detection_configuration.avd_configuration.enable_exti additional.voltage_detection_configuration.avd_configuration.enable)}}
-    {{~assign 'avd_exti_needs' system.exti.avd_exti_config.needs~}}
-    {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.avd_exti_needs~}}
-    {{/EXTI}}
-  {{/if}}
-  {{#if (and additional.voltage_detection_configuration.enable_exti (or additional.voltage_detection_configuration.pvd_configuration.enable additional.voltage_detection_configuration.avd_configuration.enable))}}
-    {{~assign 'pvd_avd_exti_needs' system.exti.pvd_avd_exti_config.needs~}}
-    {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.pvd_avd_exti_needs~}}
-    {{/EXTI}}
-  {{/if}}
+    {{#if (eq @root.current_layer 'HAL')}}
+      {{#> GPIO_HAL fct='gpio_exti_get_variables' resource=@root.current_resource}}
+      {{/GPIO_HAL}}
+    {{/if}}
+    {{#if (and additional.voltage_detection_configuration.pvd_configuration.enable_exti additional.voltage_detection_configuration.pvd_configuration.enable)~}}
+      {{~assign 'pvd_exti_needs' system.exti.pvd_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.pvd_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.voltage_detection_configuration.avd_configuration.enable_exti additional.voltage_detection_configuration.avd_configuration.enable)}}
+      {{~assign 'avd_exti_needs' system.exti.avd_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.avd_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.voltage_detection_configuration.enable_exti (or additional.voltage_detection_configuration.pvd_configuration.enable additional.voltage_detection_configuration.avd_configuration.enable))}}
+      {{~assign 'pvd_avd_exti_needs' system.exti.pvd_avd_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.pvd_avd_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_1_configuration.enable additional.wakeup_pins_configuration.wkup_1_configuration.enable_exti)}}
+      {{~assign 'wkup1_exti_needs' system.exti.wkup1_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup1_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_2_configuration.enable additional.wakeup_pins_configuration.wkup_2_configuration.enable_exti)}}
+      {{~assign 'wkup2_exti_needs' system.exti.wkup2_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup2_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_3_configuration.enable additional.wakeup_pins_configuration.wkup_3_configuration.enable_exti)}}
+      {{~assign 'wkup3_exti_needs' system.exti.wkup3_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup3_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_4_configuration.enable additional.wakeup_pins_configuration.wkup_4_configuration.enable_exti)}}
+      {{~assign 'wkup4_exti_needs' system.exti.wkup4_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup4_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_5_configuration.enable additional.wakeup_pins_configuration.wkup_5_configuration.enable_exti)}}
+      {{~assign 'wkup5_exti_needs' system.exti.wkup5_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup5_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_6_configuration.enable additional.wakeup_pins_configuration.wkup_6_configuration.enable_exti)}}
+      {{~assign 'wkup6_exti_needs' system.exti.wkup6_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup6_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_7_configuration.enable additional.wakeup_pins_configuration.wkup_7_configuration.enable_exti)}}
+      {{~assign 'wkup7_exti_needs' system.exti.wkup7_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup7_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
+    {{#if (and additional.wakeup_pins_configuration.wkup_8_configuration.enable additional.wakeup_pins_configuration.wkup_8_configuration.enable_exti)}}
+      {{~assign 'wkup8_exti_needs' system.exti.wkup8_exti_config.needs~}}
+      {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.wkup8_exti_needs~}}
+      {{/EXTI}}
+    {{/if}}
 
 /******************************************************************************/
-/* Exported functions for {{@root.current_resource}} in {{@root.current_layer}} layer */
+/* Exported functions for {{@root.current_resource}} in {{@root.current_layer}} layer                                    */
 /******************************************************************************/
-  {{~assign 'pwr_root_fct_name' (helper_common_get_generated_function_name 'PWR' @root.current_layer)~}}
-  {{~assign 'current_config' this}}
-  {{~assign 'enabled_pins' ''}}
-  {{~assign 'pins_configs' (helper_pwr_get_wakeup_settings additional.wakeup_pins_configuration @root.current_layer)}}
-  {{#if additional.ram_configuration}}
-    {{~assign 'sram_configs' (helper_pwr_sram_retention_config additional.ram_configuration @root.current_layer)~}}
-  {{/if}}
-  {{~assign 'found_exti' false}}
-  {{~assign 'found_wkup1_exti' false}}
-  {{~assign 'found_wkup2_exti' false}}
-  {{~assign 'found_wkup3_exti' false}}
-  {{~assign 'found_wkup4_exti' false}}
-  {{~assign 'found_wkup5_exti' false}}
-  {{~assign 'found_wkup6_exti' false}}
-  {{~assign 'found_wkup7_exti' false}}
-  {{~assign 'found_wkup8_exti' false}}
-  {{~assign 'found_pvd_exti' false}}
-  {{~assign 'found_avd_exti' false}}
-  {{~assign 'found_pvd_avd_exti' false}}
-  {{#with additional}}
-    {{#with voltage_detection_configuration}}
-      {{#if pvd_configuration.level_selection}}
-      {{/if}}
-    {{/with}}
-  {{/with}}
-  {{#if (eq @root.current_layer 'HAL')}}
+    {{~assign 'pwr_root_fct_name' (helper_common_get_generated_function_name 'PWR' @root.current_layer)~}}
+    {{~assign 'current_config' this}}
+    {{~assign 'enabled_pins' ''}}
+    {{~assign 'enabled_pins_wkup1_4' ''}}
+    {{~assign 'enabled_pins_wkup5_8' ''}}
+    {{~assign 'pins_configs' (helper_pwr_get_wakeup_settings additional.wakeup_pins_configuration @root.current_layer)}}
+    {{#if additional.ram_configuration}}
+      {{~assign 'sram_configs' (helper_pwr_sram_retention_config additional.ram_configuration @root.current_layer)~}}
+    {{/if}}
+    {{~assign 'found_exti' false}}
+    {{~assign 'found_wkup1_exti' false}}
+    {{~assign 'found_wkup2_exti' false}}
+    {{~assign 'found_wkup3_exti' false}}
+    {{~assign 'found_wkup4_exti' false}}
+    {{~assign 'found_wkup5_exti' false}}
+    {{~assign 'found_wkup6_exti' false}}
+    {{~assign 'found_wkup7_exti' false}}
+    {{~assign 'found_wkup8_exti' false}}
+    {{~assign 'found_pvd_exti' false}}
+    {{~assign 'found_avd_exti' false}}
+    {{~assign 'found_pvd_avd_exti' false}}
+    {{#if (eq @root.current_layer 'HAL')}}
 {{!
     Generation of initialization function used in HAL
 ~}}
 system_status_t {{@root.pwr_root_fct_name}}_init(void)
 {
-    {{#if (length @root.pins_configs)}}
+      {{#if (length @root.pins_configs)}}
   hal_pwr_wakeup_pin_config_t wkup_config;
 
-    {{/if}}
-    {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
-    {{/RCC}}
-    {{#with additional}}
-      {{#if (or (eq status_pins_configuration.enable_csleep true)(eq status_pins_configuration.enable_cstop true)(eq status_pins_configuration.enable_srdstop true)(and (eq voltage_detection_configuration.pvd_configuration.enable true)(eq voltage_detection_configuration.pvd_configuration.level_selection '0')))}}
-  /****************************************************************************/
-  /* GPIO Configuration                                                       */
-  /****************************************************************************/
-        {{#> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR'}}
-        {{/GPIO_HAL}}
-
       {{/if}}
-      {{#with voltage_detection_configuration}}
-        {{#if pvd_configuration.enable}}
+      {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
+      {{/RCC}}
+      {{#with additional}}
+        {{#if (and (not (eq @root.codegen_ctxt.init_model 1)) (or (eq status_pins_configuration.enable_csleep true)(eq status_pins_configuration.enable_cstop true)(eq status_pins_configuration.enable_srdstop true)(and (eq voltage_detection_configuration.pvd_configuration.enable true)(eq voltage_detection_configuration.pvd_configuration.level_selection '0'))))}}
+  /****************************************************************************/
+  /* GPIO configuration                                                       */
+  /****************************************************************************/
+          {{#> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR' init_model=@root.codegen_ctxt.init_model fct_name=@root.pwr_root_fct_name~}}
+          {{/GPIO_HAL}}
+
+        {{/if}}
+        {{#with independent_supply_configuration}}
+          {{#if (or enable_vddusb_supply (and (not (inArray @root.modules_activated 'ANALOG')) (or (eq analog_io_switch_supply 'VDDA_SUPPLY') (eq analog_io_switch_supply 'BOOSTER_SUPPLY') (eq analog_io_switch_supply 'VDD_SUPPLY'))))}}
+  /****************************************************************************/
+  /* Independent supply configuration                                         */
+  /****************************************************************************/
+            {{#if enable_vddusb_supply}}
+              {{#if (not (or (inArray @root.modules_activated 'USB_DRD_FS.HOST') (inArray @root.modules_activated 'USB_DRD_FS.DEVICE')))}}
+                {{#> PWR_HAL fct='generate_peripheral_supply_activation' hw_resource='USB'}}
+                {{/PWR_HAL}}
+
+              {{/if}}
+            {{/if}}
+            {{#if (and (not (inArray @root.modules_activated 'ANALOG')) (not (eq analog_io_switch_supply 'NONE')))}}
+              {{#> PWR_HAL fct='generate_peripheral_supply_activation' hw_resource='ADC'}}
+              {{/PWR_HAL}}
+
+            {{/if}}
+          {{/if}}
+        {{/with}}
+        {{#with voltage_detection_configuration}}
+          {{#if pvd_configuration.enable}}
   /****************************************************************************/
   /* Configuration of PVD (Programmable Voltage Detector)                     */
   /****************************************************************************/
-          {{#with pvd_configuration}}
-            {{#if level_selection}}
-              {{~assign 'voltage_reference' (helper_pwr_get_pvdin_or_vdd_level level_selection (@root.peripheralsResourceManagerAPI.getHardwareIpDescription "PWR"))~}}
-              {{!~ Line break because of the helper above}}
+            {{#with pvd_configuration}}
+              {{#if level_selection}}
+                {{~assign 'voltage_reference' (helper_pwr_get_pvdin_or_vdd_level level_selection (@root.peripheralsResourceManagerAPI.getHardwareIpDescription "PWR"))~}}
+                {{!~ Line break because of the helper above}}
   /* Configure PVD Level */
   HAL_PWR_SetProgrammableVoltageDetectorLevel(HAL_PWR_PVD_{{@root.voltage_reference}});
 
-            {{/if}}
+              {{/if}}
   /* Enable PVD */
   HAL_PWR_EnableProgrammableVoltageDetector();
 
-            {{#if (eq enable_exti true)}}
+              {{#if (eq enable_exti true)}}
 
-  /* Configure PVD EXTI Line */
-              {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.pvd_exti_needs found_exti=@root.found_exti~}}
-              {{/EXTI}}
-              {{~assign 'found_exti' true~}}
+  /* Configure PVD EXTI line */
+                {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.pvd_exti_needs found_exti=@root.found_exti~}}
+                {{/EXTI}}
+                {{~assign 'found_exti' true~}}
 
-            {{/if}}
-          {{/with}}
-        {{/if}}
-        {{#if avd_configuration.enable}}
+              {{/if}}
+            {{/with}}
+          {{/if}}
+          {{#if avd_configuration.enable}}
   /****************************************************************************/
   /* Configuration of AVD (Analog Voltage Detector)                           */
   /****************************************************************************/
-          {{#with avd_configuration}}
-            {{#if level_selection}}
+            {{#with avd_configuration}}
+              {{#if level_selection}}
   /* Configure AVD Level */
   HAL_PWR_SetAnalogVoltageDetectorLevel(HAL_PWR_AVD_VDDA_LEVEL_{{level_selection}});
 
-            {{/if}}
+              {{/if}}
   /* Enable AVD */
   HAL_PWR_EnableAnalogVoltageDetector();
 
-            {{#if (eq enable_exti true)}}
-  /* Configure AVD EXTI Line */
-              {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.avd_exti_needs found_exti=@root.found_exti~}}
-              {{/EXTI}}
-              {{~assign 'found_exti' true~}}
+              {{#if (eq enable_exti true)}}
+  /* Configure AVD EXTI line */
+                {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.avd_exti_needs found_exti=@root.found_exti~}}
+                {{/EXTI}}
+                {{~assign 'found_exti' true~}}
 
-            {{/if}}
-          {{/with}}
-        {{/if}}
-        {{#if (eq enable_exti true)}}
-  /* Configure PVD/AVD EXTI Line */
-          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.avd_exti_needs found_exti=@root.found_exti~}}
-          {{/EXTI}}
-          {{~assign 'found_exti' true~}}
+              {{/if}}
+            {{/with}}
+          {{/if}}
+          {{#if (eq enable_exti true)}}
+  /* Configure PVD/AVD EXTI line */
+            {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.pvd_avd_exti_needs found_exti=@root.found_exti~}}
+            {{/EXTI}}
+            {{~assign 'found_exti' true~}}
 
-        {{/if}}
-        {{#if temperature_vbat_monitoring.enable}}
+          {{/if}}
+          {{#if temperature_vbat_monitoring.enable}}
   /****************************************************************************/
   /* Configuration of VBAT/Temp monitor                                       */
   /****************************************************************************/
@@ -191,8 +246,8 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
   /* Enable RTC Domain Write protection to avoid undesired access */
   HAL_PWR_EnableRTCDomainWriteProtection();
 
-        {{/if}}
-        {{#if temperature_vdd_monitoring.enable}}
+          {{/if}}
+          {{#if temperature_vdd_monitoring.enable}}
   /****************************************************************************/
   /* Configuration of VDD/Temp monitor                                        */
   /****************************************************************************/
@@ -205,50 +260,60 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
   /* Enable RTC Domain Write protection to avoid undesired access */
   HAL_PWR_EnableRTCDomainWriteProtection();
 
-        {{/if}}
-      {{/with}}
-      {{#with ram_configuration}}
-        {{#if (length @root.sram_configs)}}
+          {{/if}}
+        {{/with}}
+        {{#with ram_configuration}}
+          {{#if (length @root.sram_configs)}}
   /****************************************************************************/
   /* Configuration of RAM retention                                           */
   /****************************************************************************/
-  /* By default, all RAM retention is enabled */
-          {{#each @root.sram_configs}}
-            {{#unless pageStatus}}
-              {{#if fullretention}}
-  /* For {{sram}} in {{mode}} mode, retention is disabled */
-  HAL_PWR_LP_DisableMemoryRetention(HAL_PWR_MEMORY_RETENTION_{{sram}}_{{mode}});
+            {{#each @root.sram_configs}}
+              {{#unless pageStatus}}
+                {{#if fullretention}}
+                  {{#if (eq mode 'STANDBY_VBAT')}}
+                    {{#> PWR_HAL fct='generate_write_protection_disable'}}
+                    {{/PWR_HAL}}
 
-              {{else}}
-                {{#if isFirstOfGroup}}
-                  {{#if enabledPagesStr}}
-  /* For {{sram}} in {{mode}} mode, retention is enabled only for pages {{enabledPagesStr}} */
+  /* For {{sram}} in standby mode, retention is enabled */
+  HAL_PWR_LP_EnableMemoryRetention(HAL_PWR_MEMORY_RETENTION_{{sram}}_{{mode}});
+
+                    {{#> PWR_HAL fct='generate_write_protection_enable'}}
+                    {{/PWR_HAL}}
                   {{else}}
-  /* For {{sram}} in {{mode}} mode, memory retention is disabled on all pages */
+  /* For {{sram}} in {{lowercase mode}} mode, retention is disabled */
+  HAL_PWR_LP_DisableMemoryRetention(HAL_PWR_MEMORY_RETENTION_{{sram}}_{{mode}});
                   {{/if}}
-                {{/if}}
+
+                {{else}}
+                  {{#if isFirstOfGroup}}
+                    {{#if enabledPagesStr}}
+  /* For {{sram}} in {{lowercase mode}} mode, retention is enabled only for pages {{enabledPagesStr}} */
+                    {{else}}
+  /* For {{sram}} in {{lowercase mode}} mode, memory retention is disabled on all pages */
+                    {{/if}}
+                  {{/if}}
   HAL_PWR_LP_DisableMemoryPageRetention(HAL_PWR_MEMORY_RETENTION_{{sram}}_{{mode}}, {{page_idx}}, {{page_nbr}});
 
-              {{/if}}
-            {{/unless}}
-          {{/each}}
-        {{/if}}
-      {{/with}}
-      {{#if flash_low_power_configuration.enable_flash_low_power_mode}}
+                {{/if}}
+              {{/unless}}
+            {{/each}}
+          {{/if}}
+        {{/with}}
+        {{#if flash_low_power_configuration.enable_flash_low_power_mode}}
   /****************************************************************************/
   /* Configuration of FLASH low power mode                                    */
   /****************************************************************************/
   HAL_PWR_LP_EnableFlashLowPWRMode();
 
-      {{/if}}
-      {{#if nvm_low_power_configuration.enable_nvm_low_power_mode}}
+        {{/if}}
+        {{#if nvm_low_power_configuration.enable_nvm_low_power_mode}}
   /****************************************************************************/
   /* Configuration of NVM low power mode                                      */
   /****************************************************************************/
   HAL_PWR_LP_EnableNVMLowPWRMode();
 
-      {{/if}}
-      {{#if battery_configuration.enable_battery_charging}}
+        {{/if}}
+        {{#if battery_configuration.enable_battery_charging}}
   /****************************************************************************/
   /* Configuration of the battery charging management                         */
   /****************************************************************************/
@@ -258,318 +323,498 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
   /* Enable battery charging */
   HAL_PWR_EnableBatteryCharging();
 
-      {{/if}}
-      {{#if (or (eq ucpd_configuration.enable_dead_battery_mode true) (eq ucpd_configuration.enable_ucpd_config_retention true))}}
+        {{/if}}
         {{#with ucpd_configuration}}
   /****************************************************************************/
   /* Configuration of the UCPD (USB Type-C and Power Delivery) PWR features   */
   /****************************************************************************/
-          {{#if enable_dead_battery_mode}}
-  /* Enable Dead Battery mode */
-  HAL_PWR_LP_EnableUCPDDeadBattery();
-
+          {{#if (not (inArray @root.modules_activated 'UCPD1'))}}
+            {{#> PWR_HAL fct='manage_dead_battery'}}
+            {{/PWR_HAL}}
           {{/if}}
           {{#if enable_ucpd_config_retention}}
-  /* Enable UCPD configuration retention in Standby Mode */
+  /* Enable UCPD configuration retention in Standby mode */
   HAL_PWR_LP_EnableUCPDRetention();
+
+          {{else}}
+            {{#if (eq @root.PWR_ctx.runtime.mode 'STANDBY_MODE')}}
+  /* This bit must be written to 1 just before entering Standby mode when using UCPD,
+  and it must be written to 0 after exiting the standby mode and before writing any UCPD register */
+            {{/if}}
+  /* Disable UCPD configuration retention in Standby mode */
+  HAL_PWR_LP_DisableUCPDRetention();
 
           {{/if}}
         {{/with}}
-      {{/if}}
-      {{~assign 'enabled_pins' ''~}}
-      {{#with wakeup_pins_configuration}}
-        {{~assign 'pull_availability' (helper_pwr_pull_or_source @root.pins_configs)~}}
-        {{~helper_pwr_breakpoint (length @root.pins_configs) @root~}}
-        {{#if (length @root.pins_configs)}}
+        {{~assign 'enabled_pins' ''~}}
+        {{~assign 'enabled_pins_wkup1_4' ''~}}
+        {{~assign 'enabled_pins_wkup5_8' ''~}}
+        {{#with wakeup_pins_configuration}}
+          {{#if wkup_1_configuration.enable}}
+            {{~assign 'enabled_pins_wkup1_4' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_1' @root.enabled_pins_wkup1_4)~}}
+          {{/if}}
+          {{#if wkup_2_configuration.enable}}
+            {{~assign 'enabled_pins_wkup1_4' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_2' @root.enabled_pins_wkup1_4)~}}
+          {{/if}}
+          {{#if wkup_3_configuration.enable}}
+            {{~assign 'enabled_pins_wkup1_4' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_3' @root.enabled_pins_wkup1_4)~}}
+          {{/if}}
+          {{#if wkup_4_configuration.enable}}
+            {{~assign 'enabled_pins_wkup1_4' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_4' @root.enabled_pins_wkup1_4)~}}
+          {{/if}}
+          {{#if wkup_5_configuration.enable}}
+            {{~assign 'enabled_pins_wkup5_8' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_5' @root.enabled_pins_wkup5_8)~}}
+          {{/if}}
+          {{#if wkup_6_configuration.enable}}
+            {{~assign 'enabled_pins_wkup5_8' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_6' @root.enabled_pins_wkup5_8)~}}
+          {{/if}}
+          {{#if wkup_7_configuration.enable}}
+            {{~assign 'enabled_pins_wkup5_8' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_7' @root.enabled_pins_wkup5_8)~}}
+          {{/if}}
+          {{#if wkup_8_configuration.enable}}
+            {{~assign 'enabled_pins_wkup5_8' (helper_pwr_concatenate_pins 'HAL_PWR_WAKEUP_PIN_8' @root.enabled_pins_wkup5_8)~}}
+          {{/if}}
+          {{#unless (eq @root.enabled_pins_wkup1_4 '')}}
+            {{~assign 'enabled_pins_wkup1_4' (helper_pwr_reorder_pins @root.enabled_pins_wkup1_4)~}}
+          {{/unless}}
+          {{#unless (eq @root.enabled_pins_wkup5_8 '')}}
+            {{~assign 'enabled_pins_wkup5_8' (helper_pwr_reorder_pins @root.enabled_pins_wkup5_8)~}}
+          {{/unless}}
+          {{~assign 'pull_availability' (helper_pwr_pull_or_source @root.pins_configs)~}}
+          {{~helper_pwr_breakpoint (length @root.pins_configs) @root~}}
+          {{#if (length @root.pins_configs)}}
   /****************************************************************************/
-  /* Wakeup Pins Configurations                                               */
+  /* Wake-up pins configuration                                               */
   /****************************************************************************/
-          {{~helper_pwr_breakpoint @root.pull_availability @root}}
-          {{#each @root.pins_configs}}
-            {{#if @root.pull_availability}}
-  /* Configuration of selected Wakeup pins with pull {{pull}} and {{polarity}} polarity */
+            {{~helper_pwr_breakpoint @root.pull_availability @root}}
+            {{#each @root.pins_configs}}
+              {{#if @root.pull_availability}}
+  /* Configuration of selected wake-up pins with pull {{pull}} and {{polarity}} polarity */
   wkup_config.polarity = HAL_PWR_WAKEUP_PIN_POLARITY_{{polarity}};
   wkup_config.pull     = HAL_PWR_WAKEUP_PIN_PULL_{{pull}};
 
-            {{else}}
-  /* Configuration of selected Wakeup pins with source {{source}} and {{polarity}} polarity    */
+              {{else}}
+  /* Configuration of selected wake-up pins with source {{source}} and {{polarity}} polarity    */
   wkup_config.polarity = HAL_PWR_WAKEUP_PIN_POLARITY_{{polarity}};
   wkup_config.source   = HAL_PWR_WAKEUP_PIN_SOURCE_{{source}};
 
-            {{/if}}
+              {{/if}}
   if (HAL_PWR_LP_SetConfigWakeupPin({{pins}}, &wkup_config) != HAL_OK)
   {
     return SYSTEM_POWER_ERROR;
   }
-            {{~assign 'enabled_pins' (helper_pwr_concatenate_pins pins @root.enabled_pins)}}
+              {{~assign 'enabled_pins' (helper_pwr_concatenate_pins pins @root.enabled_pins)}}
 
-          {{/each}}
-          {{~assign 'enabled_pins' (helper_pwr_reorder_pins @root.enabled_pins)~}}
-        {{/if}}
-        {{#unless (eq @root.enabled_pins '')}}
+            {{/each}}
+            {{~assign 'enabled_pins' (helper_pwr_reorder_pins @root.enabled_pins)~}}
+          {{/if}}
+          {{#if (and wkup_1_configuration.enable wkup_1_configuration.enable_exti)}}
+  /* Configure wake-up pin 1 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup1_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#if (and wkup_2_configuration.enable wkup_2_configuration.enable_exti)}}
+  /* Configure wake-up pin 2 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup2_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#if (and wkup_3_configuration.enable wkup_3_configuration.enable_exti)}}
+  /* Configure wake-up pin 3 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup3_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#if (and wkup_4_configuration.enable wkup_4_configuration.enable_exti)}}
+  /* Configure wake-up pin 4 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup4_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#if (and wkup_5_configuration.enable wkup_5_configuration.enable_exti)}}
+  /* Configure wake-up pin 5 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup5_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#if (and wkup_6_configuration.enable wkup_6_configuration.enable_exti)}}
+  /* Configure wake-up pin 6 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup6_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#if (and wkup_7_configuration.enable wkup_7_configuration.enable_exti)}}
+  /* Configure wake-up pin 7 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup7_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#if (and wkup_8_configuration.enable wkup_8_configuration.enable_exti)}}
+  /* Configure wake-up pin 8 EXTI line */
+          {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup8_exti_needs found_exti=@root.found_exti~}}
+          {{/EXTI}}
+          {{~assign 'found_exti' true~}}
+
+          {{/if}}
+          {{#unless (eq @root.enabled_pins '')}}
   /****************************************************************************/
-  /* Enable all configured Wakeup Pins                                        */
+  /* Enable all configured wake-up pins                                       */
   /****************************************************************************/
   HAL_PWR_LP_EnableWakeupPin({{@root.enabled_pins}});
 
-        {{/unless}}
-      {{/with}}
-      {{#with io_retention}}
-        {{#if (or (eq all_io true)(eq jtag_io true))}}
+          {{/unless}}
+        {{/with}}
+        {{#with io_retention}}
+          {{#if (or (eq all_io true)(eq jtag_io true))}}
   /****************************************************************************/
   /* Configuration of I/O retention in standby mode                           */
   /****************************************************************************/
-          {{#if (and (eq all_io true)(eq jtag_io true))}}
+            {{#if (and (eq all_io true)(eq jtag_io true))}}
   /* Enable I/O retention mode for all I/Os except the I/Os support the standby functionality */
   HAL_PWR_LP_EnableIORetention(HAL_PWR_IO_RETENTION_ALL);
-          {{else}}
-            {{#if all_io}}
+            {{else}}
+              {{#if all_io}}
   /* Enable I/O retention mode for all I/Os except standby I/Os and PA13, PA14, PA15, PB4 pins */
   HAL_PWR_LP_EnableIORetention(HAL_PWR_IO_RETENTION_GPIO);
-            {{/if}}
-            {{#if jtag_io}}
+              {{/if}}
+              {{#if jtag_io}}
   /* Enable I/O retention mode for PA13, PA14, PA15, and PB4 */
   HAL_PWR_LP_EnableIORetention(HAL_PWR_IO_RETENTION_JTAGIO);
+              {{/if}}
             {{/if}}
-          {{/if}}
 
-        {{/if}}
-      {{/with}}
+          {{/if}}
+        {{/with}}
   return SYSTEM_OK;
-    {{/with}}
+      {{/with}}
 }
 
-    {{#with system}}
-      {{#with exti}}
-        {{~assign 'pwr_exti_needs' 'undefined'}}
-        {{#if wkup1_exti_config}}
-          {{~assign 'found_wkup1_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup1_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if wkup2_exti_config}}
-          {{~assign 'found_wkup2_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup2_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if wkup3_exti_config}}
-          {{~assign 'found_wkup3_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup3_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if wkup4_exti_config}}
-          {{~assign 'found_wkup4_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup4_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if wkup5_exti_config}}
-          {{~assign 'found_wkup5_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup5_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if wkup6_exti_config}}
-          {{~assign 'found_wkup6_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup6_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if wkup7_exti_config}}
-          {{~assign 'found_wkup7_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup7_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if wkup8_exti_config}}
-          {{~assign 'found_wkup8_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup8_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if pvd_exti_config}}
-          {{~assign 'found_pvd_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs pvd_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if avd_exti_config}}
-          {{~assign 'found_avd_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs avd_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#if pvd_avd_exti_config}}
-          {{~assign 'found_pvd_avd_exti' 'true'}}
-          {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs pvd_avd_exti_config.needs @root.pwr_exti_needs)~}}
-        {{/if}}
-        {{#each @root.pwr_exti_needs}}
-          {{~assign 'get_exti_cfg_config_object' (@root.ExtiAPI.getNeedById id)~}}
-          {{~assign 'pwr_resource_hw_exti' @root.get_exti_cfg_config_object.resourceId~}}
-        {{/each}}
-        {{#if (or (eq @root.found_wkup1_exti 'true')(eq @root.found_wkup2_exti 'true')(eq @root.found_wkup3_exti 'true')(eq @root.found_wkup4_exti 'true')(eq @root.found_wkup5_exti 'true')(eq @root.found_wkup6_exti 'true')(eq @root.found_wkup7_exti 'true')(eq @root.found_wkup8_exti 'true')(eq @root.found_pvd_exti 'true')(eq @root.found_avd_exti 'true')(eq @root.found_pvd_avd_exti 'true'))}}
+      {{#with system}}
+        {{#> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.pwr_root_fct_name type='implementation'}}
+        {{/GPIO_HAL}}
+        {{#with exti}}
+          {{~assign 'pwr_exti_needs' 'undefined'}}
+          {{~assign 'pvd_avd_needs_common_nvic' 'undefined'}}
+          {{#if wkup1_exti_config}}
+            {{~assign 'found_wkup1_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup1_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if wkup2_exti_config}}
+            {{~assign 'found_wkup2_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup2_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if wkup3_exti_config}}
+            {{~assign 'found_wkup3_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup3_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if wkup4_exti_config}}
+            {{~assign 'found_wkup4_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup4_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if wkup5_exti_config}}
+            {{~assign 'found_wkup5_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup5_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if wkup6_exti_config}}
+            {{~assign 'found_wkup6_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup6_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if wkup7_exti_config}}
+            {{~assign 'found_wkup7_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup7_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if wkup8_exti_config}}
+            {{~assign 'found_wkup8_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs wkup8_exti_config.needs @root.pwr_exti_needs)~}}
+          {{/if}}
+          {{#if pvd_exti_config}}
+            {{~assign 'found_pvd_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs pvd_exti_config.needs @root.pwr_exti_needs)~}}
+            {{~assign 'pvd_avd_needs_common_nvic' (helper_common_concatenate_needs pvd_exti_config.needs @root.pvd_avd_needs_common_nvic)~}}
+          {{/if}}
+          {{#if avd_exti_config}}
+            {{~assign 'found_avd_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs avd_exti_config.needs @root.pwr_exti_needs)~}}
+            {{~assign 'pvd_avd_needs_common_nvic' (helper_common_concatenate_needs avd_exti_config.needs @root.pvd_avd_needs_common_nvic)~}}
+          {{/if}}
+          {{#if pvd_avd_exti_config}}
+            {{~assign 'found_pvd_avd_exti' 'true'}}
+            {{~assign 'pwr_exti_needs' (helper_common_concatenate_needs pvd_avd_exti_config.needs @root.pwr_exti_needs)~}}
+            {{~assign 'pvd_avd_needs_common_nvic' (helper_common_concatenate_needs pvd_avd_exti_config.needs @root.pvd_avd_needs_common_nvic)~}}
+          {{/if}}
+          {{#each @root.pwr_exti_needs}}
+            {{~assign 'get_exti_cfg_config_object' (@root.ExtiAPI.getNeedById id)~}}
+            {{~assign 'pwr_resource_hw_exti' @root.get_exti_cfg_config_object.resourceId~}}
+          {{/each}}
+          {{#if (or (eq @root.found_wkup1_exti 'true')(eq @root.found_wkup2_exti 'true')(eq @root.found_wkup3_exti 'true')(eq @root.found_wkup4_exti 'true')(eq @root.found_wkup5_exti 'true')(eq @root.found_wkup6_exti 'true')(eq @root.found_wkup7_exti 'true')(eq @root.found_wkup8_exti 'true')(eq @root.found_pvd_exti 'true')(eq @root.found_avd_exti 'true')(eq @root.found_pvd_avd_exti 'true'))}}
 /******************************************************************************/
-/* EXTI get handle.                                                           */
+/* EXTI get handle                                                            */
 /******************************************************************************/
-          {{#> EXTI fct='exti_gethandle' needs=@root.pwr_exti_needs~}}
-          {{/EXTI}}
-        {{/if}}
+            {{#> EXTI fct='exti_gethandle' needs=@root.pwr_exti_needs~}}
+            {{/EXTI}}
+          {{/if}}
+        {{/with}}
       {{/with}}
-    {{/with}}
-  {{else}}
-    {{#> PWR_LL fct='exported_functions_init'}}
-    {{/PWR_LL}}
-  {{/if}}
+    {{else}}
+      {{#> PWR_LL fct='exported_functions_init'}}
+      {{/PWR_LL}}
+      {{#if (not (eq @root.codegen_ctxt.init_model 0))}}
+        {{#> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.pwr_root_fct_name type='implementation'}}
+        {{/GPIO_LL}}
+
+      {{/if}}
+    {{/if}}
 {{!
     GENERATION OF DEINIT FUNCTION DEPENDING ON LAYER
 }}
-  {{#if (eq @root.current_layer 'HAL')}}
+    {{#if (eq @root.current_layer 'HAL')}}
 system_status_t {{@root.pwr_root_fct_name}}_deinit(void)
 {
-    {{#> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.current_resource}}
-    {{/RCC}}
-    {{#with additional}}
-      {{#if (or (eq status_pins_configuration.enable_csleep true)(eq status_pins_configuration.enable_cstop true)(eq status_pins_configuration.enable_srdstop true)(and (eq voltage_detection_configuration.pvd_configuration.enable true)(eq voltage_detection_configuration.pvd_configuration.level_selection '0')))}}
+      {{#> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.current_resource}}
+      {{/RCC}}
+      {{#with additional}}
+        {{#if (or (eq status_pins_configuration.enable_csleep true)(eq status_pins_configuration.enable_cstop true)(eq status_pins_configuration.enable_srdstop true)(and (eq voltage_detection_configuration.pvd_configuration.enable true)(eq voltage_detection_configuration.pvd_configuration.level_selection '0')))}}
   /****************************************************************************/
   /* Status pin GPIO Deinitialization                                         */
   /****************************************************************************/
-        {{#> GPIO_HAL fct='deinit_resource' resource=@root.current_resource}}
-        {{/GPIO_HAL}}
+          {{#> GPIO_HAL fct='deinit_resource' resource=@root.current_resource}}
+          {{/GPIO_HAL}}
 
-      {{/if}}
-      {{#unless (eq @root.enabled_pins '')}}
+        {{/if}}
+        {{#unless (eq @root.enabled_pins '')}}
   /****************************************************************************/
-  /* Disable all configured Wakeup Pins                                       */
+  /* Disable all configured wake-up pins                                      */
   /****************************************************************************/
   HAL_PWR_LP_DisableWakeupPin({{@root.enabled_pins}});
 
-      {{/unless}}
-      {{#with voltage_detection_configuration}}
-        {{#if pvd_configuration.enable}}
-          {{#if (eq pvd_configuration.enable_exti true)}}
-  /* Deinit PVD EXTI Line */
-            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.pvd_exti_needs}}
-            {{/EXTI}}
+        {{/unless}}
+        {{#with voltage_detection_configuration}}
+          {{#if pvd_configuration.enable}}
+            {{#if (eq pvd_configuration.enable_exti true)}}
+  /* Deinit PVD EXTI line */
+              {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.pvd_exti_needs}}
+              {{/EXTI}}
+
+            {{/if}}
           {{/if}}
-        {{/if}}
-        {{#if avd_configuration.enable}}
-          {{#if (eq avd_configuration.enable_exti true)}}
-  /* Deinit AVD EXTI Line */
-            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.avd_exti_needs}}
+          {{#if avd_configuration.enable}}
+            {{#if (eq avd_configuration.enable_exti true)}}
+  /* Deinit AVD EXTI line */
+              {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.avd_exti_needs}}
+              {{/EXTI}}
+
+            {{/if}}
+          {{/if}}
+          {{#if (eq enable_exti true)}}
+  /* Deinit PVD/AVD EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.pvd_avd_exti_needs}}
             {{/EXTI}}
 
           {{/if}}
-        {{/if}}
-        {{#if (eq enable_exti true)}}
-  /* Deinit PVD/AVD EXTI Line */
-          {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.pvd_avd_exti_needs}}
-          {{/EXTI}}
+        {{/with}}
+        {{#with wakeup_pins_configuration}}
+          {{#if (and wkup_1_configuration.enable wkup_1_configuration.enable_exti)}}
+  /* Deinit wake-up 1 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup1_exti_needs}}
+            {{/EXTI}}
 
-        {{/if}}
+          {{/if}}
+          {{#if (and wkup_2_configuration.enable wkup_2_configuration.enable_exti)}}
+  /* Deinit wake-up 2 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup2_exti_needs}}
+            {{/EXTI}}
+
+          {{/if}}
+          {{#if (and wkup_3_configuration.enable wkup_3_configuration.enable_exti)}}
+  /* Deinit wake-up 3 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup3_exti_needs}}
+            {{/EXTI}}
+
+          {{/if}}
+          {{#if (and wkup_4_configuration.enable wkup_4_configuration.enable_exti)}}
+  /* Deinit wake-up 4 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup4_exti_needs}}
+            {{/EXTI}}
+
+          {{/if}}
+          {{#if (and wkup_5_configuration.enable wkup_5_configuration.enable_exti)}}
+  /* Deinit wake-up 5 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup5_exti_needs}}
+            {{/EXTI}}
+
+          {{/if}}
+          {{#if (and wkup_6_configuration.enable wkup_6_configuration.enable_exti)}}
+  /* Deinit wake-up 6 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup6_exti_needs}}
+            {{/EXTI}}
+
+          {{/if}}
+          {{#if (and wkup_7_configuration.enable wkup_7_configuration.enable_exti)}}
+  /* Deinit wake-up 7 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup7_exti_needs}}
+            {{/EXTI}}
+
+          {{/if}}
+          {{#if (and wkup_8_configuration.enable wkup_8_configuration.enable_exti)}}
+  /* Deinit wake-up 8 EXTI line */
+            {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup8_exti_needs}}
+            {{/EXTI}}
+
+          {{/if}}
+        {{/with}}
+        {{#with independent_supply_configuration}}
+          {{#if enable_vddusb_supply}}
+            {{#if (not (or (inArray @root.modules_activated 'USB_DRD_FS.HOST') (inArray @root.modules_activated 'USB_DRD_FS.DEVICE')))}}
+              {{#> PWR_HAL fct='generate_peripheral_supply_deactivation' hw_resource='USB'}}
+              {{/PWR_HAL}}
+
+            {{/if}}
+          {{/if}}
+        {{/with}}
       {{/with}}
-    {{/with}}
   return SYSTEM_OK;
 }
 
-    {{#> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
-    {{/GPIO_HAL}}
-  {{else}}
-    {{#> PWR_LL fct='exported_functions_deinit'}}
-    {{/PWR_LL}}
-  {{/if}}
-  {{#if (eq @root.current_layer 'HAL')}}
-    {{#with runtime}}
-      {{#if enable}}
+      {{#> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
+      {{/GPIO_HAL}}
+    {{else}}
+      {{#> PWR_LL fct='exported_functions_deinit'}}
+      {{/PWR_LL}}
+    {{/if}}
+    {{#if (eq @root.current_layer 'HAL')}}
+      {{#with runtime}}
+        {{#if enable}}
 /******************************************************************************/
 /* Runtime APIs                                                               */
 /******************************************************************************/
-        {{#if lp_entry}}
+          {{#if lp_entry}}
 system_status_t mx_pwr_enter_low_power(void)
 {
-          {{#if (or (eq mode 'STOP_MODE')(eq mode 'STOP0_MODE')(eq mode 'STOP1_MODE')(eq mode 'STOP2_MODE')(eq mode 'STOP3_MODE')(eq mode 'STANDBY_MODE'))}}
+            {{#if (or (eq mode 'STOP_MODE')(eq mode 'STOP0_MODE')(eq mode 'STOP1_MODE')(eq mode 'STOP2_MODE')(eq mode 'STOP3_MODE')(eq mode 'STANDBY_MODE'))}}
   /* Clear both standby and stop flags */
   HAL_PWR_CleanPreviousSystemPowerMode();
 
-          {{/if}}
-          {{#if (and (eq mode_entry 'HAL_PWR_LOW_PWR_MODE_WFE')(or (eq mode 'SLEEP_MODE')(eq mode 'STOP_MODE')(eq mode 'STOP0_MODE')(eq mode 'STOP1_MODE')(eq mode 'STOP2_MODE')(eq mode 'STOP3_MODE')))}}
+            {{/if}}
+            {{#if (and (eq mode_entry 'HAL_PWR_LOW_PWR_MODE_WFE')(or (eq mode 'SLEEP_MODE')(eq mode 'STOP_MODE')(eq mode 'STOP0_MODE')(eq mode 'STOP1_MODE')(eq mode 'STOP2_MODE')(eq mode 'STOP3_MODE')))}}
   /* Clear core pending event */
   HAL_PWR_ClearCorePendingEvent();
 
-          {{/if}}
-          {{#if (eq mode 'SLEEP_MODE')}}
+            {{/if}}
+            {{#if (eq mode 'SLEEP_MODE')}}
   /* Enter the core in sleep mode */
   HAL_PWR_EnterSleepMode({{mode_entry}});
 
-          {{else}}
-            {{#if (eq mode 'STANDBY_MODE')}}
-              {{#if (eq mode_entry 'HAL_PWR_LOW_PWR_MODE_WFE')}}
+            {{else}}
+              {{#if (eq mode 'STANDBY_MODE')}}
+                {{#if (eq mode_entry 'HAL_PWR_LOW_PWR_MODE_WFE')}}
   /* Wait for event cannot be used in standby mode. HAL_PWR_EnterStandbyMode() only calls WFI() */
-              {{/if}}
+                {{/if}}
   /* Enter the MCU in standby mode */
   HAL_PWR_EnterStandbyMode();
 
-            {{else}}
-              {{#if (eq mode 'SHUTDOWN_MODE')}}
-                {{#if (eq mode_entry 'HAL_PWR_LOW_PWR_MODE_WFE')}}
+              {{else}}
+                {{#if (eq mode 'SHUTDOWN_MODE')}}
+                  {{#if (eq mode_entry 'HAL_PWR_LOW_PWR_MODE_WFE')}}
   /* Wait for event cannot be used in shutdown mode. HAL_PWR_EnterShutdownMode() only calls WFI() */
-                {{/if}}
+                  {{/if}}
   /* Enter the MCU in shutdown mode */
   HAL_PWR_EnterShutdownMode();
 
-              {{else}}
+                {{else}}
   /* Enter the MCU in stop mode */
   HAL_PWR_EnterStopMode({{mode_entry}}, HAL_PWR_{{mode}});
 
+                {{/if}}
               {{/if}}
             {{/if}}
-          {{/if}}
-          {{#if (or (eq mode 'STANDBY_MODE')(eq mode 'SHUTDOWN_MODE'))}}
+            {{#if (or (eq mode 'STANDBY_MODE')(eq mode 'SHUTDOWN_MODE'))}}
   /* Execution will never reach this point */
-          {{/if}}
+            {{/if}}
   return SYSTEM_OK;
 }
 
-        {{/if}}
-        {{#if lp_exit}}
+          {{/if}}
+          {{#if lp_exit}}
 system_status_t mx_pwr_exit_low_power(void)
 {
-          {{#if (inArray @root.modules_activated 'RCC')}}
+            {{#if (inArray @root.modules_activated 'RCC')}}
   /* This API is the runtime API generated by RCC module */
   return (mx_rcc_init());
-          {{else}}
+            {{else}}
   /* RCC module is not activated in CubeMX. You must manually configure the RCC clock to exit low power mode */
   return SYSTEM_OK;
-          {{/if}}
+            {{/if}}
 }
 
-        {{/if}}
-        {{#if (eq lp_check true)}}
+          {{/if}}
+          {{#if (eq lp_check true)}}
 uint32_t mx_pwr_system_was_low_power(void)
 {
-          {{#if (not (or (eq mode 'SLEEP_MODE') (eq mode 'SHUTDOWN_MODE')))}}
+            {{#if (not (or (eq mode 'SLEEP_MODE') (eq mode 'SHUTDOWN_MODE')))}}
   return ((HAL_PWR_GetPreviousSystemPowerMode() == HAL_PWR_SYSTEM_{{mode}}) ? 1 : 0);
-          {{else}}
+            {{else}}
   /* This API returns 0 as the MCU does not have hardware flags to indicate {{mode}}. */
   return 0;
-          {{/if}}
+            {{/if}}
 }
+          {{/if}}
         {{/if}}
-      {{/if}}
+      {{/with}}
+    {{else}}
+      {{#> PWR_LL fct='exported_functions_runtime_apis'}}
+      {{/PWR_LL}}
+    {{/if}}
+    {{#with system.nvic}}
+      {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context nvic_wkup1_4.needs @root.current_resource wkup1_4_irq_handler_generation)~}}
+      {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context nvic_wkup5_8.needs @root.current_resource wkup5_8_irq_handler_generation)~}}
     {{/with}}
-  {{else}}
-    {{#> PWR_LL fct='exported_functions_runtime_apis'}}
-    {{/PWR_LL}}
-  {{/if}}
-  {{#unless (eq @root.nvic_context 'undefined')}}
     {{~assign 'irq_info_list' (helper_cortex_nvic_get_irqline_info_list @root.NvicAPI @root.nvic_context 'PWR')~}}
     {{#each @root.irq_info_list}}
       {{#if generate_handler}}
 /******************************************************************************/
-/**                     {{description}}                     **/
+/* {{description}} */
 /******************************************************************************/
 void {{line}}_IRQHandler(void)
 {
-      {{#if (or (eq line 'PWR_PVD')(eq line 'PWR_AVD')(eq line 'PWR_PVD_AVD'))}}
+        {{#if (eq line 'PWR_PVD_AVD')}}
+          {{#each @root.pvd_avd_needs_common_nvic}}
+            {{~assign 'get_exti_cfg_config_object' (@root.ExtiAPI.getNeedById id)~}}
+            {{~assign 'pwr_resource_hw_exti' @root.get_exti_cfg_config_object.resourceId}}
   HAL_EXTI_IRQHandler(&h{{@root.pwr_resource_hw_exti}});
-      {{else}}
+
+          {{/each}}
+        {{else if (or (eq line 'PWR_PVD')(eq line 'PWR_AVD'))}}
+  HAL_EXTI_IRQHandler(&h{{@root.pwr_resource_hw_exti}});
+        {{else if (eq line 'WKUP1_4')}}
+  HAL_{{component}}_WakeupPin_IRQHandler({{@root.enabled_pins_wkup1_4}});
+        {{else if (eq line 'WKUP5_8')}}
+  HAL_{{component}}_WakeupPin_IRQHandler({{@root.enabled_pins_wkup5_8}});
+        {{else}}
   HAL_{{component}}_IRQHandler(&h{{resource_hw}});
-      {{/if}}
+        {{/if}}
+
 }
+
       {{else}}
 /******************************************************************************/
-/*    {{description}} is managed directly in user code.   */
+/* {{description}} is managed directly in user code. */
 /******************************************************************************/
 /*
 void {{line}}_IRQHandler(void)
 {
 }
   */
+
       {{/if}}
     {{/each}}
-  {{/unless}}
-{{/with}}
+  {{/with}}
 {{/each}}
 {{/helper_common_beautifier}}

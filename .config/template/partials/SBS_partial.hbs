@@ -19,28 +19,45 @@
   * - enable_timer_connections
   * - configure_compensation_cells
   * - flash_eccnmi
-  * - set_hdp_obk
   * - set_epoch_value
-  * - flash_bank_swap
-  * - ethernet_polarity
-  * - ethernet_interface
+  * - set_ethernet_external_phy_interrupt_polarity
+  * - set_ethernet_phy_interface
+  * - set_exti_source
+  * - reset_exti_source
+  * - enable_io_speed_optimization
+  * - disable_io_speed_optimization
 ~}}
 {{helper_globalize_API @root~}}
 {{#if (eq fct 'set_analog_io_switch_supply')}}
   {{! ~}}
   {{! Generate the set analog io switch supply function ~}}
-  {{! > SBS fct='set_analog_io_switch_supply'~}}
+  {{! > SBS fct='set_analog_io_switch_supply' layer=@root.current_layer called_by='SBS'~}}
   {{! ~}}
+  {{#if (eq called_by 'SBS')}}
   {{assign 'layer' info.layer~}}
   {{assign 'pwr' (helper_sbs_check_peripheral 'PWR')~}}
-  {{#if additional.analog_io_switch_supply}}
-    {{#if (and (not @root.pwr) (not (eq additional.analog_io_switch_supply 'NONE')))}}
+    {{#if additional.analog_io_switch_supply}}
+      {{#if (and (not @root.pwr) (not (eq additional.analog_io_switch_supply 'NONE')))}}
 
   /* Set the I/O analog switch supply */
-      {{#if (eq @root.layer 'HAL')}}
+        {{#if (eq @root.layer 'HAL')}}
   HAL_SBS_SetAnalogIOSwitchSupply(HAL_SBS_{{additional.analog_io_switch_supply}});
-      {{else}}
+        {{else}}
   {{helper_common_gen_ll_code 'LL_SBS_SetAnalogIOSwitchSupply' (concat 'LL_SBS_' additional.analog_io_switch_supply)}}
+        {{/if}}
+      {{/if}}
+    {{/if}}
+  {{else}}
+  {{assign 'layer' layer~}}
+    {{#if analog_io_switch_supply}}
+      {{#if (not (eq analog_io_switch_supply 'NONE'))}}
+
+  /* Set the I/O analog switch supply */
+        {{#if (eq @root.layer 'HAL')}}
+  HAL_SBS_SetAnalogIOSwitchSupply(HAL_SBS_{{analog_io_switch_supply}});
+        {{else}}
+  {{helper_common_gen_ll_code 'LL_SBS_SetAnalogIOSwitchSupply' (concat 'LL_SBS_' analog_io_switch_supply)}}
+        {{/if}}
       {{/if}}
     {{/if}}
   {{/if}}
@@ -54,29 +71,61 @@
     {{#with additional.fast_mode_plus_driving_capability}}
       {{assign 'fm_pins' ''~}}
       {{assign 'act' false~}}
+      {{#if fmp_on_pa8~}}
+         {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
+          {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PA8' )~}}
+          {{assign 'act' true~}}
+        {{/unless}}
+      {{/if~}}
+      {{#if fmp_on_pa9~}}
+         {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
+          {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PA9' )~}}
+          {{assign 'act' true~}}
+        {{/unless}}
+      {{/if~}}
+      {{#if fmp_on_pa11~}}
+         {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
+          {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PA11' )~}}
+          {{assign 'act' true~}}
+        {{/unless}}
+      {{/if~}}
+      {{#if fmp_on_pa12~}}
+        {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
+          {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PA12' )~}}
+          {{assign 'act' true~}}
+        {{/unless}}
+      {{/if~}}
+      {{#if fmp_on_pb3~}}
+        {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
+          {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PB3' )~}}
+          {{assign 'act' true~}}
+        {{/unless}}
+      {{/if~}}
+      {{#if fmp_on_pb4~}}
+        {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
+          {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PB4' )~}}
+          {{assign 'act' true~}}
+        {{/unless}}
+      {{/if~}}
       {{#if fmp_on_pb6~}}
-        {{assign 'pin_data' (@root.pinoutAPI.getPinData "PB6")~}}
         {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
           {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PB6' )~}}
           {{assign 'act' true~}}
         {{/unless}}
       {{/if}}
       {{#if fmp_on_pb7~}}
-        {{assign 'pin_data' (@root.pinoutAPI.getPinData "PB7")~}}
         {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
           {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PB7' )~}}
           {{assign 'act' true~}}
         {{/unless}}
       {{/if~}}
       {{#if fmp_on_pb8~}}
-        {{assign 'pin_data' (@root.pinoutAPI.getPinData "PB8")~}}
         {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
           {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PB8' )~}}
           {{assign 'act' true~}}
         {{/unless}}
       {{/if~}}
       {{#if fmp_on_pb9~}}
-        {{assign 'pin_data' (@root.pinoutAPI.getPinData "PB9")~}}
         {{#unless (or (eq @root.pin_data.signals.0.instance 'I2C1') (eq @root.pin_data.signals.0.instance 'I2C2' (eq @root.pin_data.signals.0.instance 'I2C3')) (eq @root.pin_data.signals.0.instance 'I2C4'))~}}
           {{assign 'fm_pins' (helper_sbs_concatenate_selections @root.fm_pins @root.layer '_SBS_DRIVE_PB9' )~}}
           {{assign 'act' true~}}
@@ -232,14 +281,11 @@
     return SYSTEM_PERIPHERAL_ERROR;
   }
       {{else}}
-  uint32_t timeout = (50U * (SystemCoreClock / 1000U)) + 1U;
+  {{> SYSTEM fct='system_timeout_variable'}}
   uint32_t comp_cell = {{@root.ccell}};
-  uint32_t comp_rdy;
 
   LL_SBS_EnableCompensationCell({{@root.ccell}});
 
-  do
-  {
 {{! ~}}
 {{assign 'comp_rdy' ''~}}
 {{assign 'act' false~}}
@@ -255,16 +301,9 @@
 {{assign 'comp_rdy' (helper_sbs_concatenate_selections @root.comp_rdy @root.layer '_SBS_IsActiveFlag_VDDXSPI2RDY() << SBS_CCCSR_VDDXSPI2EN_Pos' )~}}
 {{assign 'act' true~}}
 {{/if}}
-    comp_rdy = {{{@root.comp_rdy}}};
 
-    timeout--;
-
-  } while (((comp_rdy & comp_cell) != comp_cell) && (timeout != 0U));
-
-  if (timeout == 0U)
-  {
-    return SYSTEM_PERIPHERAL_ERROR;
-  }
+  {{~> SYSTEM fct='system_timeout_loop' timing='SBS_CCELL_MAX_DELAY_MS' return_if_failed='SYSTEM_PERIPHERAL_ERROR'}}
+  while ((({{{@root.comp_rdy}}}) & comp_cell) != comp_cell);
       {{/if}}
       {{#if vddio.vddio}}
 
@@ -419,6 +458,18 @@
   {{assign 'port' port~}}
   {{assign 'pin' pin~}}
   LL_SBS_SetEXTISource(LL_SBS_EXTI_GPIO_PORT{{@root.port}}, LL_SBS_EXTI_GPIO_LINE{{@root.pin}});
+{{else if (eq fct 'enable_io_speed_optimization')}}
+  {{! ~}}
+  {{! Generate the enable IO speed optimization function ~}}
+  {{! > SBS fct='enable_io_speed_optimization'~}}
+  {{!}}
+  LL_SBS_EnableIOSpeedOptimization();
+{{else if (eq fct 'disable_io_speed_optimization')}}
+  {{! ~}}
+  {{! Generate the disable IO speed optimization function ~}}
+  {{! > SBS fct='disable_io_speed_optimization'~}}
+  {{!}}
+  LL_SBS_DisableIOSpeedOptimization();
 {{else}}
 #warning "SBS partial called but wrong step '{{fct}}'"
 {{/if}}

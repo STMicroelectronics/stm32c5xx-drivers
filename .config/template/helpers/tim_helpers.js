@@ -30,7 +30,8 @@ function helper_tim_find_channel_config_in_input(channels, channel_id) {
       channels.find(function (channel) {
         return (
           channel["_foreignKey"] === channel_id.toString() &&
-          channel.channel_direction === "Input"
+          channel.channel_direction === "Input" &&
+          channel.input_configuration?.icx_channel_configuration?.use_channel
         );
       }) !== undefined
     );
@@ -41,7 +42,7 @@ function helper_tim_find_channel_config_in_input(channels, channel_id) {
 }
 
 /**
- * Check if the channel_id has been configured in indirect mode
+ * Check if the channel_id is configurable in indirect mode
  * @param {object} channels list of configured channels
  * @param {integer} channel_id id of the channel
  * @returns true or false
@@ -71,8 +72,7 @@ function helper_tim_channel_check_indirect(channels, channel_id) {
         return (
           channel["_foreignKey"] === indirect_channel.toString() &&
           channel.channel_direction === "Input" &&
-          channel.input_configuration.capture_unit_configuration.source ===
-          "DIRECT"
+          channel.input_configuration.icx_channel_configuration.use_channel
         );
       }) !== undefined
     );
@@ -129,11 +129,11 @@ function tim_need_gpio(channel, channel_id) {
          e.g. AFI
               Input Pins
               AFI (TIM_CH1)
-         Check with in0 to avoid AFI include in another interconnect signal (e.g. ti2_in2 - AFI_TIM3_CH2). */
+         Check with tix_in0|tix_0 to avoid AFI include in another interconnect signal (e.g. ti2_in2 - AFI_TIM3_CH2). */
       if (
         channel.channel_direction === "Input" &&
         /(AFI|Input pins)/i.test(channel?.input_configuration?.icx_channel_configuration?.input_selection?.source) &&
-        /^ti\d_in0$/.test(channel?.input_configuration?.icx_channel_configuration?.input_selection?.ip_signal) &&
+        /^(?:ti\d+_in0|ti\d+_0)$/i.test(channel?.input_configuration?.icx_channel_configuration?.input_selection?.ip_signal) &&
         !tim_check_if_complementary_channel(channel_id)
       ) {
         result = true;
@@ -522,17 +522,19 @@ function helper_tim_find_channel_config(channels, channel_id) {
  * @param {integer} input_clock_frequency System clock frequency in Hz
  * @param {integer} prescaler Prescaler set by the user
  * @param {integer} period Period set by the user
+ * @param {string} counter_mode Counter mode set by the user
  * @returns {integer} Timer output frequency in Hz
  */
 function helper_tim_compute_frequency(
   input_clock_frequency,
   prescaler,
-  period
+  period,
+  counter_mode
 ) {
   let result = 10000; /* default value to 10KHz */
   try {
     /*console.info(`helper_tim_compute_frequency: input_clock_frequency=${input_clock_frequency}, prescaler=${prescaler}, period=${period}`);*/
-    if (input_clock_frequency === undefined || prescaler === undefined || period === undefined) {
+    if (input_clock_frequency === undefined || prescaler === undefined || period === undefined || counter_mode === undefined) {
       return false;
     }
 
@@ -540,7 +542,8 @@ function helper_tim_compute_frequency(
     var timer_frequency = input_clock_frequency / (prescaler + 1);
 
     /* Calculate the actual output frequency */
-    var output_frequency = timer_frequency / (period + 1);
+    var output_frequency = timer_frequency /
+      (counter_mode.startsWith("CENTER_") ? 2 * period : period + 1);
 
     /* Return the output frequency */
     result = Math.floor(output_frequency);
@@ -630,6 +633,105 @@ function helper_tim_convert_channel(channel) {
 }
 
 /**
+ * Lookup table of HW source renamings with a fixed (exact) name.
+ * @note  Keys are upper-cased HW source names, values are the code source names.
+ *        A `Map` gives an O(1) lookup, which is what handles the vast majority
+ *        of the calls (real-time / frequent usage).
+ *        To add a new exact renaming, simply add an entry here.
+ * @type {Map<string, string>}
+ */
+const TIM_SOURCE_RENAMING_MAP = new Map([
+  ["AFI", "GPIO"],
+  ["INPUT PINS", "GPIO"],
+  ["HSE_1M_CK", "HSE_RTC"],
+  ["RCC_HSE_1MHZ", "HSE_RTC"],
+  ["RCC_HSE_1MHZ_CK", "HSE_RTC"],
+  ["RTC_WKUP_IT", "RTC_WUT_TRG"],
+  ["RTC_WUT_TRIG", "RTC_WUT_TRG"],
+  ["LSE_CK", "LSE"],
+  ["LSESYS_CK", "LSESYS"],
+  ["RCC_LSE_CK", "LSE"],
+  ["LSI_CK", "LSI"],
+  ["RCC_LSI_CK", "LSI"]
+]);
+
+/**
+ * Lookup table of generic HW source transformation rules.
+ * @note  These rules are applied sequentially to the current source value.
+ *        They are meant for generic reusable transformations.
+ * @property {RegExp} pattern Regular expression matched against the current source value.
+ * @property {string} replacement Replacement applied through `String.prototype.replace()`.
+ */
+const TIM_SOURCE_GENERIC_RULES = [
+  /* Generic RCC_ prefixed sources: strip the prefix */
+  { pattern: /^RCC_/, replacement: "" },
+  /* Divider notation, e.g. HSI/1024 -> HSI_DIV1024 */
+  { pattern: /\s*\/\s*/, replacement: "_DIV" },
+];
+
+/**
+ * Lookup table of HW source renamings that require a specific pattern.
+ * @note  These rules are evaluated after the generic transformations.
+ *        The first matching specific rule wins.
+ * @property {RegExp} pattern Regular expression matched against the current source value.
+ * @property {function} renaming Receives the regex match array, returns the code source name.
+ */
+const TIM_SOURCE_RENAMING_PATTERNS = [
+  /* AFI with a parenthesized suffix, e.g. "AFI (TIM_CH1)" -> GPIO */
+  { pattern: /^AFI\s*\([^)]*\)$/, renaming: () => "GPIO" },
+  /* I3Cx_IBIACKTI -> I3Cx_IBI_ACK */
+  { pattern: /^I3C(\d+)_IBIACKTI$/, renaming: (match) => `I3C${match[1]}_IBI_ACK` },
+  /* Some descriptors expose TIMx_ETR1 while defines use TIMx_ETR */
+  { pattern: /^(TIM\d+_ETR)1$/, renaming: (match) => match[1] },
+  /* ETHx_PTP_PPS_O -> ETHx_PTP_PPS_OUT */
+  { pattern: /^(ETH\d+_PTP_PPS)_O$/, renaming: (match) => `${match[1]}_OUT` },
+];
+
+/**
+ * Convert a HW source name into its HAL/LL code source naming.
+ * @note  This renaming is common to every feature (input capture, ETR, break,
+ *        synchronized breaks, ...): the same HW source always maps to the same
+ *        code source name regardless of the feature using it.
+ *        Fast path: O(1) exact lookup in `TIM_SOURCE_RENAMING_MAP`.
+ *        Generic transformation path: `TIM_SOURCE_GENERIC_RULES` are applied in
+ *        order on the current value.
+ *        Specific renaming path: `TIM_SOURCE_RENAMING_PATTERNS` are then checked
+ *        and the first matching rule wins.
+ *        If the source is not handled, the original source is returned unchanged.
+ * @param {string} source HW source name (e.g. "RCC_HSE_1MHZ", "Input pins", "AFI")
+ * @returns {string} Code source name (e.g. "HSE_RTC", "GPIO")
+ */
+function tim_convert_source(source) {
+  const key = String(source).toUpperCase();
+  let current = key;
+
+  /* Fast path: exact match */
+  const exact = TIM_SOURCE_RENAMING_MAP.get(current);
+  if (exact !== undefined) {
+    return exact;
+  }
+
+  /* Generic transformation rules */
+  for (const entry of TIM_SOURCE_GENERIC_RULES) {
+    const next = current.replace(entry.pattern, entry.replacement);
+    if (next !== current) {
+      current = next;
+    }
+  }
+
+  /* Specific renaming rules: first matching rule wins */
+  for (const entry of TIM_SOURCE_RENAMING_PATTERNS) {
+    const match = current.match(entry.pattern);
+    if (match) {
+      current = entry.renaming(match);
+      break;
+    }
+  }
+
+  return current;
+}
+
+/**
  * Convert HW input capture ID (TIx_y) to HAL/LL Input ID (TI1_GPIO)
  * @param {string} channel channel ID (CHx)
  * @param {string} source input source selection (ex 'Input pins')
@@ -642,15 +744,6 @@ function helper_tim_convert_input_src(channel, source) {
       return false;
     }
 
-    const s = String(source).toUpperCase();
-    const specials = {
-      RCC_HSE_1MHZ: "HSE_RTC",
-      RTC_WKUP_IT: "RTC_WUT_TRG"
-    };
-    const normalized_source = s
-      .replace(/^RCC_/, "")
-      .replace(/I3C(\d+)_IBIACKTI/i, "I3C$1_IBI_ACK");
-    const source_map = /^(?:AFI(?:\s*\([^)]*\))?|Input pins)$/i.test(source) ? "GPIO" : specials[s] ?? normalized_source;
     const map_input = {
       CC1: "TI1",
       CC2: "TI2",
@@ -658,7 +751,7 @@ function helper_tim_convert_input_src(channel, source) {
       CC4: "TI4",
     };
 
-    return map_input[channel] + "_" + source_map;
+    return map_input[channel] + "_" + tim_convert_source(source);
   } catch (e) {
     console.error(`helper_tim_convert_input_src: ${e}`);
     return "";
@@ -677,9 +770,7 @@ function helper_tim_convert_break_input(break_name) {
       return false;
     }
 
-    const source_map = /(AFI|Input pins)/i.test(break_name) ? "GPIO" : break_name.toUpperCase();
-
-    return source_map;
+    return tim_convert_source(break_name);
   } catch (e) {
     console.error(`helper_tim_convert_break_input: ${e}`);
     return "";
@@ -698,14 +789,7 @@ function helper_tim_convert_etr(etr) {
       return false;
     }
 
-    const s = String(etr).toUpperCase();
-    const specials = {
-      RCC_HSE_1MHZ: "HSE_RTC",
-      RTC_WKUP_IT: "RTC_WUT_TRG"
-    };
-    const source_map = /^(?:AFI(?:\s*\([^)]*\))?|Input pins)$/i.test(etr) ? "GPIO" : specials[s] ?? s.replace(/^RCC_/, "");
-
-    return source_map;
+    return tim_convert_source(etr);
   } catch (e) {
     console.error(`helper_tim_convert_etr: ${e}`);
     return "";
@@ -758,7 +842,7 @@ function helper_tim_synchronized_breaks(break_number, interconnect, mapping_gpio
         filterPattern.test(item.ip_signal)
       )
       .map(item => {
-        const normalizedSource = /^(?:AFI(?:\s*\([^)]*\))?|Input pins)$/i.test(item.source) ? "GPIO" : item.source.toUpperCase();
+        const normalizedSource = tim_convert_source(item.source);
         const base = {
           ...item,
           // configurable_polarity is true only if the ip_signal matches one of the patterns above

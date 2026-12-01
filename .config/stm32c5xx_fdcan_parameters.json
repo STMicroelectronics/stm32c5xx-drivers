@@ -1246,14 +1246,14 @@
                   "properties": {
                     "tx_fifo_queue_elem_nbr": {
                       "type": "integer",
-                      "title": "Number of elements",
+                      "title": "Number of Tx FIFO/Queue elements",
                       "minimum": 0,
                       "maximum": 32,
                       "default": 0
                     },
                     "tx_buffer_nbr": {
                       "type": "integer",
-                      "title": "Number of elements",
+                      "title": "Number of Tx buffer elements",
                       "minimum": 0,
                       "maximum": 32,
                       "default": 0
@@ -2221,8 +2221,8 @@
                     "message": "Enable this option only when Frame format is set to CAN FD with bit rate switching."
                 },
                 {
-                  "type": "warning",
-                  "condition": "($common_fdcan.helper_fdcan_calculate_bitrate({ fdcan_clk: $basic.timings.fdcan_clk, prescaler: $basic.timings.bit_timing.data_bit_timing.data_prescaler, time_seg1: $basic.timings.bit_timing.data_bit_timing.data_time_seg1, time_seg2: $basic.timings.bit_timing.data_bit_timing.data_time_seg2 }) >= 1000000) && ($basic.frame_format === 'FD_BRS') && ($additional.enable_tx_delay_compensation === false)",
+                  "type": "info",
+                  "condition": "true",
                   "message": "For data phase bit rates above 1 Mbps,\nit is highly recommended to enable the transmitter delay compensation to prevent bit errors due to transceiver delay."
                 }
               ]
@@ -2622,13 +2622,6 @@
                 "rx_fifo_0_interrupts": {
                   "type": "object",
                   "title": "Rx FIFO 0",
-                  "actions": [
-                    {
-                      "type": "warning",
-                      "condition": "($common_fdcan.helper_fdcan_object_value_count($additional.interrupts, 'rx_fifo_0_interrupts', true) >= 1) && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_0','TO_RX_FIFO_0_HP']) === 0)",
-                      "message": "These Rx FIFO 0 interrupts will never trigger because no filter stores frames in Rx FIFO 0."
-                    }
-                  ],
                   "properties": {
                     "interrupt_lines": {
                       "type": "string",
@@ -2654,6 +2647,13 @@
                     "it_rx_fifo_0_new_msg": {
                       "type": "boolean",
                       "title": "New message",
+                      "actions": [
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_0_interrupts.it_rx_fifo_0_new_msg && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_0','TO_RX_FIFO_0_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_0') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_0')",
+                          "message": "The Rx FIFO 0 new message interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 0."
+                        }
+                      ],
                       "default": false
                     },
                     "it_rx_fifo_0_new_msg_interrupt_lines": {
@@ -2685,6 +2685,13 @@
                     "it_rx_fifo_0_full": {
                       "type": "boolean",
                       "title": "Full",
+                      "actions": [
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_0_interrupts.it_rx_fifo_0_full && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_0','TO_RX_FIFO_0_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_0') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_0')",
+                          "message": "The Rx FIFO 0 full interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 0."
+                        }
+                      ],
                       "default": false
                     },
                     "it_rx_fifo_0_full_interrupt_lines": {
@@ -2716,6 +2723,13 @@
                     "it_rx_fifo_0_msg_lost": {
                       "type": "boolean",
                       "title": "Message lost",
+                      "actions": [
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_0_interrupts.it_rx_fifo_0_msg_lost && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_0','TO_RX_FIFO_0_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_0') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_0')",
+                          "message": "The Rx FIFO 0 message lost interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 0."
+                        }
+                      ],
                       "default": false
                     },
                     "it_rx_fifo_0_msg_lost_interrupt_lines": {
@@ -2751,6 +2765,11 @@
                         {
                           "type": "exclude",
                           "condition": "$resource.parentDescription.digitalName === 'c7amba_fdcan2'"
+                        },
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_0_interrupts.it_rx_fifo_0_watermark && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_0','TO_RX_FIFO_0_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_0') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_0')",
+                          "message": "The Rx FIFO 0 watermark interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 0."
                         }
                       ],
                       "default": false
@@ -2811,13 +2830,6 @@
                 "rx_fifo_1_interrupts": {
                   "type": "object",
                   "title": "Rx FIFO 1",
-                  "actions": [
-                    {
-                      "type": "warning",
-                      "condition": "($common_fdcan.helper_fdcan_object_value_count($additional.interrupts, 'rx_fifo_1_interrupts', true) >= 1) && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_1','TO_RX_FIFO_1_HP']) === 0)",
-                      "message": "These Rx FIFO 1 interrupts will never trigger because no filter stores frames in Rx FIFO 1."
-                    }
-                  ],
                   "properties": {
                     "interrupt_lines": {
                       "type": "string",
@@ -2843,6 +2855,13 @@
                     "it_rx_fifo_1_new_msg": {
                       "type": "boolean",
                       "title": "New message",
+                      "actions": [
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_1_interrupts.it_rx_fifo_1_new_msg && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_1','TO_RX_FIFO_1_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_1') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_1')",
+                          "message": "The Rx FIFO 1 new message interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 1."
+                        }
+                      ],
                       "default": false
                     },
                     "it_rx_fifo_1_new_msg_interrupt_lines": {
@@ -2874,6 +2893,13 @@
                     "it_rx_fifo_1_full": {
                       "type": "boolean",
                       "title": "Full",
+                      "actions": [
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_1_interrupts.it_rx_fifo_1_full && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_1','TO_RX_FIFO_1_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_1') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_1')",
+                          "message": "The Rx FIFO 1 full interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 1."
+                        }
+                      ],
                       "default": false
                     },
                     "it_rx_fifo_1_full_interrupt_lines": {
@@ -2905,6 +2931,13 @@
                     "it_rx_fifo_1_msg_lost": {
                       "type": "boolean",
                       "title": "Message lost",
+                      "actions": [
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_1_interrupts.it_rx_fifo_1_msg_lost && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_1','TO_RX_FIFO_1_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_1') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_1')",
+                          "message": "The Rx FIFO 1 message lost interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 1."
+                        }
+                      ],
                       "default": false
                     },
                     "it_rx_fifo_1_msg_lost_interrupt_lines": {
@@ -2940,6 +2973,11 @@
                         {
                           "type": "exclude",
                           "condition": "$resource.parentDescription.digitalName === 'c7amba_fdcan2'"
+                        },
+                        {
+                          "type": "warning",
+                          "condition": "$additional.interrupts.rx_fifo_1_interrupts.it_rx_fifo_1_watermark && ($common_fdcan.helper_fdcan_object_value_count($basic.frame_filters, 'filter_config', ['TO_RX_FIFO_1','TO_RX_FIFO_1_HP']) === 0) && ($basic.frame_filters.global_filter_config.acceptance_non_matching_std !== 'TO_RX_FIFO_1') && ($basic.frame_filters.global_filter_config.acceptance_non_matching_ext !== 'TO_RX_FIFO_1')",
+                          "message": "The Rx FIFO 1 watermark interrupt will never trigger because no filter or global non-matching rule stores frames in Rx FIFO 1."
                         }
                       ],
                       "default": false
@@ -3996,136 +4034,6 @@
                   }
                 }
               }
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.parent"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.parent"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.parent"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.parent"
-              },
-              "type": "boolean",
-              "default": false
             }
           }
         },

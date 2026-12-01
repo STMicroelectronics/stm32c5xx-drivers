@@ -20,6 +20,8 @@
 {{assign 'strategy' @root.codegen_ctxt.strategy~}}
 {{assign 'current_resource' @root.codegen_ctxt.current_resource~}}
 {{assign 'instances' @root.codegen_ctxt.instances~}}
+{{assign 'only_ll' (helper_common_check_if_only_ll @root.EnvVarAPI)~}}
+{{log "CORTEX_NVIC only_ll:" @root.only_ll~}}
 {{> SYSTEM fct='system_check_ll_optim'}}
 /**
   ******************************************************************************
@@ -60,16 +62,51 @@
 /******************************************************************************/
 /* Exported functions for {{uppercase @root.current_resource}} in {{@root.current_layer}} layer */
 /******************************************************************************/
-  {{~assign 'fct_name' (helper_common_get_generated_function_name @root.current_resource @root.current_layer @root.current_index)~}}
   {{~assign 'current_index' (helper_common_inc_index @root.current_resource)}}
   {{#with @root.cortex_nvic_cxt}}
 system_status_t mx_cortex_nvic_init(void)
 {
+  {{~assign 'timebase_context' (helper_cortex_nvic_get_timebase_context @root.EnvVarAPI @root.NvicAPI)}}
+  {{~#with @root.timebase_context}}
+
+
+  /* Configure the Priority grouping */
+  {{~assign "group_prio" (helper_cortex_nvic_retrieve_priority_grouping priority_group @root.current_layer)}}
+    {{#if (not @root.only_ll)}}
+  /* Priority grouping cannot be changed for the time being as hardcoded inside HAL_Init() */
+    {{else}}
+  NVIC_SetPriorityGrouping({{@root.group_prio}});
+    {{/if}}{{! not only_ll}}
+
+
+    {{#if (not @root.only_ll)}}
+      {{#unless (eq irq_line '')}}
+  /* Configure the Priority of timebase */
+        {{#if (eq @root.current_layer 'HAL')}}
+  HAL_CORTEX_NVIC_SetPriority({{irq_line}}_IRQn, HAL_CORTEX_NVIC_PREEMP_PRIORITY_{{priority}}, HAL_CORTEX_NVIC_SUB_PRIORITY_{{sub_priority}});
+        {{else}}
+  NVIC_SetPriority({{irq_line}}_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(), {{priority}}, {{sub_priority}}));
+        {{~/if}}{{! layer == HAL}}
+
+  /* update variables used for timebase with new priorities */
+  uwTickPrio = {{priority}};
+  uwTicksubPrio = {{sub_priority}};
+  uwPrioGroup = {{priority_group}};
+      {{/unless}}{{! eq irq_line ''}}
+    {{/if}}{{! only_ll}}
+  {{~/with}}{{! timebase_context}}
   {{~#with additional}}
     {{~#if enable_exception_debugmon}}
 
+
   /* Enable DebugMonitor exception */
+      {{~#if (eq @root.current_layer 'HAL')}}
+
+  HAL_CORTEX_DCB_EnableDebugMonitor();
+      {{~else}}
+
   STM32_SET_BIT(DCB->DEMCR, DCB_DEMCR_MON_EN_Msk);
+      {{~/if}}{{! layer == HAL}}
     {{~/if}}
   {{~/with}}
   {{~#with system.nvic}}
@@ -86,6 +123,27 @@ system_status_t mx_cortex_nvic_init(void)
 
 {{> CORTEX fct='cortex_system_lines' system_line='NVIC'}}
 
+{{~assign 'single_interrupt_file' (@root.EnvVarAPI.getVariableValue 'SYSTEM_SINGLE_INTERRUPT_FILE')~}}
+{{~#if @root.single_interrupt_file}}
+  /* Configuration of all peripheral interrupts */
+  {{~assign 'layer' layer~}}
+  {{~assign 'needs' (helper_cortex_nvic_get_all_irq_lines @root.NvicAPI)~}}
+  {{~log "CORTEX NVIC template single_interrupt_file needs:" @root.needs~}}
+  {{~#each @root.needs}}
+    {{~assign 'nvic_config' (@root.NvicAPI.getNeedById id)~}}
+    {{~#with @root.nvic_config}}
+      {{~#if (eq @root.current_layer 'HAL')}}
+
+  HAL_CORTEX_NVIC_SetPriority({{name}}_IRQn, HAL_CORTEX_NVIC_PREEMP_PRIORITY_{{priority}}, HAL_CORTEX_NVIC_SUB_PRIORITY_{{subpriority}});
+  HAL_CORTEX_NVIC_EnableIRQ({{name}}_IRQn);
+      {{~else}}
+
+  NVIC_SetPriority({{name}}_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(), {{priority}}, {{subpriority}}));
+  NVIC_EnableIRQ({{name}}_IRQn);
+      {{~/if}}{{! layer == HAL}}
+    {{~/with}}{{!nvic_config}}
+  {{~/each}}{{!needs}}
+{{~/if}}{{! single_interrupt_file}}
 
   return SYSTEM_OK;
 }
@@ -94,7 +152,7 @@ system_status_t mx_cortex_nvic_init(void)
 {{!
     Generation of initialization function used in HAL
 ~}}
-      {{~assign 'shared_interrupts' (helper_cortex_nvic_get_shared_irq_lines @root.NvicAPI)}}
+      {{~assign 'shared_interrupts' (helper_cortex_nvic_get_shared_irq_lines @root.NvicAPI @root.ExtiAPI)}}
       {{~#each @root.shared_interrupts}}
         {{~assign 'is_interrupt' isInterrupt}}
         {{~assign 'name' name}}
@@ -130,7 +188,7 @@ void {{name}}_{{#if isInterrupt}}IRQ{{/if}}Handler(void)
 {{!
     Generation of initialization function used in LL
 ~}}
-      {{~assign 'shared_interrupts' (helper_cortex_nvic_get_shared_irq_lines @root.NvicAPI)}}
+      {{~assign 'shared_interrupts' (helper_cortex_nvic_get_shared_irq_lines @root.NvicAPI @root.ExtiAPI)}}
       {{~#each @root.shared_interrupts}}
         {{~#if isInterrupt}}
 

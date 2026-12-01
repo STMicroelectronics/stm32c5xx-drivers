@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema",
   "componentid": "::Device:STM32CubeMX2 Config:PWR",
-  "grammarVersion": "3.7",
+  "grammarVersion": "3.8.0",
   "version": "1.0.0",
   "type": "object",
   "functions": [
@@ -89,6 +89,395 @@
           "title": "Advanced features",
           "type": "object",
           "properties": {
+            "main_supply_configuration": {
+              "title": "Main supply",
+              "type": "object",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.features.bypass || $resource.features.smps || $resource.features.smps_onthefly || $resource.features.svos || $resource.features.vos "
+                }
+              ],
+              "properties": {
+                "mcu_main_supply": {
+                  "title": "MCU main supply",
+                  "type": "string",
+                  "oneOf": [
+                    {
+                      "title": "Internal LDO",
+                      "const": "LDO",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.smps_onthefly"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "Internal SMPS",
+                      "const": "SMPS",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.smps_onthefly && $resource.features.smps"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "Internal regulator (depends on the package)",
+                      "const": "NOT_BYPASSED",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "!$resource.features.smps_onthefly"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "External supply (bypass)",
+                      "const": "BYPASSED",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.bypass"
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.bypass || $resource.features.smps || $resource.features.smps_onthefly"
+                    },
+                    {
+                      "type": "set",
+                      "condition": "!$resource.features.smps_onthefly",
+                      "attributes": {
+                        "default": "NOT_BYPASSED"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "$resource.features.smps_onthefly",
+                      "attributes": {
+                        "default": "LDO"
+                      }
+                    }
+                  ]
+                },
+                "voltage_scaling": {
+                  "title": "Voltage scaling",
+                  "type": "string",
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "path": "voltage_scaling",
+                    "component": "HAL-PWR"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.vos"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$get('peripheral.isBound', 'RCC')",
+                      "message": "This field is read-only because VOS setting is configured in the RCC panel. The PWR panel only displays live synchronized value from RCC."
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "!$get('peripheral.isBound', 'RCC') && $additional.main_supply_configuration.voltage_scaling !== 'VOLT_SCALE_0'",
+                      "message": "Using a non-default VOS with the default SYSCLK does not offer the best performance / watt trade-off."
+                    }
+                  ],
+                  "oneOf": [
+                    {
+                      "title": "VOS0",
+                      "const": "VOLT_SCALE_0",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.vos0_min || $resource.features.vos0_max"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$common.helper_pwr_is_voltage_scaling_compatible($resource.features, 'VOLT_SCALE_0', $get('clock.frequency','System_Clock_Frequency'))",
+                          "message": "This field is read-only because system clock frequency is too high."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos0_min !== 0",
+                          "computed": {
+                            "title": "'VOS0 ('+($resource.features.vos0_min/1000000)+' MHz to '+($resource.features.vos0_max/1000000)+' MHz)'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos0_min === 0",
+                          "computed": {
+                            "title": "'VOS0 (Up to '+($resource.features.vos0_max/1000000)+' MHz)'"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "title": "VOS0 with overdrive",
+                      "const": "VOLT_SCALE_0_OVERDRIVE",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.vos0_ovd_min || $resource.features.vos0_ovd_max"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$common.helper_pwr_is_voltage_scaling_compatible($resource.features, 'VOLT_SCALE_0_OVERDRIVE', $get('clock.frequency','System_Clock_Frequency'))",
+                          "message": "This field is read-only because system clock frequency is too high."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos0_ovd_min !== 0",
+                          "computed": {
+                            "title": "'VOS0 with overdrive ('+($resource.features.vos0_ovd_min/1000000)+' MHz to '+($resource.features.vos0_ovd_max/1000000)+' MHz)'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos0_ovd_min === 0",
+                          "computed": {
+                            "title": "'VOS0 with overdrive (Up to '+($resource.features.vos0_ovd_max/1000000)+' MHz)'"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "title": "VOS1",
+                      "const": "VOLT_SCALE_1",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.vos1_min || $resource.features.vos1_max"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$common.helper_pwr_is_voltage_scaling_compatible($resource.features, 'VOLT_SCALE_1', $get('clock.frequency','System_Clock_Frequency'))",
+                          "message": "This field is read-only because system clock frequency is too high."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos1_min !== 0",
+                          "computed": {
+                            "title": "'VOS1 ('+($resource.features.vos1_min/1000000)+' MHz to '+($resource.features.vos1_max/1000000)+' MHz)'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos1_min === 0",
+                          "computed": {
+                            "title": "'VOS1 (Up to '+($resource.features.vos1_max/1000000)+' MHz)'"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "title": "VOS1 with overdrive",
+                      "const": "VOLT_SCALE_1_OVERDRIVE",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.vos1_ovd_min || $resource.features.vos1_ovd_max"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$common.helper_pwr_is_voltage_scaling_compatible($resource.features, 'VOLT_SCALE_1_OVERDRIVE', $get('clock.frequency','System_Clock_Frequency'))",
+                          "message": "This field is read-only because system clock frequency is too high."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos1_ovd_min !== 0",
+                          "computed": {
+                            "title": "'VOS1 with overdrive ('+($resource.features.vos1_ovd_min/1000000)+' MHz to '+($resource.features.vos1_ovd_max/1000000)+' MHz)'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos1_ovd_min === 0",
+                          "computed": {
+                            "title": "'VOS1 with overdrive (Up to '+($resource.features.vos1_ovd_max/1000000)+' MHz)'"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "title": "VOS2",
+                      "const": "VOLT_SCALE_2",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.vos2_min || $resource.features.vos2_max"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$common.helper_pwr_is_voltage_scaling_compatible($resource.features, 'VOLT_SCALE_2', $get('clock.frequency','System_Clock_Frequency'))",
+                          "message": "This field is read-only because system clock frequency is too high."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos2_min !== 0",
+                          "computed": {
+                            "title": "'VOS2 ('+($resource.features.vos2_min/1000000)+' MHz to '+($resource.features.vos2_max/1000000)+' MHz)'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos2_min === 0",
+                          "computed": {
+                            "title": "'VOS2 (Up to '+($resource.features.vos2_max/1000000)+' MHz)'"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "title": "VOS2 with overdrive",
+                      "const": "VOLT_SCALE_2_OVERDRIVE",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.vos2_ovd_min || $resource.features.vos2_ovd_max"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$common.helper_pwr_is_voltage_scaling_compatible($resource.features, 'VOLT_SCALE_2_OVERDRIVE', $get('clock.frequency','System_Clock_Frequency'))",
+                          "message": "This field is read-only because system clock frequency is too high."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos2_ovd_min !== 0",
+                          "computed": {
+                            "title": "'VOS2 with overdrive ('+($resource.features.vos2_ovd_min/1000000)+' MHz to '+($resource.features.vos2_ovd_max/1000000)+' MHz)'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$resource.features.vos2_ovd_min === 0",
+                          "computed": {
+                            "title": "'VOS2 with overdrive (Up to '+($resource.features.vos2_ovd_max/1000000)+' MHz)'"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "default": "VOLT_SCALE_0"
+                },
+                "stop_voltage_scaling": {
+                  "title": "Stop voltage scaling",
+                  "description": "Selects the voltage scaling level to be used in Stop mode.",
+                  "type": "string",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.svos"
+                    }
+                  ],
+                  "oneOf": [
+                    {
+                      "title": "High",
+                      "const": "VOLT_SCALE_HIGH",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.svos_high"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "Low",
+                      "const": "VOLT_SCALE_LOW",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.svos_low"
+                        }
+                      ]
+                    }
+                  ],
+                  "default": "VOLT_SCALE_HIGH"
+                }
+              }
+            },
+            "independent_supply_configuration": {
+              "title": "Independent supply",
+              "type": "object",
+              "properties": {
+                "enable_vddusb_supply": {
+                  "title": "VDDUSB independent supply",
+                  "type": "boolean",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.gen_usb"
+                    }
+                  ]
+                },
+                "analog_io_switch_supply": {
+                  "title": "Analog IO switch supply",
+                  "type": "string",
+                  "oneOf": [
+                    {
+                      "title": "VDDA supply",
+                      "const": "VDDA_SUPPLY",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.independent_supplies.analog_io_switch.vdda"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "VDD booster supply",
+                      "const": "BOOSTER_SUPPLY",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.independent_supplies.analog_io_switch.vdd_booster"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "VDD supply",
+                      "const": "VDD_SUPPLY",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.independent_supplies.analog_io_switch.vdd"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "None",
+                      "const": "NONE"
+                    }
+                  ],
+                  "default": "NONE",
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "path": "analog_io_switch_supply",
+                    "component": "HAL-PWR"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.independent_supplies.analog_io_switch !== undefined"
+                    }
+                  ]
+                }
+              },
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.features.gen_usb || $resource.features.independent_supplies !== undefined"
+                }
+              ]
+            },
             "wakeup_pins_configuration": {
               "title": "Wake-up pins",
               "type": "object",
@@ -112,7 +501,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -141,7 +530,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -240,6 +629,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_1_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 1 is enabled."
                         }
                       ]
                     }
@@ -258,7 +652,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -287,7 +681,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -301,7 +695,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "$resource.features.wkup_polarity === true"
+                          "condition": "$resource.features.wkup_polarity"
                         },
                         {
                           "type": "enable",
@@ -386,6 +780,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_2_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 2 is enabled."
                         }
                       ]
                     }
@@ -404,7 +803,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -433,7 +832,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -447,7 +846,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "$resource.features.wkup_polarity === true"
+                          "condition": "$resource.features.wkup_polarity"
                         },
                         {
                           "type": "enable",
@@ -532,6 +931,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_3_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 3 is enabled."
                         }
                       ]
                     }
@@ -550,7 +954,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -579,7 +983,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -593,7 +997,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "$resource.features.wkup_polarity === true"
+                          "condition": "$resource.features.wkup_polarity"
                         },
                         {
                           "type": "enable",
@@ -678,6 +1082,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_4_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 4 is enabled."
                         }
                       ]
                     }
@@ -696,7 +1105,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -725,7 +1134,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -739,7 +1148,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "$resource.features.wkup_polarity === true"
+                          "condition": "$resource.features.wkup_polarity"
                         },
                         {
                           "type": "enable",
@@ -824,6 +1233,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_5_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 5 is enabled."
                         }
                       ]
                     }
@@ -842,7 +1256,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -871,7 +1285,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -885,7 +1299,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "$resource.features.wkup_polarity === true"
+                          "condition": "$resource.features.wkup_polarity"
                         },
                         {
                           "type": "enable",
@@ -970,6 +1384,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_6_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 6 is enabled."
                         }
                       ]
                     }
@@ -988,7 +1407,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -1017,7 +1436,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -1031,7 +1450,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "$resource.features.wkup_polarity === true"
+                          "condition": "$resource.features.wkup_polarity"
                         },
                         {
                           "type": "enable",
@@ -1116,6 +1535,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_7_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 7 is enabled."
                         }
                       ]
                     }
@@ -1134,7 +1558,7 @@
                     "labels": {
                       "type": "array",
                       "title": "Add a label",
-                      "description": "Labels allow to create alias inside mx_pwr.h file. This alias can be used on application side.",
+                      "description": "Labels allow to create aliases inside mx_pwr.h file. This alias can be used on application side.",
                       "items": {
                         "type": "string",
                         "actions": [
@@ -1163,7 +1587,7 @@
                     "polarity": {
                       "title": "Polarity",
                       "type": "string",
-                      "description": "Defines the logic level that triggers the wakeup signal.",
+                      "description": "Defines the logic level that triggers the wake-up signal.",
                       "oneOf": [
                         {
                           "title": "High",
@@ -1177,7 +1601,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "$resource.features.wkup_polarity === true"
+                          "condition": "$resource.features.wkup_polarity"
                         },
                         {
                           "type": "enable",
@@ -1262,6 +1686,11 @@
                         {
                           "type": "include",
                           "condition": "$resource.features.wkup_exti"
+                        },
+                        {
+                          "type": "enable",
+                          "condition": "$additional.wakeup_pins_configuration.wkup_8_configuration.enable == true",
+                          "message": "Can be configured only when the wake-up pin 8 is enabled."
                         }
                       ]
                     }
@@ -1339,6 +1768,7 @@
                         "source": "$common.helper_pwr_srampages_info($pages)",
                         "itemId": "pagename",
                         "itemVar": "pagename",
+                        "itemTitle": "$pagename.name",
                         "items": {
                           "type": "object",
                           "properties": {
@@ -1417,7 +1847,22 @@
                             "enable": {
                               "title": "Retention",
                               "type": "boolean",
-                              "default": true
+                              "actions": [
+                                {
+                                  "type": "set",
+                                  "condition": "$pagename.pagename === 'Full BACKUP RAM retention'",
+                                  "attributes": {
+                                    "default": false
+                                  }
+                                },
+                                {
+                                  "type": "set",
+                                  "condition": "$pagename.pagename !== 'Full BACKUP RAM retention'",
+                                  "attributes": {
+                                    "default": true
+                                  }
+                                }
+                              ]
                             }
                           }
                         }
@@ -1439,8 +1884,104 @@
               "properties": {
                 "enable_flash_low_power_mode": {
                   "title": "Low power mode",
+                  "description": "Enable the Flash memory low-power mode during Stop and Standby. Reduces current consumption but may increase wake-up latency.",
                   "type": "boolean",
                   "default": false
+                }
+              }
+            },
+            "ucpd_configuration": {
+              "title": "UCPD",
+              "type": "object",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.features.dead_battery || $resource.features.ucpd_retention_stby"
+                }
+              ],
+              "properties": {
+                "enable_dead_battery_mode": {
+                  "title": "Dead battery mode",
+                  "description": "Pull down CC1 and CC2 pins when UCPD is not active, to prevent floating states on the USB-C bus.",
+                  "type": "boolean",
+                  "default": true,
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "path": "enable_dead_battery_mode",
+                    "component": "HAL-PWR"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.dead_battery && $get('pinout.peripheralCanBeMapped', 'UCPD1', 'DBCC1') && $get('pinout.peripheralCanBeMapped', 'UCPD1', 'DBCC2')"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$get('peripheral.isBound', 'UCPD1')",
+                      "message": "This field is read-only because dead battery setting is configured in the UCPD1 panel. The PWR panel only displays live synchronized value from UCPD1."
+                    }
+                  ]
+                },
+                "enable_ucpd_config_retention": {
+                  "title": "Retention in standby mode",
+                  "description": "Retain UCPD pull-down resistor configuration in Standby mode to maintain USB-C state across low-power transitions.",
+                  "type": "boolean",
+                  "default": true,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.ucpd_retention_stby"
+                    }
+                  ]
+                }
+              }
+            },
+            "battery_configuration": {
+              "title": "Battery management",
+              "type": "object",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.features.battery_charging || $resource.features.battery_resistor"
+                }
+              ],
+              "properties": {
+                "enable_battery_charging": {
+                  "title": "Battery charging",
+                  "type": "boolean",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.battery_charging"
+                    }
+                  ]
+                },
+                "battery_charging_resistor_selection": {
+                  "title": "Resistor selection",
+                  "type": "string",
+                  "oneOf": [
+                    {
+                      "title": "1.5 kΩ",
+                      "const": "1_5K"
+                    },
+                    {
+                      "title": "5 kΩ",
+                      "const": "5K"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.battery_resistor"
+                    },
+                    {
+                      "type": "enable",
+                      "condition": "$additional.battery_configuration.enable_battery_charging",
+                      "message": "Can be configured only when the battery charging is enabled."
+                    }
+                  ],
+                  "default": "5K"
                 }
               }
             },
@@ -1450,7 +1991,7 @@
               "actions": [
                 {
                   "type": "include",
-                  "condition": "$resource.features.avd_en || $resource.features.pvd_en || $resource.features.vbat_temp || $resource.features.vdd_temp"
+                  "condition": "$resource.features.avd_en || $resource.features.pvd_en || $resource.features.vbat_temp_mon || $resource.features.vdd_temp_mon"
                 }
               ],
               "properties": {
@@ -1472,7 +2013,7 @@
                     "level_selection": {
                       "title": "Level",
                       "type": "string",
-                      "description": "Specifies the PVD level threshold.",
+                      "description": "Specifies the PVD level threshold. The indicated level values are extracted from datasheet's 'Embedded reset and power control block characteristics' typical values.",
                       "oneOf": [
                         {
                           "title": "0",
@@ -1677,7 +2218,7 @@
                     "level_selection": {
                       "title": "Level",
                       "type": "string",
-                      "description": "Specifies the AVD level threshold.",
+                      "description": "Specifies the AVD level threshold. The indicated level values are extracted from datasheet's 'Embedded reset and power control block characteristics' typical values.",
                       "oneOf": [
                         {
                           "title": "0",
@@ -1932,7 +2473,7 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.status_pins_configuration.enable_csleep === true"
+                      "condition": "$additional.status_pins_configuration.enable_csleep"
                     }
                   ],
                   "needs": [
@@ -1968,7 +2509,7 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.status_pins_configuration.enable_cstop === true"
+                      "condition": "$additional.status_pins_configuration.enable_cstop"
                     }
                   ],
                   "needs": [
@@ -2004,7 +2545,7 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.status_pins_configuration.enable_srdstop === true"
+                      "condition": "$additional.status_pins_configuration.enable_srdstop"
                     }
                   ],
                   "needs": [
@@ -2040,7 +2581,7 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "($additional.voltage_detection_configuration.pvd_configuration.level_selection !== undefined) && ($common.helper_pwr_pvdin_conf_check($additional.voltage_detection_configuration.pvd_configuration.level_selection, 'PVD_IN', $additional.voltage_detection_configuration.pvd_configuration.enable)) === true"
+                      "condition": "($additional.voltage_detection_configuration.pvd_configuration.level_selection !== undefined) && ($common.helper_pwr_pvdin_conf_check($additional.voltage_detection_configuration.pvd_configuration.level_selection, $resource.features, $additional.voltage_detection_configuration.pvd_configuration.enable)) === true"
                     }
                   ],
                   "needs": [
@@ -2079,12 +2620,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_1_configuration.enable_exti  === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_1_configuration.enable && $additional.wakeup_pins_configuration.wkup_1_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP1"
+                      "selector": "WKUP1_WKUP"
                     }
                   ]
                 },
@@ -2104,12 +2645,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_2_configuration.enable_exti  === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_2_configuration.enable && $additional.wakeup_pins_configuration.wkup_2_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP2"
+                      "selector": "WKUP2_WKUP"
                     }
                   ]
                 },
@@ -2129,12 +2670,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_3_configuration.enable_exti  === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_3_configuration.enable && $additional.wakeup_pins_configuration.wkup_3_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP3"
+                      "selector": "WKUP3_WKUP"
                     }
                   ]
                 },
@@ -2154,12 +2695,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_4_configuration.enable_exti  === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_4_configuration.enable && $additional.wakeup_pins_configuration.wkup_4_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP4"
+                      "selector": "WKUP4_WKUP"
                     }
                   ]
                 },
@@ -2179,12 +2720,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_5_configuration.enable_exti  === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_5_configuration.enable && $additional.wakeup_pins_configuration.wkup_5_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP5"
+                      "selector": "WKUP5_WKUP"
                     }
                   ]
                 },
@@ -2204,12 +2745,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_6_configuration.enable_exti === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_6_configuration.enable && $additional.wakeup_pins_configuration.wkup_6_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP6"
+                      "selector": "WKUP6_WKUP"
                     }
                   ]
                 },
@@ -2229,12 +2770,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_7_configuration.enable_exti === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_7_configuration.enable && $additional.wakeup_pins_configuration.wkup_7_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP7"
+                      "selector": "WKUP7_WKUP"
                     }
                   ]
                 },
@@ -2254,12 +2795,12 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.wakeup_pins_configuration.wkup_8_configuration.enable_exti === true"
+                      "condition": "$additional.wakeup_pins_configuration.wkup_8_configuration.enable && $additional.wakeup_pins_configuration.wkup_8_configuration.enable_exti"
                     }
                   ],
                   "needs": [
                     {
-                      "selector": "WKUP8"
+                      "selector": "WKUP8_WKUP"
                     }
                   ]
                 },
@@ -2345,7 +2886,7 @@
         "runtime": {
           "title": "Applicative services",
           "type": "object",
-          "description": "Allow to enter in different low power modes, exit low power modes and check in which low power mode the microcontroller is. .",
+          "description": "Allow to enter in different low power modes, exit low power modes and check in which low power mode the microcontroller is.",
           "properties": {
             "enable": {
               "title": "Allow to generate runtime functions",
@@ -2448,6 +2989,7 @@
             },
             "lp_entry": {
               "title": "Low power entry",
+              "description": "Generate a function to enter the selected low-power mode using WFI or WFE instruction.",
               "type": "boolean",
               "default": false,
               "actions": [
@@ -2489,6 +3031,7 @@
             },
             "lp_exit": {
               "title": "Low power exit",
+              "description": "Generate a function to restore clocks and peripherals after exiting the selected low-power mode.",
               "type": "boolean",
               "default": false,
               "actions": [
@@ -2499,7 +3042,7 @@
                 },
                 {
                   "type": "warning",
-                  "condition": "!$get('peripheral.isBound', 'RCC')",
+                  "condition": "!$get('peripheral.isBound', 'RCC') && $runtime.enable === true",
                   "message": "For optimal configuration, enable RCC module."
                 }
               ]

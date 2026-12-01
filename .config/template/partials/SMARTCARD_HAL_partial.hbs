@@ -150,7 +150,7 @@ hal_smartcard_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if~}}{{! set_block_length~}}
 {{/with~}}{{!additional}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'~}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with system}}
 {{#with nvic}}
 {{#if enable_interruption}}
@@ -166,7 +166,7 @@ hal_smartcard_handle_t *{{@root.fct_name}}_init(void)
 {{#if enable_dma_tx}}
 {{assign 'found_smartcard_dma_tx' true~}}
   /* Configure the DMA TX */
-{{#> DMA_HAL fct='init' needs=dma_config_tx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Transmit DMA handle to the SMARTCARD handle */
@@ -179,7 +179,7 @@ hal_smartcard_handle_t *{{@root.fct_name}}_init(void)
 {{#if enable_dma_rx}}
 {{assign 'found_smartcard_dma_rx' true~}}
   /* Configure the DMA RX */
-{{#> DMA_HAL fct='init' needs=dma_config_rx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Receive DMA handle to the SMARTCARD handle */

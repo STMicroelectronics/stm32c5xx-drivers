@@ -1,7 +1,7 @@
 /**
  * @file Helpers functions used to optimize the LL code in RCC
  * @license
- * Copyright (c) 2025 STMicroelectronics.
+ * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
  *
  * This software is licensed under terms that can be found in the LICENSE file
@@ -34,8 +34,9 @@ const LL_RCC_functions = {
   LL_RCC_SetCK48ClockSource: [["LL_RCC_CK48_CLKSOURCE_PSIDIV3", "LL_RCC_CK48_CLKSOURCE_PSIDIV4"]],
   LL_RCC_SetXSPIClockSource: ["LL_RCC_XSPI1_CLKSOURCE_HCLK"],
   LL_RCC_SetETH1ClockSource: [["LL_RCC_ETH1REF_CLKSOURCE_RMII", "LL_RCC_ETH1PTP_CLKSOURCE_NONE", "LL_RCC_ETH1_CLKSOURCE_NONE"]],
-  LL_RCC_SetPLAY1ClockSource: ["LL_RCC_PLAY1_CLKSOURCE_LSE"],
+  LL_RCC_SetPLAYClockSource: ["LL_RCC_PLAY1_CLKSOURCE_LSE"],
   LL_RCC_SetRTCClockSource: ["LL_RCC_RTC_CLKSOURCE_NONE"],
+  LL_RCC_SetPLAY1Divider: ["LL_RCC_PLAY1_DIV_1"],
 
 };
 

@@ -302,6 +302,26 @@ function helper_wwdg_get_irq_handler(nvic_api, exti_api, resource, config) {
   return result;
 }
 
+/**
+ * This function generate LL WWDG prescaler parameter.
+ * @param {integer} prescaler prescaler value
+ * @returns {string} LL prescaler parameter
+ */
+function helper_wwdg_generate_ll_prescaler(prescaler) {
+  let ll_prescaler = 0;
+
+  try {
+    console.info(`helper_wwdg_generate_ll_prescaler, prescaler=${JSON.stringify(Number(prescaler))}`);
+
+    ll_prescaler = 'LL_WWDG_PRESCALER_' + Math.pow(2, Number(prescaler));
+
+  } catch (e) {
+    console.error(`helper_wwdg_generate_ll_prescaler: ${e}`);
+  }
+
+  return ll_prescaler;
+}
+
 module.exports = {
   helper_wwdg_compute_step,
   helper_wwdg_get_min_allowed_time,
@@ -310,5 +330,6 @@ module.exports = {
   helper_wwdg_compute_prescaler,
   helper_wwdg_compute_reload,
   helper_wwdg_compute_param,
+  helper_wwdg_generate_ll_prescaler,
   helper_wwdg_get_irq_handler
 };

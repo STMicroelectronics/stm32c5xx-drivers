@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema",
   "version": "0.0.1",
-  "componentid": "::Device:STM32 MX Config:DAC",
+  "componentid": "::Device:STM32CubeMX2 Config:DAC",
   "grammarVersion": "3.8",
   "type": "object",
   "functions": [
@@ -138,11 +138,6 @@
                       "title": "80 MHz",
                       "const": "ABOVE_80MHZ",
                       "description": "Suitable for clocks above 80 MHz."
-                    },
-                    {
-                      "title": "160 MHz",
-                      "const": "ABOVE_160MHZ",
-                      "description": "Suitable for clocks above 160 MHz."
                     },
                     {
                       "title": "Disabled",
@@ -337,7 +332,21 @@
                     "description": "The output buffer can be enabled to obtain a high drive capability. Before enabling the output buffer, the voltage offset needs to be calibrated.",
                     "type": "boolean",
                     "default": true,
-                    "title": "Output buffer"
+                    "title": "Output buffer",
+                    "actions": [
+                      {
+                        "type": "disable",
+                        "condition": "$common.helper_dac_is_fastdac($resource.id, $get('hwPlatform.device').variant) === true",
+                        "message": "Buffer is not available on this instance."
+                      },
+                      {
+                        "type": "set",
+                        "condition": "$common.helper_dac_is_fastdac($resource.id, $get('hwPlatform.device').variant) === true",
+                        "attributes": {
+                          "const": false
+                        }
+                      }
+                    ]
                   },
                   "output_connection": {
                     "type": "string",
@@ -713,7 +722,7 @@
                         "type": "boolean",
                         "description": "The DAC core converts data and then holds the converted voltage on a capacitor. When not converting, the DAC cores and buffer are completely turned off, therefore reducing the overall power consumption.",
                         "default": false,
-                        "title": "Sample and Hold",
+                        "title": "Sample and hold",
                         "variables": [
                           {
                             "on": "update-value",
@@ -724,7 +733,7 @@
                         ]
                       },
                       "clock_frequency": {
-                        "title": "Clock Frequency",
+                        "title": "Clock frequency",
                         "description": "Low power clock used for the sample and hold.",
                         "type": "number",
                         "default": 32000,
@@ -734,11 +743,15 @@
                             "type": "set",
                             "condition": "true",
                             "computed": {
-                              "const": "Number($get('clock.frequency', $resource.id + 'SH_Clock_Source'))"
+                              "const": "$get('clock.frequency', $resource.id + 'SH_Input_Clock')"
                             }
+                          },
+                          {
+                            "type": "disable",
+                            "condition": "true",
+                            "message": "This parameter is in read-only mode. It cannot be modified."
                           }
-                        ],
-                        "readOnly": true
+                        ]
                       },
                       "sample_cycles": {
                         "title": "Sample time",
@@ -864,7 +877,6 @@
               "labels": {
                 "type": "array",
                 "title": "Add a label",
-                "$comment": "User labels for this channel, creates aliases in mx_dac.h file",
                 "items": {
                   "type": "string",
                 "actions": [
@@ -1043,6 +1055,12 @@
             "gpio": {
               "title": "GPIO",
               "type": "object",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "Array.isArray($channels) && $channels.some(channel => channel.use_channel === true) && $common.helper_dac_is_fastdac($resource.id, $get('hwPlatform.device').variant) === false"
+                }
+              ],
               "properties": {
                 "channel1_gpio": {
                   "type": "object",
@@ -1199,7 +1217,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$basic.dual.enable"
+                      "condition": "$basic.dual.enable",
+                      "message": "DMA channel 1 is unavailable when dual mode is enabled."
                     },
                     {
                       "type": "set",
@@ -1262,7 +1281,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$basic.dual.enable"
+                      "condition": "$basic.dual.enable",
+                      "message": "DMA channel 2 is unavailable when dual mode is enabled."
                     },
                     {
                       "type": "include",
@@ -1342,7 +1362,7 @@
                 },
                 "irq_handler_generation": {
                   "type": "boolean",
-                  "title": "IRQ Handler generation",
+                  "title": "IRQ handler generation",
                   "default": true,
                   "actions": [
                     {

@@ -109,7 +109,6 @@ const map_sw_resource_name = {
   ADC:        "ADCDAC",
   DAC:        "ADCDAC",
   ETH:        "ETH1",
-  PLAY:       "PLAY1",
   RNG:        "CK48",
   TAMP:       "RTC",
   USB:        "CK48",
@@ -166,17 +165,43 @@ const resource_wo_kernel_enable = [
 'COMP3',
 'COMP4',
 'CORDIC',
+'CORTEX',
 'CRC',
+'CRS',
+'DEBUG',
+'EXTI',
 'FLASH',
+'GPIOA',
+'GPIOB',
+'GPIOC',
+'GPIOD',
+'GPIOE',
+'GPIOF',
+'GPIOG',
+'GPIOH',
 'HASH',
+'ICACHE',
+'IDAU/SAU',
 'IWDG',
+'LPDMA1',
+'LPDMA2',
+'MPU',
+'NVIC',
 'OPAMP1',
 'OPAMP2',
 'OPAMP3',
 'PKA',
+'PWR',
 'RAMCFG',
+'RAMCFG_SRAM1',
+'RAMCFG_SRAM2',
+'RCC',
 'SAES',
 'SBS',
+'SCB',
+'SRAM1',
+'SRAM2',
+'SYSTICK',
 'TIM1',
 'TIM2',
 'TIM3',
@@ -189,7 +214,8 @@ const resource_wo_kernel_enable = [
 'TIM15',
 'TIM16',
 'TIM17',
-'WWDG',
+'TIM20',
+'WWDG'
 ];
 
 /* List of the resources that share its clock enable / reset bit with another resource */
@@ -467,6 +493,7 @@ let g_rcc_all_resources = null;           /* Object containing the rcc bound res
 let g_all_perifs_clock_config = null;     /* Object containing the rcc bound resources clock configurations */
 let g_rcc_used_osc = null;                /* Array containing the used oscillators */
 let g_c5_feature_group = null;            /* The c5 feature group */
+let g_c5_lsco_group = null;               /* The c5 LSCO group */
 
 const g_rcc_resource_state = {};            /* Object containing the resources that are enabled (clocks, pll, config)*/
 
@@ -537,10 +564,10 @@ function rcc_get_pppi_configurations(
       rcc_add_resource_clock_source(result, clock_source_id, clock_source_object.frequency, resource_name);
     }
 
-    /* Some resources have dependancies */
+    /* For some resources, additional clock sources need to be added */
+    clock_source_id = ""
 
     /* DAC: DACSH clock */
-    clock_source_id = ""
     if (helper_rcc_is_dacsh_needed(resource_name)){
       clock_source_id = helper_rcc_get_dac_sh_clock();
     }
@@ -552,7 +579,7 @@ function rcc_get_pppi_configurations(
       else if (crs_config?.basic.sync_signal.sync_source === 'HSE_1MHZ') {
         clock_source_id = 'HSE';
 
-         /* also add HSE DIV */
+        /* also add HSE DIV */
         let clock_object = g_rcc_api.clockAPI.getClockInformationById('HSE_Divider_RTC');
         rcc_add_resource_clock_source(result, 'HSE_DIV', clock_object.frequency, resource_name);
       }
@@ -566,10 +593,9 @@ function rcc_get_pppi_configurations(
         let clock_object = g_rcc_api.clockAPI.getClockInformationById('HSI_DIV_3');
         rcc_add_resource_clock_source(result, 'HSIDIV3', clock_object.frequency, resource_name);
       }
-
-
     }
     else if (resource_name == 'RTC') {
+      /* For RTC, when RTCPRE is selected, add RTC DIV and HSE */
       const rtc_clock_source_object = helper_rcc_get_clock_source_object("RTC");
       const rtc_clock_source = helper_rcc_remap_clock_source(rtc_clock_source_object.value);
       if (rtc_clock_source == "HSE_DIV") {
@@ -582,7 +608,7 @@ function rcc_get_pppi_configurations(
     }
     else if (resource_name == 'SBS'){
       const sbs_config = helper_rcc_get_component_context('STMicroelectronics::Device:STM32CubeMX2 Config:SBS');
-      if (sbs_config?.additional.compensation_cell.vddio.vddio) {
+      if (sbs_config?.additional?.compensation_cell?.vddio?.vddio) {
         clock_source_id = 'HSI';
       }
     }
@@ -654,7 +680,7 @@ function rcc_get_pppi_configurations(
  */
 function rcc_add_resource_clock_source(result, source_name, source_frequency, resource_name){
 
-  console.info(`rcc_get_pppi_configurations: resource=${resource_name}. New node: ${source_name}`);
+  console.info(`rcc_add_resource_clock_source: resource=${resource_name}. New node: ${source_name}`);
   /* Create the Source Name */
   if (!result.hasOwnProperty(source_name)) {
     result[source_name] = { resources: [] };
@@ -662,7 +688,7 @@ function rcc_add_resource_clock_source(result, source_name, source_frequency, re
   /* Populate resource informations if not already done */
   if (result[source_name]["resources"].indexOf(resource_name) < 0) {
     result[source_name]["resources"].push(resource_name);
-    result[source_name]["frequency"] = source_frequency;
+    result[source_name]["frequency"] = Number(source_frequency);
     if (external_clock_source.includes(source_name)) {
       result[source_name]["is_external"] = true;
     }
@@ -1067,6 +1093,52 @@ function rcc_find_psi_config(){
 }
 
 /**
+ * This function gets the list of ready interrupt list requiring activation.
+ * @returns {Object} an object containing 'ok' (boolean) and 'array' (the ready interrupt list)
+ */
+function rcc_find_ready_interrupt_config(interrupts)
+{
+  let ok = true;
+  let object = [];
+  const feature_group = helper_rcc_detect_feature_group();
+
+  try {
+    const interruptMap = {
+      hse_ready: 'hse',
+      psik_ready: 'psik',
+      psidiv_ready: {
+        GROUP1: 'psidiv3',
+        GROUP2: 'psidiv4'
+      },
+      psis_ready: 'psis',
+      hsik_ready: 'hsik',
+      hsidiv_ready: {
+        GROUP1: 'hsidiv3',
+        GROUP2: 'hsidiv4'
+      },
+      lse_ready: 'lse',
+      lsi_ready: 'lsi'
+    };
+
+    for (const [interrupt, names] of Object.entries(interruptMap)) {
+      if (interrupts[interrupt]) {
+        const name = typeof names === 'string' ? names : names[feature_group];
+
+        if (name) {
+          object.push(name);
+        }
+      }
+    }
+  }
+  catch (error) {
+    console.error(`[ERROR] rcc_find_ready_interrupt_config: ${error}`);
+    ok = false;
+  }
+
+  return {ok, object};
+}
+
+/**
  * This function checks if the user selected flash latency is possible.
  * If no, it returns the optimal flash latency for current frequency
  * @param {*} system_clock_frequency the system clock frequency
@@ -1123,6 +1195,7 @@ function helper_rcc_init_codegen(root){
     g_rcc_api['clockAPI'] = root.clockAPI;
     g_rcc_api['EnvVarAPI'] = root.EnvVarAPI;
     g_rcc_api['pinoutAPI'] = root.pinoutAPI;
+    g_rcc_api['SWProjectAPI'] = root.SWProjectAPI;
 
     console.info(`helper_rcc_init_codegen: initialization successful`);
   }
@@ -1156,6 +1229,28 @@ function helper_rcc_detect_feature_group() {
     }
   }
   return g_c5_feature_group;
+}
+
+/**
+ * Detect the LSCO group based on the MCU .
+ * @param  None
+ * @returns {string} The detected feature group ("GROUP1" or "GROUP2")
+ */
+function helper_rcc_detect_lsco_group() {
+  if (g_c5_lsco_group == null){
+    g_c5_lsco_group = "GROUP1";
+    try {
+      let mcu = g_rcc_api.SWProjectAPI.getMCU();
+      const group2_mcu_list = ["C5P1", "C5Q1"];
+      if (group2_mcu_list.some(group2Mcu => mcu.includes(group2Mcu))){
+        g_c5_lsco_group = "GROUP2";
+      }
+    }
+    catch (error) {
+      console.info(`helper_rcc_detect_lsco_group: MCU detection failed`);
+    }
+  }
+  return g_c5_lsco_group;
 }
 
 /**
@@ -1198,7 +1293,7 @@ function helper_rcc_get_rcc_context() {
 
 /**
  * Get the CORE configuration
- * @returns {object} The CORE configuration
+ * @returns {object} The CORE configuration (user inputs)
  */
 function helper_rcc_get_core_context() {
   if (g_core_ctx == null){
@@ -1273,6 +1368,7 @@ function helper_rcc_get_system_config(rcc_ctx) {
         flash_latency:1,
         flash_programming_delay:0,
         psi_config:null,
+        interrupts: null,
       }
 
       let result;
@@ -1297,7 +1393,7 @@ function helper_rcc_get_system_config(rcc_ctx) {
       }
 
       /* Find Systick source */
-      if (helper_rcc_is_cortex_clock_source_needed()){
+      if (helper_rcc_is_cortex_external_clock_required()){
         result = rcc_find_systick_clock_src();
         rcc_config.systick_source = result.object;
         if (result.ok === false){
@@ -1340,6 +1436,13 @@ function helper_rcc_get_system_config(rcc_ctx) {
         console.error(`helper_rcc_get_hal_clock_config_object: psi config parsing error`);
       }
 
+      /* Get the Ready interrupt configuration */
+      result = rcc_find_ready_interrupt_config(rcc_ctx?.additional.interrupts);
+      rcc_config.interrupts = result.object;
+      if (result.ok === false){
+        console.error(`helper_rcc_get_hal_clock_config_object: ready interrupt parsing error`);
+      }
+
       console.info(`helper_rcc_get_system_config: ${JSON.stringify(rcc_config)}`);
       g_rcc_clock_tree_config = rcc_config;
     } catch (error) {
@@ -1348,6 +1451,44 @@ function helper_rcc_get_system_config(rcc_ctx) {
     }
   }
   return g_rcc_clock_tree_config;
+}
+
+/**
+ * Check if a peripheral is available or not
+ * @param {string} peripheral_name, the name of the peripheral (ex 'I2C2')
+ * @return {boolean} True if the peripheral is available, False otherwise.
+ */
+function helper_rcc_is_peripheral_available(peripheral_name) {
+  let isThere = false;
+  try {
+    if (g_rcc_api.peripheralsResourceManagerAPI.getHardwareIpDescription(peripheral_name) != undefined) {
+      isThere = true;
+    }
+  } catch (error) {
+    console.error(`[ERROR] helper_rcc_is_peripheral_available: ${error}`);
+    return false;
+  }
+  return isThere;
+}
+
+/**
+ * Check if a peripheral is available or not
+ * @param {string} peripheral_name, the name of the peripheral (ex 'I2C2')
+ * @return {boolean} True if the peripheral is available, False otherwise.
+ */
+function helper_rcc_is_peripheral_has_clock_source_mux(peripheral_name) {
+  let containsMultiplexor = false;
+  try {
+    const hardware_ip_description = g_rcc_api.peripheralsResourceManagerAPI.getHardwareIpDescription(peripheral_name);
+    if (hardware_ip_description != undefined) {
+      const clock_instance = g_rcc_api.clockAPI.getClockByHwInstance(peripheral_name);
+      containsMultiplexor = clock_instance.some((item) => item.type === "multiplexor");
+    }
+  } catch (error) {
+    console.error(`[ERROR] helper_rcc_is_peripheral_has_clock_source_mux: ${error}`);
+    return false;
+  }
+  return containsMultiplexor;
 }
 
 /**
@@ -1438,7 +1579,15 @@ function helper_rcc_get_one_perif_clock_config(resource_name) {
  */
 function helper_rcc_get_clock_source_object(resource_name){
   let clock_source_id
-  if (map_resources_name_for_kernel_source.hasOwnProperty(resource_name)) {
+  if (resource_name === "RNG"){
+    const c5_feature_group = helper_rcc_detect_feature_group();
+    if (c5_feature_group === "GROUP1") {
+      clock_source_id = 'USB_RNG_Clock_Source';
+    }else{
+      clock_source_id = 'Ck48_Clock_Source';
+    }
+  }
+  else if (map_resources_name_for_kernel_source.hasOwnProperty(resource_name)) {
     clock_source_id = map_resources_name_for_kernel_source[resource_name];
     clock_source_id += '_Clock_Source';
   }
@@ -1629,36 +1778,21 @@ function helper_rcc_get_ppp_name(hw_resource)
   return sw_resource;
 }
 
-
-/**
- * Retrieve the power voltage scaling
- * @param {{ configs: { pwr_voltage_scaling: string; }[]; }} rcc_ctx the rcc context
- * @returns {string} the power voltage scaling, temporary it does not exist, set to default to range 4
- */
-function helper_rcc_get_power_voltage_scaling(rcc_ctx) {
-  let pwr_scaling = '1';
-  try {
-    let pwr_ctx = helper_rcc_get_component_context('STMicroelectronics::Device:STM32CubeMX2 Config:PWR');
-    if (pwr_ctx){
-      pwr_scaling = pwr_ctx.additional.voltage_scaling;
-    }
-  } catch (error) {
-    console.error(`[ERROR] helper_rcc_get_power_voltage_scaling: ${error}`);
-  }
-  return pwr_scaling;
-}
-
 /**
  * Check if a resource is a DAC and need DacSH generation
  * @param {string} resource, the name of the resource
  * @returns {boolean} True or False
  */
 function helper_rcc_is_dacsh_needed(resource){
-  if (dac_resources.includes(resource)){
-    const dac_sh_val = g_rcc_api.EnvVarAPI.getVariableValue('DAC_CORE_USE_HAL_DAC_USE_DACSH');
+  try {
+    if (dac_resources.includes(resource)){
+      const dac_sh_val = g_rcc_api?.EnvVarAPI?.getVariableValue('DAC_CORE_USE_HAL_DAC_USE_DACSH');
       if (dac_sh_val !== undefined && dac_sh_val > 0) {
         return true;
       }
+    }
+  } catch (error) {
+    console.error(`[ERROR] helper_rcc_is_dacsh_needed: ${error}`);
   }
   return false;
 }
@@ -1671,7 +1805,7 @@ function helper_rcc_is_dacsh_needed(resource){
 function helper_rcc_is_sbs_enable_required(resource){
   if (resource.includes('ADC')){
     const env_variable_name = resource+'_CORE_USE_SBS';
-    const sbs_enable_val = g_rcc_api.EnvVarAPI.getVariableValue(env_variable_name);
+    const sbs_enable_val = g_rcc_api?.EnvVarAPI?.getVariableValue(env_variable_name);
     if (sbs_enable_val !== undefined && sbs_enable_val > 0) {
       return true;
     }
@@ -1688,7 +1822,7 @@ function helper_rcc_is_sbs_enable_required(resource){
  * @returns {boolean} True or False
  */
 function helper_rcc_is_eth1ptp_needed(){
-  const eth1_ptp_val = g_rcc_api.EnvVarAPI.getVariableValue('ETH1_CORE_USE_PTP');
+  const eth1_ptp_val = g_rcc_api?.EnvVarAPI?.getVariableValue('ETH1_CORE_USE_PTP');
   if (eth1_ptp_val !== undefined && eth1_ptp_val > 0) {
     return true;
   }
@@ -1696,12 +1830,12 @@ function helper_rcc_is_eth1ptp_needed(){
 }
 
 /**
- * Check if Cortex clock source configuration is needed
+ * Check if Cortex external clock source is needed (if yes, rcc configuration is needed)
  * @param  None
  * @returns {boolean} True or False
  */
-function helper_rcc_is_cortex_clock_source_needed(){
-  const cortex_external_val = g_rcc_api.EnvVarAPI.getVariableValue('HAL_CORTEX_SYSTICK_SOURCE_EXTERNAL');
+function helper_rcc_is_cortex_external_clock_required(){
+  const cortex_external_val = g_rcc_api?.EnvVarAPI?.getVariableValue('HAL_CORTEX_SYSTICK_SOURCE_EXTERNAL');
   if (cortex_external_val !== undefined && cortex_external_val > 0) {
     return true;
   }
@@ -1714,9 +1848,15 @@ function helper_rcc_is_cortex_clock_source_needed(){
  * @returns {string} The dac sample/hold clock name
  */
 function helper_rcc_get_dac_sh_clock(){
-  let dac_sh_clock_src = ''
+  let dac_sh_clock_src = '';
+  const c5_feature_group = helper_rcc_detect_feature_group();
+
   try {
-    dac_sh_clock_src = g_rcc_api.clockAPI.getClockInformationById('DAC1SH_Clock_Source').value;
+    if (c5_feature_group === "GROUP1") {
+      dac_sh_clock_src = g_rcc_api.clockAPI.getClockInformationById('DAC1SH_Clock_Source').value;
+    } else if (c5_feature_group === "GROUP2") {
+      dac_sh_clock_src = g_rcc_api.clockAPI.getClockInformationById('DACSH_Clock_Source').value;
+    }
   } catch (error) {
     console.error(`[ERROR] helper_rcc_get_dac_sh_clock: ${error}`);
   }
@@ -1760,6 +1900,7 @@ function helper_rcc_get_eth1_ref_clock(){
  * @returns {boolean} True or False
  */
 function helper_rcc_has_enable(hw_resource) {
+  if (typeof hw_resource !== 'string' || hw_resource === '') return false;
   return !(resource_wo_enable.includes(hw_resource));
 }
 
@@ -1778,7 +1919,127 @@ function helper_rcc_has_reset(hw_resource) {
  * @returns {boolean} True or False
  */
 function helper_rcc_has_kernel_clock_mux(resource){
-  return !(resource_wo_kernel_enable.includes(resource));
+  let ret = false;
+  if (resource == 'XSPI1')
+  {
+    const muxObject = g_rcc_api.clockAPI.getClockByHwInstance(resource, { filter: { type: "multiplexor" } });
+    if (muxObject.length > 0) {
+      ret = true;
+    }
+  }
+  else if (!(resource_wo_kernel_enable.includes(resource))) {
+
+    ret = true;
+  }
+  return ret;
+}
+
+/**
+ * Check if resource is TAMP and active tamper is used
+ * @param {string} resource, the name of the resource
+ * @returns {boolean} True or False
+ */
+function helper_rcc_is_tamp_extra_config_needed(hw_resource){
+  try {
+    if(hw_resource === 'TAMP') {
+      const used_active = g_rcc_api?.EnvVarAPI?.getVariableValue?.('ACTIVE_TAMPER_USED');
+      if (used_active > 0) {
+        return true;
+      }
+    }
+  } catch (error) {
+    console.error(`[ERROR] helper_rcc_is_tamp_extra_config_needed: ${error}`);
+  }
+  return false;
+}
+
+/**
+  * Check whether an extra clock configuration is needed for a resource.
+  * For TAMP : yes when active tamper is used.
+  * For CRS
+  * @param {string} resource Hardware resource name.
+  * @returns {boolean} True when extra clock configuration should be generated.
+  */
+function helper_rcc_is_clock_extra_config_needed(resource) {
+  let ret = false;
+  try {
+    if (helper_rcc_is_dacsh_needed(resource)){
+      ret = true;
+    }
+    else if (resource == 'CRS'){
+      const crs_config = helper_rcc_get_component_context('STMicroelectronics::Device:STM32CubeMX2 Config:CRS');
+      if ((crs_config?.basic?.sync_signal?.sync_source === 'LSE') || (crs_config?.basic?.sync_signal?.sync_source === 'HSE_1MHZ')){
+        ret = true;
+      }
+    }
+    /* no need to add RTC as it includes a kernel clock mux */
+    else if (resource == 'SBS'){
+      const sbs_config = helper_rcc_get_component_context('STMicroelectronics::Device:STM32CubeMX2 Config:SBS');
+      if (sbs_config?.additional?.compensation_cell?.vddio?.vddio) {
+        ret = true;
+      }
+    }
+    else if (resource == 'SAES' || resource == 'PKA' || resource == 'CCB'){
+      ret = true;
+    }
+  } catch (error) {
+    console.error(`helper_rcc_is_clock_extra_config_needed: ${error}`);
+  }
+  return ret;
+}
+
+/**
+ * Check whether a resource need clock configuration (kernel or extra)
+ * @param {string} resource Hardware resource name.
+ * @returns {boolean} True when clock configuration should be generated.
+ */
+function helper_rcc_is_clock_config_needed(resource) {
+
+  if (resource === 'TAMP') {
+    if (helper_rcc_is_tamp_extra_config_needed(resource) && helper_rcc_has_kernel_clock_mux(resource)) {
+      return true;
+    }
+  }
+  else if (helper_rcc_is_clock_extra_config_needed(resource) || helper_rcc_has_kernel_clock_mux(resource)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Check whether a crypto peripheral is activated among the activated peripherals.
+ * The crypto IPs looked for are CCB, PKA, RNG and SAES.
+ * CCB embeds the whole crypto block: when CCB is active, all crypto IPs are returned
+ * so that they all get disabled and reset.
+ * SAES and PKA depend on RNG: when either is active, RNG is added to the list (without duplication).
+ * @param {string[]} activated_peripherals Array of activated peripheral instance names.
+ * @returns {{has_crypto: boolean, active_crypto_ips: string[]}} Object indicating crypto presence
+ *          and the list of active crypto IPs (empty list and false on error).
+ */
+function helper_rcc_get_active_crypto_ips(activated_peripherals) {
+  try {
+    console.info(`helper_rcc_get_active_crypto_ips: activated_peripherals=${activated_peripherals}`);
+    const crypto_ips = ['RNG', 'SAES', 'HASH', 'PKA', 'CCB'];
+
+    /* CCB embeds the whole crypto block:
+    - when active, disable and reset all crypto IPs
+    - otherwise get only the active ones (keeping crypto_ips order)*/
+    const active_crypto_ips = activated_peripherals.includes('CCB')
+      ? crypto_ips.slice()
+      : crypto_ips.filter(ip => activated_peripherals.includes(ip));
+
+    /* SAES and PKA depend on RNG: ensure RNG is present, do not duplicate it and place it first */
+    if ((active_crypto_ips.includes('SAES') || active_crypto_ips.includes('PKA')) && !active_crypto_ips.includes('RNG')) {
+      active_crypto_ips.unshift('RNG');
+    }
+
+    const has_crypto = active_crypto_ips.length > 0;
+    console.info(`helper_rcc_get_active_crypto_ips: has_crypto=${has_crypto}, active_crypto_ips=${active_crypto_ips}`);
+    return { has_crypto, active_crypto_ips };
+  } catch (error) {
+    console.error(`helper_rcc_get_active_crypto_ips: ${error}`);
+    return { has_crypto: false, active_crypto_ips: [] };
+  }
 }
 
 /**
@@ -2279,8 +2540,7 @@ function helper_rcc_get_bus_clock_name(peripheralInstance) {
  * @param {number} frequency Frequency in hertz
  * @returns {string} Readable frequency string
  */
-function helper_rcc_display_frequency(frequency)
-{
+function helper_rcc_display_frequency(frequency) {
   try {
     let value, unit;
 
@@ -2339,8 +2599,11 @@ function helper_breakpoint(code, root){
  * @returns {boolean} True or False
  */
 function includes(array, item){
-  let ret = array.includes(item);
-  return ret;
+  if (!Array.isArray(array)) {
+    console.error(`[ERROR] includes: First argument is not an array`);
+    return false;
+  }
+  return array.includes(item);
 }
 
 /**
@@ -2357,11 +2620,14 @@ function max(a, b){
 module.exports = {
   helper_rcc_init_codegen,
   helper_rcc_detect_feature_group,
+  helper_rcc_detect_lsco_group,
   helper_rcc_get_component_context,
   helper_rcc_get_rcc_context,
   helper_rcc_is_feature_enabled,
   helper_rcc_get_available_buses,
   helper_rcc_get_system_config,
+  helper_rcc_is_peripheral_available,
+  helper_rcc_is_peripheral_has_clock_source_mux,
   helper_rcc_get_all_resources,
   helper_rcc_get_all_perifs_clock_config,
   helper_rcc_get_one_perif_clock_config,
@@ -2373,11 +2639,14 @@ module.exports = {
   helper_rcc_remap_hw_resource,
   helper_rcc_remap_hw_resource_kernel,
   helper_rcc_get_ppp_name,
-  helper_rcc_get_power_voltage_scaling,
   helper_rcc_is_dacsh_needed,
+  helper_rcc_is_tamp_extra_config_needed,
+  helper_rcc_is_clock_extra_config_needed,
+  helper_rcc_is_clock_config_needed,
+  helper_rcc_get_active_crypto_ips,
   helper_rcc_is_sbs_enable_required,
   helper_rcc_is_eth1ptp_needed,
-  helper_rcc_is_cortex_clock_source_needed,
+  helper_rcc_is_cortex_external_clock_required,
   helper_rcc_get_dac_sh_clock,
   helper_rcc_get_eth1_ptp_clock,
   helper_rcc_get_eth1_ref_clock,

@@ -46,6 +46,11 @@ extern "C" {
 {{assign 'only_ll' false~}}
 {{/if}}
 {{/each}}
+{{#unless @root.include_mx_def}}
+  {{#if (gt @root.codegen_ctxt.init_model 0)}}
+#include "mx_def.h"
+  {{/if}}
+{{/unless}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
 {{else}}
@@ -98,6 +103,12 @@ COMP_TypeDef *{{@root.fct_name}}_init(void);
 void {{@root.fct_name}}_deinit(void);
 
 {{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+
+{{#if (eq @root.current_layer 'HAL')}}
 {{assign 'fct_name' (helper_common_get_generated_function_name @root.current_resource @root.current_layer undefined)~}}
 /**
   * @brief  Get the {{@root.current_resource}} object.
@@ -107,11 +118,9 @@ hal_comp_handle_t *{{@root.fct_name}}_gethandle(void);
 
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='prototype'}}
 
-{{#if (not (eq @root.nvic_context 'undefined'))}}
-{{> CORTEX fct='generate_irqhandler' type='prototype' component='COMP'}}
-{{/if}}
 {{/if}}{{! eq @root.current_layer 'HAL' ~}}
 {{/each}}
+{{> CORTEX fct='generate_irqhandler' type='prototype' component='COMP'}}
 
 #ifdef __cplusplus
 }

@@ -93,6 +93,39 @@
               "type": "object",
               "title": "Time-base",
               "properties": {
+                "frequency": {
+                  "type": "string",
+                  "title": "Timer output frequency",
+                  "description": "Calculated Timer output frequency depending on LPTIM kernel clock, period and prescaler configuration.",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$basic.time_base.clock_source_configuration.clock_source === 'INTERNAL'"
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($common.helper_lptim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) < 1000",
+                      "computed": {
+                        "const": "$common.helper_lptim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period) + ' Hz'"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($common.helper_lptim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) >= 1000 && ($common.helper_lptim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) < 1000000",
+                      "computed": {
+                        "const": "$common.helper_lptim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period) / 1000 + ' kHz'"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($common.helper_lptim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) >= 1000000",
+                      "computed": {
+                        "const": "$common.helper_lptim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period) / 1000000 + ' MHz'"
+                      }
+                    }
+                  ],
+                  "default": ""
+                },
                 "clock_source_configuration": {
                   "type": "object",
                   "title": "Clock",
@@ -135,6 +168,56 @@
                         }
                       ],
                       "default": "INTERNAL"
+                    },
+                    "kernel_clock_source": {
+                      "type": "string",
+                      "title": "Kernel clock source",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$basic.time_base.clock_source_configuration.clock_source === 'INTERNAL'"
+                        },
+                        {
+                          "type": "set",
+                          "computed": {
+                            "const": "$get('clock.input', $resource.id)"
+                          }
+                        }
+                      ],
+                      "default": ""
+                    },
+                    "kernel_clock_frequency": {
+                      "type": "string",
+                      "title": "Kernel clock frequency",
+                      "description": "LPTIM kernel clock used to feed the LPTIM prescaler.",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$basic.time_base.clock_source_configuration.clock_source === 'INTERNAL'"
+                        },
+                        {
+                          "type": "set",
+                          "condition": "($get('clock.frequency',$resource.id)) < 1000",
+                          "computed": {
+                            "const": "$get('clock.frequency',$resource.id) + ' Hz'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "($get('clock.frequency',$resource.id)) >= 1000 && ($get('clock.frequency',$resource.id)) < 1000000",
+                          "computed": {
+                            "const": "$get('clock.frequency',$resource.id) / 1000 + ' kHz'"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "($get('clock.frequency',$resource.id)) >= 1000000",
+                          "computed": {
+                            "const": "$get('clock.frequency',$resource.id) / 1000000 + ' MHz'"
+                          }
+                        }
+                      ],
+                      "default": ""
                     },
                     "prescaler": {
                       "type": "integer",
@@ -180,30 +263,6 @@
                           "type": "warning",
                           "condition": "$value !== 1 && $basic.time_base.clock_source_configuration.clock_source !== 'INTERNAL' && $basic.time_base.clock_source_configuration.clock_source !== 'EXTERNAL_ASYNCHRONOUS'",
                           "message": "The internal clock provided to the LPTIM must not be prescaled when LPTIM external Input1 is sampled with the internal clock provided to the LPTIM (synchronous mode) or when LPTIM operates in encoder mode."
-                        }
-                      ]
-                    },
-                    "frequency": {
-                      "type": "number",
-                      "title": "Timer output frequency",
-                      "description": "Calculated Timer output frequency depending on LPTIM kernel clock, period and prescaler configuration.",
-                      "display_format": [
-                        "dec"
-                      ],
-                      "unit": "Hz",
-                      "default": 10000,
-                      "readOnly": true,
-                      "actions": [
-                        {
-                          "type": "include",
-                          "condition": "$basic.time_base.clock_source_configuration.clock_source === 'INTERNAL'"
-                        },
-                        {
-                          "type": "set",
-                          "condition": "true",
-                          "computed": {
-                            "const": "$common.helper_lptim_compute_frequency($get('clock.frequency',$resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)"
-                          }
                         }
                       ]
                     },
@@ -426,13 +485,6 @@
                   {
                     "type": "include",
                     "condition": "$item.use_channel == true"
-                  },
-                  {
-                    "type": "set",
-                    "condition": "(($channel.id === 'CH1') || ($channel.id === 'CH2')) && ($basic.time_base.clock_source_configuration.clock_source.includes('ENCODER'))",
-                    "attributes": {
-                      "const": "Input"
-                    }
                   }
                 ],
                 "oneOf": [
@@ -457,6 +509,30 @@
                   }
                 ],
                 "properties": {
+                  "labels": {
+                    "type": "array",
+                    "title": "Add a label",
+                    "items": {
+                      "type": "string",
+                      "actions": [
+                        {
+                          "type": "error",
+                          "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
+                          "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
+                        }
+                      ],
+                      "minLength": 0,
+                      "maxLength": 32,
+                      "unique": "project",
+                      "default": ""
+                    },
+                    "actions": [
+                      {
+                        "type": "include",
+                        "condition": "$item.use_channel"
+                      }
+                    ]
+                  },
                   "ic_source": {
                     "type": "object",
                     "title": "Source",
@@ -543,7 +619,20 @@
                       }
                     ],
                     "default": "FDIV1"
-                  },
+                  }
+                }
+              },
+              "output_configuration": {
+                "type": "object",
+                "title": "Output",
+                "description": "Output channel configuration.",
+                "actions": [
+                  {
+                    "type": "include",
+                    "condition": "$item.use_channel && ($item.channel_direction === 'Output')"
+                  }
+                ],
+                "properties": {
                   "labels": {
                     "type": "array",
                     "title": "Add a label",
@@ -567,20 +656,7 @@
                         "condition": "$item.use_channel"
                       }
                     ]
-                  }
-                }
-              },
-              "output_configuration": {
-                "type": "object",
-                "title": "Output",
-                "description": "Output channel configuration.",
-                "actions": [
-                  {
-                    "type": "include",
-                    "condition": "$item.use_channel && ($item.channel_direction === 'Output')"
-                  }
-                ],
-                "properties": {
+                  },
                   "oc_pulse": {
                     "type": "integer",
                     "title": "Pulse",
@@ -591,7 +667,14 @@
                     ],
                     "minimum": 0,
                     "maximum": 65535,
-                    "default": 1
+                    "default": 1,
+                    "actions": [
+                      {
+                        "type": "warning",
+                        "condition": "$value > $basic.time_base.counter.period",
+                        "message": "Pulse value cannot be greater than counter period."
+                      }
+                    ]
                   },
                   "oc_polarity": {
                     "type": "string",
@@ -646,30 +729,6 @@
                         }
                       }
                     ]
-                  },
-                  "labels": {
-                    "type": "array",
-                    "title": "Add a label",
-                    "items": {
-                      "type": "string",
-                      "actions": [
-                        {
-                          "type": "error",
-                          "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
-                          "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
-                        }
-                      ],
-                      "minLength": 0,
-                      "maxLength": 32,
-                      "unique": "project",
-                      "default": ""
-                    },
-                    "actions": [
-                      {
-                        "type": "include",
-                        "condition": "$item.use_channel"
-                      }
-                    ]
                   }
                 }
               }
@@ -711,7 +770,7 @@
                     "entity": "peripheral.interconnect.external input trigger",
                     "parent": "$resource.id",
                     "where": "((($entity.source != 'AFI') && ($entity.source != 'GPIO')) || ($get('pinout.peripheralCanBeMapped', $resource.id, 'ETR') == true))",
-                    "title": "{{source.toUpperCase().replace('AFI', 'GPIO')}}"
+                    "title": "{{source.toUpperCase().replace('AFI', 'GPIO').replace('TCF', 'TC')}}"
                   }
                 },
                 "polarity": {
@@ -779,136 +838,6 @@
             }
           }
         },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
-              "default": false
-            }
-          }
-        },
         "system": {
           "type": "object",
           "title": "System",
@@ -919,7 +848,7 @@
               "actions": [
                 {
                   "type": "include",
-                  "condition": "($additional.external_trigger_config.use_external_trigger && ($additional.external_trigger_config.source.source === 'GPIO' || $additional.external_trigger_config.source.source === 'AFI')) || $common.helper_lptim_need_gpio_input($basic.time_base.clock_source_configuration.input1) == true || $common.helper_lptim_need_gpio_input($basic.time_base.clock_source_configuration.input2) == true || $common.helper_lptim_need_gpio_channel($channels, 'CH1') == true || $common.helper_lptim_need_gpio_channel($channels, 'CH2') == true"
+                  "condition": "$common.helper_lptim_need_at_least_one_gpio($basic, $channels, $additional)"
                 }
               ],
               "properties": {
@@ -1059,6 +988,78 @@
                   "needs": [
                     {
                       "selector": "CH2",
+                      "constraints": {
+                        "mode": {
+                          "const": "ALTERNATE"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "channel3_gpio": {
+                  "type": "object",
+                  "title": "LPTIM_CH3",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($common.helper_lptim_need_gpio_channel($channels, 'CH3') == true)"
+                    },
+                    {
+                      "type": "set",
+                      "computed": {
+                        "title": "$resource.id + '_CH3'"
+                      }
+                    }
+                  ],
+                  "objectType": "need.pinout.signals",
+                  "variables": [
+                    {
+                      "on": "update-value",
+                      "name": "HAL_GPIO_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
+                    }
+                  ],
+                  "owner": "$resource.id",
+                  "needs": [
+                    {
+                      "selector": "CH3",
+                      "constraints": {
+                        "mode": {
+                          "const": "ALTERNATE"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "channel4_gpio": {
+                  "type": "object",
+                  "title": "LPTIM_CH4",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($common.helper_lptim_need_gpio_channel($channels, 'CH4') == true)"
+                    },
+                    {
+                      "type": "set",
+                      "computed": {
+                        "title": "$resource.id + '_CH4'"
+                      }
+                    }
+                  ],
+                  "objectType": "need.pinout.signals",
+                  "variables": [
+                    {
+                      "on": "update-value",
+                      "name": "HAL_GPIO_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
+                    }
+                  ],
+                  "owner": "$resource.id",
+                  "needs": [
+                    {
+                      "selector": "CH4",
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
@@ -1278,6 +1279,142 @@
                   "needs": [
                     {
                       "selector": "IC2",
+                      "constraints": {
+                        "direction": {
+                          "const": "PERIPH_TO_MEMORY"
+                        },
+                        "src_inc": {
+                          "const": "FIXED"
+                        },
+                        "dest_inc": {
+                          "default": "INCREMENTED"
+                        },
+                        "src_data_width": {
+                          "allow": [
+                            "WORD",
+                            "HALFWORD",
+                            "BYTE"
+                          ],
+                          "default": "WORD"
+                        },
+                        "dest_data_width": {
+                          "allow": [
+                            "WORD",
+                            "HALFWORD",
+                            "BYTE"
+                          ],
+                          "default": "WORD"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "enable_dma_ch3": {
+                  "type": "boolean",
+                  "title": "Capture 3 DMA request",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.nb_cc > 2"
+                    },
+                    {
+                      "type": "enable",
+                      "condition": "$common.helper_lptim_find_channel_config($channels, 'CH3')",
+                      "message": "Enable dma request for channel 3"
+                    }
+                  ],
+                  "default": false
+                },
+                "dma_config_ch3": {
+                  "title": "Capture 3 DMA request",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$system.dma.enable_dma_ch3 == true"
+                    }
+                  ],
+                  "type": "object",
+                  "objectType": "need.dma.channels",
+                  "variables": [
+                    {
+                      "on": "update-value",
+                      "name": "HAL_DMA_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
+                    }
+                  ],
+                  "owner": "$resource.id",
+                  "needs": [
+                    {
+                      "selector": "IC3",
+                      "constraints": {
+                        "direction": {
+                          "const": "PERIPH_TO_MEMORY"
+                        },
+                        "src_inc": {
+                          "const": "FIXED"
+                        },
+                        "dest_inc": {
+                          "default": "INCREMENTED"
+                        },
+                        "src_data_width": {
+                          "allow": [
+                            "WORD",
+                            "HALFWORD",
+                            "BYTE"
+                          ],
+                          "default": "WORD"
+                        },
+                        "dest_data_width": {
+                          "allow": [
+                            "WORD",
+                            "HALFWORD",
+                            "BYTE"
+                          ],
+                          "default": "WORD"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "enable_dma_ch4": {
+                  "type": "boolean",
+                  "title": "Capture 4 DMA request",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.nb_cc > 3"
+                    },
+                    {
+                      "type": "enable",
+                      "condition": "$common.helper_lptim_find_channel_config($channels, 'CH4')",
+                      "message": "Enable dma request for channel 4"
+                    }
+                  ],
+                  "default": false
+                },
+                "dma_config_ch4": {
+                  "title": "Capture 4 DMA request",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$system.dma.enable_dma_ch4 == true"
+                    }
+                  ],
+                  "type": "object",
+                  "objectType": "need.dma.channels",
+                  "variables": [
+                    {
+                      "on": "update-value",
+                      "name": "HAL_DMA_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
+                    }
+                  ],
+                  "owner": "$resource.id",
+                  "needs": [
+                    {
+                      "selector": "IC4",
                       "constraints": {
                         "direction": {
                           "const": "PERIPH_TO_MEMORY"

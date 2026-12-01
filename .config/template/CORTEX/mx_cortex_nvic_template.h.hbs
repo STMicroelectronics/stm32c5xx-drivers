@@ -35,22 +35,15 @@ extern "C" {
 #endif /* __cplusplus */
 
 /* Includes ------------------------------------------------------------------*/
-{{~assign 'only_ll' true~}}
-{{#each @root.instances~}}
-  {{~assign 'cortex_nvic_cxt' config~}}
-    {{~assign 'current_resource' current_resource~}}
-    {{~assign 'current_layer' @root.cortex_nvic_cxt.info.layer~}}
-  {{#if (eq @root.current_layer 'HAL')}}
-    {{~assign 'only_ll' false}}
-  {{/if}}
-{{/each}}
-{{#if @root.only_ll}}
+{{assign 'only_ll' (helper_common_check_if_only_ll @root.EnvVarAPI)}}
+{{~#if @root.only_ll}}
 
 #include "stm32_ll.h"
-{{else}}
+{{~else}}
 
 #include "stm32_hal.h"
-{{/if}}
+{{~/if}}
+
 #include "mx_def.h"
 {{~#if @root.shared_interrupts}}
 

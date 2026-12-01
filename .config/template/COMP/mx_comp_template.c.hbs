@@ -115,8 +115,6 @@ COMP_TypeDef *{{@root.fct_name}}_init(void)
 {{assign 'exti_nvic_needs' @root.exti_config.interruption.nvic~}}
 {{log "exti_nvic_needs :" @root.exti_nvic_needs~}}
 {{log "@root.exti_config.interruption.irq_handler_generation :" @root.exti_config.interruption.irq_handler_generation~}}
-{{assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context @root.exti_nvic_needs.needs @root.current_resource @root.exti_config.interruption.irq_handler_generation)~}}
-{{log "nvic_context :" @root.nvic_context~}}
 
 {{#if (eq @root.current_layer 'HAL')}}
 {{> COMP_HAL fct='init'}}
@@ -127,9 +125,9 @@ COMP_TypeDef *{{@root.fct_name}}_init(void)
 {{#with system}}
 {{!==================== GPIO ====================}}
 {{#if (eq @root.current_layer 'HAL')}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{else}}{{! current_layer 'LL'}}
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{! current_layer 'HAL'}}
 
 {{!==================== EXTI ====================}}
@@ -168,14 +166,16 @@ COMP_TypeDef *{{@root.fct_name}}_init(void)
 {{/if}}{{! current_layer 'HAL'}}
 
 {{!==================== EXTI-NVIC ====================}}
-{{#if (eq @root.exti_config.interruption.enable_interruption.enable_interruption false)}}
-{{else}}
+{{#if (eq @root.exti_config.interruption.enable_interruption true)}}
+  {{! nvic_context must only accumulate resources whose IRQ is actually enabled, to keep generate_irqhandler accurate~}}
+  {{assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context @root.exti_nvic_needs.needs @root.current_resource @root.exti_config.interruption.irq_handler_generation)~}}
+  {{log "nvic_context :" @root.nvic_context}}
   /* Enable comparator interruption through EXTI */
 {{#> CORTEX fct='init' layer=@root.current_layer needs=@root.exti_nvic_needs.needs}}
 #warning "Partial CORTEX is not present"
 {{/CORTEX}}
-{{/if}}{{! exti_config.interruption false}}
-{{/if}}{{! output_trigger != NONE~}}
+{{/if}}{{! exti_config.interruption.enable_interruption}}
+{{/if}}{{! output_trigger}}
 {{/with}}{{!system}}
 
 {{#if (eq @root.current_layer 'HAL')}}
@@ -184,6 +184,12 @@ COMP_TypeDef *{{@root.fct_name}}_init(void)
   return {{@root.current_resource}};
 {{/if}}{{! eq @root.current_layer 'HAL'}}
 }
+
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 
 void {{@root.fct_name~}}_deinit(void)
 {
@@ -204,10 +210,13 @@ void {{@root.fct_name~}}_deinit(void)
 {{> GPIO_LL fct='deinit_resource' resource=@root.current_resource}}
 {{/if}}{{! current_layer 'HAL'}}
 {{!==================== EXTI-NVIC ====================}}
-{{#if (eq @root.exti_config.interruption.enable_interruption.enable_interruption false)}}
+{{#if (eq @root.output_trigger "NONE")}}
+{{! no nvic to configure}}
 {{else}}
+{{#if (eq @root.exti_config.interruption.enable_interruption true)}}
 {{> CORTEX fct='deinit' layer=@root.current_layer needs=@root.exti_nvic_needs.needs}}
-{{/if}}{{! exti_config.interruption false}}
+{{/if}}{{! exti_config.interruption}}
+{{/if}}{{! output_trigger}}
 {{/with}}{{! system ~}}
 }
 

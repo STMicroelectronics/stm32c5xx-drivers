@@ -112,11 +112,11 @@ hal_usart_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if~}}{{!enable_fifo_mode}}
 {{/with~}}{{!additional}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'~}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with system}}
 {{#with nvic}}
 {{#if enable_interruption}}
-  /* Enable interrupt */
+  /* Enable USART instance interrupt */
 {{assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context nvic_config.needs @root.current_resource irq_handler_generation)~}}
 {{> CORTEX fct='init' layer=@root.current_layer needs=nvic_config.needs}}
 {{/if}}
@@ -126,7 +126,7 @@ hal_usart_handle_t *{{@root.fct_name}}_init(void)
 {{#if enable_dma_tx}}
 {{assign 'found_usart_dma_tx' true~}}
   /* Configure the DMA TX */
-{{#> DMA_HAL fct='init' needs=dma_config_tx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Transmit DMA handle to the USART handle */
@@ -139,7 +139,7 @@ hal_usart_handle_t *{{@root.fct_name}}_init(void)
 {{#if enable_dma_rx}}
 {{assign 'found_usart_dma_rx' true~}}
   /* Configure the DMA RX */
-{{#> DMA_HAL fct='init' needs=dma_config_rx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Receive DMA handle to the USART handle */
@@ -157,9 +157,10 @@ hal_usart_handle_t *{{@root.fct_name}}_init(void)
 void {{@root.fct_name}}_deinit(void)
 {
 {{#if system.nvic.enable_interruption}}
-  /* Disable interrupt */
-{{> CORTEX fct='deinit' layer=@root.current_layer}}
-{{/if~}}
+  /* Disable USART instance interrupt */
+{{> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
+{{/if~}}{{!system.nvic.enable_interruption}}
+  /* De-initialize the USART instance */
   (void)HAL_USART_DeInit(&h{{@root.current_resource}});
 
 {{> RCC fct='generate_peripheral_clock_reset' hw_resource=@root.current_resource}}

@@ -50,6 +50,20 @@
                   "const": "LL"
                 }
               ],
+              "actions": [
+                {
+                  "type": "set",
+                  "condition": "$get('envVar.value', 'HAL_SYSTEM_USE_EARLY_INIT')",
+                  "attributes": {
+                    "const": "LL"
+                  }
+                },
+                {
+                  "type": "disable",
+                  "condition": "$get('envVar.value', 'HAL_SYSTEM_USE_EARLY_INIT')",
+                  "message": "When early init is enabled in system panel mx_rcc_init is called at startup stage, where HAL is not yet initialized."
+                }
+              ],
               "default": "HAL",
               "variables": [
                 {
@@ -79,6 +93,20 @@
                   "title": "Not generated",
                   "const": "disabled",
                   "description": "Initialization code is not generated."
+                }
+              ],
+              "actions": [
+                {
+                  "type": "set",
+                  "condition": "$get('envVar.value', 'HAL_SYSTEM_USE_EARLY_INIT')",
+                  "attributes": {
+                    "const": "enabled"
+                  }
+                },
+                {
+                  "type": "disable",
+                  "condition": "$get('envVar.value', 'HAL_SYSTEM_USE_EARLY_INIT')",
+                  "message": "When early init is enabled in system panel mx_rcc_init is called at startup stage."
                 }
               ],
               "default": "called"
@@ -142,7 +170,7 @@
                   "message": "Increase value. The flash wait states must be at least the recommended value for the current system clock. Using a lower value can lead to system malfunction."
                 },
                 {
-                  "type": "info",
+                  "type": "warning",
                   "condition": "(($rcc_helpers.helper_rcc_get_optimal_latency($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'))) < $value)",
                   "message": "Decrease value. Using a non-optimal value can affect performances."
                 }
@@ -162,7 +190,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 0)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 0)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -179,7 +208,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 1)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 1)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -196,7 +226,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 2)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 2)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -213,7 +244,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 3)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 3)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -230,7 +262,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 4)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 4)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -247,7 +280,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 5)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 5)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -264,7 +298,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 6)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 6)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -281,7 +316,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 7)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 7)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -298,7 +334,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 8)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 8)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -315,7 +352,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 9)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 9)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -332,7 +370,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 10)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 10)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -349,7 +388,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 11)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 11)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -366,7 +406,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 12)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 12)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -383,7 +424,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 13)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 13)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -400,7 +442,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 14)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 14)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 },
@@ -417,7 +460,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 15)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_latency_possible($resource.features.flash.latency_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 15)",
+                      "message": "Available only when the current system clock frequency allows this flash wait state value."
                     }
                   ]
                 }
@@ -439,7 +483,7 @@
                   "message": "Increase value. The flash programming delay must be at least the recommended value for the current system clock. Using a lower value can lead to system malfunction."
                 },
                 {
-                  "type": "info",
+                  "type": "warning",
                   "condition": "($rcc_helpers.helper_rcc_get_optimal_programming_delay($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency')) < $value)",
                   "message": "Decrease value. Using a non-optimal value can affect performances."
                 }
@@ -451,7 +495,8 @@
                   "actions": [
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 0)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 0)",
+                      "message": "Available only when the current system clock frequency allows this programming delay value."
                     },
                     {
                       "type": "set",
@@ -468,7 +513,8 @@
                   "actions": [
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 1)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 1)",
+                      "message": "Available only when the current system clock frequency allows this programming delay value."
                     },
                     {
                       "type": "set",
@@ -485,7 +531,8 @@
                   "actions": [
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 2)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 2)",
+                      "message": "Available only when the current system clock frequency allows this programming delay value."
                     },
                     {
                       "type": "set",
@@ -506,7 +553,8 @@
                     },
                     {
                       "type": "enable",
-                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 3)"
+                      "condition": "$rcc_helpers.helper_rcc_is_flash_programming_delay_possible($resource.features.flash.programming_delay_max_frequency, $get('clock.frequency','System_Clock_Frequency'), 3)",
+                      "message": "Available only when the current system clock frequency allows this programming delay value."
                     },
                     {
                       "type": "set",
@@ -610,13 +658,14 @@
                   ]
                 },
                 "enable_css": {
-                  "title": "Clock Security System",
+                  "title": "Clock security system",
                   "description": "CSS detects HSE failures. If a failure occurs, the system automatically switches to default clock. You must handle additional corrective actions.",
                   "type": "boolean",
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$basic.hse.state==='OFF'"
+                      "condition": "$basic.hse.state==='OFF'",
+                      "message": "Available only when HSE is enabled."
                     }
                   ],
                   "variables": [
@@ -733,7 +782,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$basic.lse.state==='OFF'"
+                      "condition": "$basic.lse.state==='OFF'",
+                      "message": "Available only when LSE is enabled."
                     }
                   ],
                   "oneOf": [
@@ -757,13 +807,22 @@
                   "default": "LOW"
                 },
                 "enable_css": {
-                  "title": "Clock Security System",
+                  "title": "Clock security system",
                   "description": "CSS detects LSE failures. In case of failure, no automatic system action is taken. You must handle corrective actions.",
                   "type": "boolean",
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$basic.lse.state==='OFF'"
+                      "condition": "$basic.lse.state==='OFF'",
+                      "message": "Available only when LSE is enabled."
+                    }
+                  ],
+                  "variables": [
+                    {
+                      "on": "update-value",
+                      "condition": "($value === true) || ($basic.hse.enable_css)",
+                      "name": "NMI_RCC_IRQ_HANDLER",
+                      "value": true
                     }
                   ],
                   "default": false
@@ -836,7 +895,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "true"
+                      "condition": "true",
+                      "message": "This value is computed from the clock tree and cannot be changed here."
                     },
                     {
                       "type": "set",
@@ -896,6 +956,94 @@
                   ]
                 }
               }
+            },
+            "interrupts": {
+              "title": "Interrupts",
+              "type": "object",
+              "properties": {
+                "hse_ready": {
+                  "title": "HSE ready",
+                  "description": "Interrupt caused by the HSE oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($get('pinout.peripheralCanBeMapped', $resource.id, 'OSC_IN') === true)"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$basic.hse.state==='OFF'",
+                      "message": "Available only when HSE is enabled."
+                    }
+                  ]
+                },
+                "psik_ready": {
+                  "title": "PSIK ready",
+                  "description": "Interrupt caused by the PSIK oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "psidiv_ready": {
+                  "title": "PSIDIV ready",
+                  "description": "Interrupt caused by the PSIDIV oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "psis_ready": {
+                  "title": "PSIS ready",
+                  "description": "Interrupt caused by the PSIS oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "hsik_ready": {
+                  "title": "HSIK ready",
+                  "description": "Interrupt caused by the HSIK oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "hsidiv_ready": {
+                  "title": "HSIDIV ready",
+                  "description": "Interrupt caused by the HSIDIV oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "hsis_ready": {
+                  "title": "HSIS ready",
+                  "description": "Interrupt caused by the HSIS oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "lse_ready": {
+                  "title": "LSE ready",
+                  "description": "Interrupt caused by the LSE oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($get('pinout.peripheralCanBeMapped', $resource.id, 'OSC32_IN') === true)"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$basic.lse.state==='OFF'",
+                      "message": "Available only when LSE is enabled."
+                    }
+                  ]
+                },
+                "lsi_ready": {
+                  "title": "LSI ready",
+                  "description": "Interrupt caused by the LSI oscillator stabilization.",
+                  "type": "boolean",
+                  "default": false
+                }
+              }
+            },
+            "disable_kernel_clocks": {
+              "title": "Deactivate all peripherals kernel clocks",
+              "description": "Deactivate all peripherals kernel clocks. This option is intended for low power applications where the user wants to deactivate all kernel clocks.",
+              "type": "boolean",
+              "default": false
             }
           }
         },
@@ -906,6 +1054,12 @@
             "gpio": {
               "title": "GPIO",
               "type": "object",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.hse.state!=='OFF') || ($basic.lse.state!=='OFF') || ($additional.audio_clock.enable) || ($additional.clk_outputs.mco1) || ($additional.clk_outputs.mco2) || ($additional.clk_outputs.lsco)"
+                }
+              ],
               "properties": {
                 "hse_in": {
                   "title": "HSE In",
@@ -1158,15 +1312,21 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$additional.clk_outputs.lsco"
+                      "condition": "$additional.clk_outputs.lsco && $get('pinout.peripheralCanBeMapped', $resource.id, 'LSCO') == true"
                     }
                   ]
                 }
               }
             },
             "exti": {
-              "type": "object",
               "title": "EXTI",
+              "type": "object",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.lse.state!=='OFF') && ($basic.lse.enable_css)"
+                }
+              ],
               "properties": {
                 "lse_css_interruption": {
                   "title": "LSE CSS",
@@ -1199,7 +1359,61 @@
               "title": "NVIC",
               "type": "object",
               "properties": {
+                "enable_interruption": {
+                  "type": "boolean",
+                  "title": "RCC interrupt",
+                  "default": false,
+                  "message": "Enable the RCC interrupt to allow handling of RCC oscillator ready events."
+                },
                 "irq_handler_generation": {
+                  "type": "boolean",
+                  "title": "RCC IRQ handler generation",
+                  "default": true,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$system.nvic.enable_interruption && $info.layer === 'HAL'"
+                    }
+                  ]
+                },
+                "nvic_config": {
+                  "title": "IRQ line priority",
+                  "type": "object",
+                  "objectType": "need.interrupt.lines",
+                  "owner": "$resource.id",
+                  "needs": [
+                    {
+                      "selector": "system:RCC"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$system.nvic.enable_interruption"
+                    }
+                  ],
+                  "variables": [
+                    {
+                      "on": "update-value",
+                      "name": "HAL_CORTEX_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
+                    }
+                  ]
+                },
+                "enable_css_nmi": {
+                  "type": "boolean",
+                  "title": "CSS NMI",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "!$basic.hse.enable_css && !$basic.lse.enable_css",
+                      "message": "Available only when HSE CSS or LSE CSS is enabled."
+                    }
+                  ]
+                },
+                "css_irq_handler_generation": {
                   "title": "NMI IRQ handler generation",
                   "description": "HSE and LSE CSS failures are reported through NMI. Enabling this option generates the NMI IRQ handler in which you can manage the clock failure event. If both HSE and LSE CSS are enabled, only one NMI handler is generated to manage both failures.",
                   "type": "boolean",
@@ -1207,7 +1421,7 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "($basic.hse.enable_css || $basic.lse.enable_css) && ($info.layer === 'HAL')"
+                      "condition": "$system.nvic.enable_css_nmi && $info.layer === 'HAL'"
                     }
                   ],
                   "variables": [
@@ -1220,7 +1434,7 @@
                   ]
                 },
                 "css_interruption": {
-                  "title": "NMI Priority",
+                  "title": "IRQ line priority",
                   "type": "object",
                   "objectType": "need.interrupt.lines",
                   "owner": "$resource.id",
@@ -1232,7 +1446,7 @@
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "($basic.hse.enable_css || $basic.lse.enable_css)"
+                      "condition": "$system.nvic.enable_css_nmi"
                     }
                   ],
                   "variables": [
@@ -1245,6 +1459,39 @@
                   ]
                 }
               }
+            }
+          }
+        },
+        "runtime": {
+          "title": "Applicative services",
+          "type": "object",
+          "description": "Generate specific runtime functions.",
+          "properties": {
+            "crypto_reset": {
+              "title": "Crypto IP reset ",
+              "description": "Generate a function to reset the crypto IPs.",
+              "type": "boolean",
+              "default": false,
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$get('peripheral.isPhysicallyAvailableInCurrentDevice', 'RNG') || $get('peripheral.isPhysicallyAvailableInCurrentDevice', 'SAES') || $get('peripheral.isPhysicallyAvailableInCurrentDevice', 'HASH') || $get('peripheral.isPhysicallyAvailableInCurrentDevice', 'PKA') || $get('peripheral.isPhysicallyAvailableInCurrentDevice', 'CCB')",
+                  "message": "Only available when at least one crypto IP is physically available in the current device."
+                },
+                {
+                  "type": "enable",
+                  "condition": "$get('peripheral.isBound', 'RNG') || $get('peripheral.isBound', 'SAES') || $get('peripheral.isBound', 'HASH') || $get('peripheral.isBound', 'PKA') || $get('peripheral.isBound', 'CCB')",
+                  "message": "At least one crypto IP must be bound."
+                },
+                {
+                  "type": "set",
+                  "condition": "(!$get('peripheral.isBound', 'RNG')) && (!$get('peripheral.isBound', 'SAES')) && (!$get('peripheral.isBound', 'HASH')) && (!$get('peripheral.isBound', 'PKA')) && (!$get('peripheral.isBound', 'CCB'))",
+                  "message": "Reset to false when none of the crypto IPs are bound.",
+                  "computed": {
+                    "const": false
+                  }
+                }
+              ]
             }
           }
         }

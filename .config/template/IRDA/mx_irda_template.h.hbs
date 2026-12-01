@@ -1,7 +1,7 @@
 {{!--
   ******************************************************************************
   * @file           : mx_irda_template.h.hbs
-  * @brief          : Header for mx_irda_template.c.cbs file.
+  * @brief          : Header for mx_irda_template.c.hbs file.
   ******************************************************************************
   * @attention
   *
@@ -46,13 +46,12 @@ extern "C" {
   {{#if (eq @root.current_layer 'HAL')}}
 {{assign 'only_ll' false~}}
   {{/if}}
-  {{#with @root.irda_cxt.security_privilege}}
-    {{#unless @root.include_mx_def}}
-{{~assign 'include_mx_def' true~}}
-#include "mx_def.h"
-    {{/unless}}
-  {{/with}}
 {{/each}}
+{{#unless @root.include_mx_def}}
+  {{#if (gt @root.codegen_ctxt.init_model 0)}}
+#include "mx_def.h"
+  {{/if}}
+{{/unless}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
 {{else}}
@@ -69,6 +68,7 @@ extern "C" {
 #define USE_{{uppercase @root.current_resource}}
 {{/if}}
 {{helper_gpio_generate_aliases @root.pinoutAPI @root.current_resource @root.current_layer~}}
+{{helper_dma_generate_channel_aliases @root.current_resource @root.DmaAPI @root.SWConfigurationAPI~}}
 {{/each}}
 
 /* Exported macros -----------------------------------------------------------*/
@@ -97,33 +97,42 @@ hal_uart_handle_t *{{@root.fct_name}}_init(void);
 USART_TypeDef *{{@root.fct_name}}_init(void);
 {{/if}}
 
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+
 /**
   * @brief  De-initialize {{@root.fct_name}} instance and return it.
   * @retval None
   */
 void {{@root.fct_name}}_deinit(void);
 
-{{#with security_privilege}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-{{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
-{{/if}}
-{{/with}}
-
 {{#if (eq @root.current_layer 'HAL')}}
 {{> IRDA_HAL fct='exported_functions_gethandle_prototype'}}
 {{else}}
 {{> DMA_LL fct='get_dma_lli_reg' resource=@root.dma_resource strategy=@root.strategy type='prototype'}}
 {{/if}}
+{{#with system}}
+{{#with dma}}
+{{#if enable_dma_tx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{/if}}
+
+{{#if enable_dma_rx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{/if}}
+{{/with}}
+{{/with}}
   {{/with}}
 {{/each}}
 {{> CORTEX fct='generate_irqhandler' type='prototype' component='UART'}}

@@ -78,7 +78,8 @@ extern "C" {
   * @brief External AUDIO oscillator (AUDIO_CLK) value.
   */
 #if !defined  (AUDIO_CLOCK_VALUE)
-#define AUDIO_CLOCK_VALUE    {{@root.clockAPI.getClockFrequency "AUDIO_Source"}}UL   /*!< Value of the AUDIO_CLK external oscillator in Hz */
+{{assign 'audio_obj' (@root.clockAPI.getClockByRole "AUDIO")~}}
+#define AUDIO_CLOCK_VALUE     {{@root.audio_obj.[0].frequency}}UL   /*!< Value of the AUDIO_CLK external oscillator in Hz */
 #endif /* AUDIO_CLOCK_VALUE */
 
 {{/if}}

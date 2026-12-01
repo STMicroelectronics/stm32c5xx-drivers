@@ -106,7 +106,7 @@ hal_dac_handle_t *{{@root.fct_name~}}_init(void)
   /* Configuration of GPIO                                                    */
   /****************************************************************************/
 
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/unless}}{{! @root.gpio_needs}}
 {{/with}}{{!gpio}}
 {{~#with dma}}
@@ -116,7 +116,7 @@ hal_dac_handle_t *{{@root.fct_name~}}_init(void)
   /****************************************************************************/
 
   /* ========== Channel 1 ========== */
-{{#> DMA_HAL fct='init' layer=@root.current_layer needs=dma_need_ch1.needs}}
+{{#> DMA_HAL fct='init' layer=@root.current_layer needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
   HAL_DAC_SetChannelDMA(&h{{uppercase @root.current_resource}}, &h{{@root.dma_channel_instance}}, HAL_DAC_CHANNEL_1);
 {{/if}}
@@ -128,7 +128,7 @@ hal_dac_handle_t *{{@root.fct_name~}}_init(void)
 {{/if}}
 
   /* ========== Channel 2 ========== */
-{{#> DMA_HAL fct='init' layer=@root.current_layer needs=dma_need_ch2.needs}}
+{{#> DMA_HAL fct='init' layer=@root.current_layer needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
   HAL_DAC_SetChannelDMA(&h{{uppercase @root.current_resource}}, &h{{@root.dma_channel_instance}}, HAL_DAC_CHANNEL_2);
 {{/if}}
@@ -136,7 +136,7 @@ hal_dac_handle_t *{{@root.fct_name~}}_init(void)
   /****************************************************************************/
   /* Configuration of DMA (Dual channel mode)                                 */
   /****************************************************************************/
-{{#> DMA_HAL fct='init' layer=@root.current_layer needs=dma_need_dual.needs~}}
+{{#> DMA_HAL fct='init' layer=@root.current_layer needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{/DMA_HAL}}
   HAL_DAC_SetDualChannelDMA(&h{{uppercase @root.current_resource}}, &h{{@root.dma_channel_instance}}, HAL_DAC_CHANNEL_1);
 {{/if}}
@@ -156,6 +156,34 @@ hal_dac_handle_t *{{@root.fct_name~}}_init(void)
 
   return &h{{@root.current_resource~}};
 }
+
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{#with system.dma}}
+{{#if dma_need_ch1}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_ch2}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_dual}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/with}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{#with system.dma}}
+{{#if dma_need_ch1}}
+{{> DMA_LL fct='init_independently' needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_ch2}}
+{{> DMA_LL fct='init_independently' needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_dual}}
+{{> DMA_LL fct='init_independently' needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/with}}
+{{/if}}
 
 void {{@root.fct_name}}_deinit(void)
 {
@@ -222,7 +250,7 @@ DAC_TypeDef *{{@root.fct_name}}_init(void)
   /* Configuration of GPIO                                                    */
   /****************************************************************************/
 
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/unless}}{{! @root.gpio_needs}}
 {{/with}}{{!gpio}}
 {{~#with dma}}
@@ -232,7 +260,7 @@ DAC_TypeDef *{{@root.fct_name}}_init(void)
   /****************************************************************************/
 
   /* ========== Channel 1 ========== */
-{{#> DMA_LL fct='init' layer=@root.current_layer needs=dma_need_ch1.needs}}
+{{#> DMA_LL fct='init' layer=@root.current_layer needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_LL}}
 {{/if}}
 {{#if dma_need_ch2}}
@@ -243,14 +271,14 @@ DAC_TypeDef *{{@root.fct_name}}_init(void)
 {{/if}}
 
   /* ========== Channel 2 ========== */
-{{#> DMA_LL fct='init' layer=@root.current_layer needs=dma_need_ch2.needs}}
+{{#> DMA_LL fct='init' layer=@root.current_layer needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_LL}}
 {{/if}}
 {{#if dma_need_dual}}
   /****************************************************************************/
   /* Configuration of DMA (Dual channel mode)                                 */
   /****************************************************************************/
-{{#> DMA_LL fct='init' layer=@root.current_layer needs=dma_need_dual.needs~}}
+{{#> DMA_LL fct='init' layer=@root.current_layer needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{/DMA_LL}}
 {{/if}}
 {{~/with~}}{{!dma}}
@@ -269,6 +297,34 @@ DAC_TypeDef *{{@root.fct_name}}_init(void)
 
   return {{@root.current_resource}};
 }
+
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{#with system.dma}}
+{{#if dma_need_ch1}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_ch2}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_dual}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/with}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{#with system.dma}}
+{{#if dma_need_ch1}}
+{{> DMA_LL fct='init_independently' needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_ch2}}
+{{> DMA_LL fct='init_independently' needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#if dma_need_dual}}
+{{> DMA_LL fct='init_independently' needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/with}}
+{{/if}}
 
 void {{@root.fct_name}}_deinit(void)
 {

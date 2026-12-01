@@ -1,3 +1,4 @@
+
 /**
  * @file Helpers functions used for RNG SW component
  * @license

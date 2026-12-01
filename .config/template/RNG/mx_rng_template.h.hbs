@@ -1,3 +1,4 @@
+
 {{!--
   ******************************************************************************
   * @file           : mx_rng_template.h.hbs
@@ -37,7 +38,6 @@ extern "C" {
 #endif /* __cplusplus */
 
 /* Includes ------------------------------------------------------------------*/
-{{assign 'include_mx_def' false~}}
 {{assign 'only_ll' true~}}
 {{#each @root.instances~}}
 {{assign 'rng_cxt' config~}}
@@ -47,12 +47,6 @@ extern "C" {
 {{assign 'only_ll' false~}}
 {{/if}}
 {{/each}}
-{{#with @root.rng_cxt.security_privilege}}
-{{#unless @root.include_mx_def}}
-{{~assign 'include_mx_def' true~}}
-#include "mx_def.h"
-{{/unless}}
-{{/with}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
 {{else}}
@@ -110,21 +104,6 @@ void {{@root.fct_name}}_deinit(void);
 hal_rng_handle_t *{{@root.fct_name}}_gethandle(void);
 
 {{/if}}
-{{#with security_privilege}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-{{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
-{{/if}}
-{{/with}}
 {{/with}}
 {{/each}}
 

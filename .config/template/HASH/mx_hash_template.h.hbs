@@ -37,21 +37,18 @@ extern "C" {
 #endif /* __cplusplus */
 
 /* Includes ------------------------------------------------------------------*/
-{{assign 'include_mx_def' false~}}
+{{#if (gt @root.codegen_ctxt.init_model 0)}}
+#include "mx_def.h"
+{{/if}}
 {{#each @root.instances}}
 {{assign 'hash_cxt' config~}}
 {{assign 'current_resource' current_resource~}}
 {{assign 'current_layer' @root.hash_cxt.info.layer~}}
-  {{#with @root.hash_cxt.security_privilege}}
-    {{#unless @root.include_mx_def}}
-{{~assign 'include_mx_def' true~}}
-#include "mx_def.h"
-    {{/unless}}
-  {{/with}}
 #include "stm32_hal.h"
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
+{{helper_dma_generate_channel_aliases @root.current_resource @root.DmaAPI @root.SWConfigurationAPI~}}
 /* Exported macros -----------------------------------------------------------*/
 /* Exported variables --------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
@@ -84,20 +81,12 @@ void {{@root.fct_name}}_deinit(void);
   */
 hal_hash_handle_t *{{@root.fct_name}}_gethandle(void);
 {{/if}}
-{{#with security_privilege}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-{{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
+{{#with system}}
+{{#with dma}}
+{{#if enable_dma}}
+{{> DMA_HAL fct='init_independently' needs=dma_config.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
 {{/if}}
+{{/with}}
 {{/with}}
 {{/with}}
 {{/each}}

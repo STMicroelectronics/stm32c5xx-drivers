@@ -92,6 +92,23 @@
                 }
               ],
               "default": "PCD"
+            },
+            "pins": {
+              "type": "string",
+              "title": "Notification about D+/ D- pins",
+              "description": "D+ and D− pins for this USB instance are neither alternate nor additional functions. These two signals are directly connected to the internal PHY and are not mapped to GPIOs, therefore they are not exposed for configuration.",
+              "actions": [
+                {
+                  "type": "disable",
+                  "message": "notification about D+/D- pins is only relevant for USB OTG HS peripheral",
+                  "condition": "true"
+                },
+                {
+                  "type": "exclude",
+                  "condition": "($get('pinout.peripheralCanBeMapped', $resource.name, 'DM'))||($get('pinout.peripheralCanBeMapped', $resource.name, 'DP'))"
+                }
+              ],
+              "default": "These pins will not be exposed in GPIOs section"
             }
           }
         },
@@ -189,11 +206,6 @@
                   },
                   {
                     "type": "error",
-                    "condition": "$common.helper_usb_ep_get_total_allocated_ep_number($basic.pma_settings, $common.helper_usb_get_index($basic.pma_settings, $item)) > $common.helper_usb_pma_total_possible_ep_number($basic.pma_settings)",
-                    "message": "The total number of allocated endpoints exceeds the maximum possible number with the current PMA settings."
-                  },
-                  {
-                    "type": "error",
                     "condition": "$common.helper_usb_get_total_allocated_ep_number($basic.pma_settings, $common.helper_usb_get_index($basic.pma_settings, $item)) > $common.helper_usb_pma_total_possible_ep_number($basic.pma_settings)",
                     "message": "The total number of allocated endpoints exceeds the maximum possible number with the current PMA settings."
                   }
@@ -258,9 +270,17 @@
                     ],
                     "actions": [
                       {
-                          "type": "disable",
-                          "message": "Double buffering is not possible for endpoint 0",
-                          "condition": "$item.number === 0"
+                        "type": "set",
+                        "condition": "$item.number === 0",
+                        "computed":
+                        {
+                          "const": "'single'"
+                        }
+                      },
+                      {
+                        "type": "disable",
+                        "message": "Double buffering is not possible for endpoint 0",
+                        "condition": "$item.number === 0"
                       }
                     ],
                     "default": "single"

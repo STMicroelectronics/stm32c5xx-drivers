@@ -145,6 +145,42 @@ function helper_cortex_is_overlapping(thisRegion, otherRegions) {
 }
 
 /**
+ * @brief Build the list of MPU region indexes used by the Handlebars generator.
+ *
+ * @param {Array<object>} regions Array of MPU regions from the JSON configuration.
+ *
+ * @returns {Array<object>} List of objects consumed by the Handlebars {{#each}} block. The list
+ *                          contains {idx: 0} through {idx: regions.length - 1}.
+ *
+ * @note
+ * - The Handlebars template uses each object's idx value to generate the corresponding C code.
+ * - The JSON array contains one entry for every region slot, including unused regions.
+ */
+function helper_cortex_mpu_get_region_indexes(regions) {
+  try {
+    console.info(`helper_cortex_mpu_get_region_indexes: regions=${JSON.stringify(regions)}`);
+
+    if (!Array.isArray(regions) || regions.length === 0) {
+      console.error(`helper_cortex_mpu_get_region_indexes: no regions found`);
+      return [];
+    }
+
+    const regionIndexes = [];
+    for (let regionIndex = 0; regionIndex < regions.length; regionIndex++) {
+      regionIndexes.push({idx: regionIndex});
+    }
+
+    console.info(`helper_cortex_mpu_get_region_indexes: region count=${regions.length}`);
+    console.info(`helper_cortex_mpu_get_region_indexes: regionIndexes=${JSON.stringify(regionIndexes)}`);
+
+    return regionIndexes;
+  } catch (e) {
+    console.error(`helper_cortex_mpu_get_region_indexes: ${e}`);
+    return [];
+  }
+}
+
+/**
  * Returns the string representation of the numeric or symbolic value corresponding
  * to a given HAL Cortex MPU macro name, with all shift expressions pre-evaluated.
  *
@@ -226,5 +262,6 @@ function helper_cortex_mpu_get_arm_cmsis_value(hal_value) {
 module.exports = {
   helper_cortex_is_overlapping,
   helper_cortex_mpu_get_used_attributes,
+  helper_cortex_mpu_get_region_indexes,
   helper_cortex_mpu_get_arm_cmsis_value
 };

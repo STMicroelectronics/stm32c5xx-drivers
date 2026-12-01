@@ -21,6 +21,7 @@
 {{assign 'current_resource' @root.codegen_ctxt.current_resource~}}
 {{assign 'instances' @root.codegen_ctxt.instances~}}
 {{assign 'dma_resource' @root.codegen_ctxt.dma_resource~}}
+{{> SYSTEM fct='system_check_ll_optim'}}
 /**
   ******************************************************************************
   * @file           : mx_{{lowercase @root.current_resource}}.c
@@ -55,8 +56,8 @@
   {{~assign 'current_index' (helper_common_get_index @root.current_resource)~}}
   {{~log "TAMP template instance:" (toJSON this)~}}
 {{! Initialize the context for LL code optimization ~}}
-{{!-- {{assign 'lut_table'   (helper_TAMP_get_lut_table 'V1')~}} --}}
-{{helper_common_initialize_ll_code @root.optim_enable @root.lut_table @root.current_resource~}}
+{{assign 'lut_table' (helper_tamp_get_lut_table 'V3')~}}
+{{~helper_common_initialize_ll_code @root.optim_enable @root.lut_table "undefined"~}}
 /******************************************************************************/
 /* Exported functions for {{@root.current_resource}} in {{@root.current_layer}} layer */
 /******************************************************************************/
@@ -69,8 +70,10 @@
 {{#with @root.tamp_cxt}}
 {{#if (eq @root.current_layer 'HAL')}}
 {{> TAMP_HAL fct='exported_functions_init'}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 {{else}}
 {{> TAMP_LL fct='exported_functions_init'}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 {{/if}}
 {{> CORTEX fct='generate_irqhandler' type='implementation' component='TAMP'}}
 {{/with}}

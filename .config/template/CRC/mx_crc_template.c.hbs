@@ -56,7 +56,6 @@ static hal_crc_handle_t h{{uppercase @root.current_resource}};
 {{#each @root.instances}}
 {{assign 'crc_cxt' config~}}
 {{assign 'current_resource' current_resource~}}
-{{assign 'name' @root.crc_cxt.name~}}
 {{assign 'current_layer' @root.crc_cxt.info.layer~}}
 {{assign 'configs' @root.crc_cxt~}}
 /******************************************************************************/
@@ -77,7 +76,7 @@ hal_crc_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{/with}}
 {{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
-  if (HAL_CRC_Init(&h{{uppercase @root.current_resource}}, HAL_CRC) != HAL_OK)
+  if (HAL_CRC_Init(&h{{uppercase @root.current_resource}}, HAL_{{uppercase @root.current_resource}}) != HAL_OK)
   {
     return NULL;
   }
@@ -124,49 +123,47 @@ void {{@root.fct_name}}_deinit(void)
 ~}}
 CRC_TypeDef *{{@root.fct_name}}_init(void)
 {
-{{> RCC fct='generate_peripheral_clock_activation' hw_resource='CRC'~}}
+{{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
 
 {{#with basic}}
 {{#if (not default_polynomial)}}
 {{#with crc_polynomial}}
-  /* CRC polynomial: Reset value is 0x04C11DB7 (32-bit polynomial) */
-  LL_CRC_SetPolynomialCoef(CRC, {{value}});
-
-  /* CRC polynomial size: reset value is 32-bit */
-  LL_CRC_SetPolynomialSize(CRC, LL_CRC_POLY_SIZE_{{size}}B);
+  /* Configure the CRC polynomial coefficient to 0x{{uppercase (dec2hex value)}} and the polynomial size to {{size}} bits */
+  LL_CRC_SetPolynomialCoef({{@root.current_resource}}, {{value}});
+  LL_CRC_SetPolynomialSize({{@root.current_resource}}, LL_CRC_POLY_SIZE_{{size}}B);
 {{/with}}
 
-  /* CRC init value: Reset value is 0xFFFFFFFF */
-  LL_CRC_SetInitialData(CRC, 0x{{#if crc_init_value}}{{uppercase (dec2hex crc_init_value)}}{{else}}FFFFFFFF{{/if}});
+  /* Configure the CRC initial value: 0x{{#if crc_init_value}}{{uppercase (dec2hex crc_init_value)}}{{else}}FFFFFFFF{{/if}} */
+  LL_CRC_SetInitialData({{@root.current_resource}}, 0x{{#if crc_init_value}}{{uppercase (dec2hex crc_init_value)}}{{else}}FFFFFFFF{{/if}});
 
-  /* Invert Input & Output Data: Reset values are LL_CRC_INDATA_REVERSE_NONE and LL_CRC_OUTDATA_REVERSE_NONE */
-  LL_CRC_SetDataReverseMode(CRC, LL_CRC_INDATA_REVERSE_{{#if input_data_reverse_mode}}{{input_data_reverse_mode}}{{else}}NONE{{/if}}, LL_CRC_OUTDATA_REVERSE_{{#if output_data_reverse_mode}}{{output_data_reverse_mode}}{{else}}NONE{{/if}});
+  /* Configure the invert Input & Output Data: LL_CRC_INDATA_REVERSE_{{#if input_data_reverse_mode}}{{input_data_reverse_mode}}{{else}}NONE{{/if}} and LL_CRC_OUTDATA_REVERSE_{{#if output_data_reverse_mode}}{{output_data_reverse_mode}}{{else}}NONE{{/if}} */
+  LL_CRC_SetDataReverseMode({{@root.current_resource}}, LL_CRC_INDATA_REVERSE_{{#if input_data_reverse_mode}}{{input_data_reverse_mode}}{{else}}NONE{{/if}}, LL_CRC_OUTDATA_REVERSE_{{#if output_data_reverse_mode}}{{output_data_reverse_mode}}{{else}}NONE{{/if}});
 {{else}}
   /*
     Default values are used for the polynomial and init values.
     Equivalent LL functions have been commented:
 
     - CRC polynomial: Reset value is 0x04C11DB7 (32-bit polynomial)
-    LL_CRC_SetPolynomialCoef(CRC, 0x04C11DB7);
-    LL_CRC_SetPolynomialSize(CRC, LL_CRC_POLY_SIZE_32B);
+    LL_CRC_SetPolynomialCoef({{@root.current_resource}}, 0x04C11DB7);
+    LL_CRC_SetPolynomialSize({{@root.current_resource}}, LL_CRC_POLY_SIZE_32B);
 
     - CRC init value: Reset value is 0xFFFFFFFF
-    LL_CRC_SetInitialData(CRC, 0xFFFFFFFF);
+    LL_CRC_SetInitialData({{@root.current_resource}}, 0xFFFFFFFF);
 
     - Invert Input & Output Data: Reset values are LL_CRC_INDATA_REVERSE_NONE and LL_CRC_OUTDATA_REVERSE_NONE
-    LL_CRC_SetDataReverseMode(CRC, LL_CRC_INDATA_REVERSE_NONE, LL_CRC_OUTDATA_REVERSE_NONE);
+    LL_CRC_SetDataReverseMode({{@root.current_resource}}, LL_CRC_INDATA_REVERSE_NONE, LL_CRC_OUTDATA_REVERSE_NONE);
 
   */
 {{/if}}
 {{/with}}
-  return CRC;
+  return {{@root.current_resource}};
 }
 
 void {{@root.fct_name}}_deinit(void)
 {
 
-{{> RCC fct='generate_peripheral_clock_reset' hw_resource='CRC'~}}
-{{> RCC fct='generate_peripheral_clock_deactivation' hw_resource='CRC'~}}
+{{> RCC fct='generate_peripheral_clock_reset' hw_resource=@root.current_resource~}}
+{{> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.current_resource~}}
 }
 
 {{/if}}
@@ -184,26 +181,6 @@ hal_crc_handle_t *{{@root.fct_name}}_gethandle(void)
 {{assign 'hal_handle_exist' 1~}}
 {{/if}}
 {{/if}}
-{{#with security_privilege}}
-
-{{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/******************************************************************************/
-/*                      Privileged attribute management                       */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_privilege(void)
-{{else}}
-/******************************************************************************/
-/*                Security and privileged attributes management               */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-{{/if}}
-{
-{{> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}
-
-  return SYSTEM_OK;
-}
-{{/with}}
 {{/with}}
 {{/each}}
 {{/helper_common_beautifier}}

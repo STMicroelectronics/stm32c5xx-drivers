@@ -15,12 +15,6 @@
           "type": "array",
           "title": "Add a label",
           "description": "Labels allow to create aliases inside mx_gpio_default.h and mx_ppp.h files like '<label>_EXTI_LINE', '<label>_EXTI_TRIGGER' and '<label>_exti_gethandle'. These aliases can be used on application side.",
-          "actions": [
-            {
-              "type": "include",
-              "condition": "$resource.configurable === true"
-            }
-          ],
           "items": {
             "type": "string",
             "actions": [
@@ -39,12 +33,6 @@
         "basic": {
           "type": "object",
           "title": "Main features",
-          "actions": [
-            {
-              "type": "include",
-              "condition": "$resource.configurable === true"
-            }
-          ],
           "properties": {
             "mode": {
               "type": "string",
@@ -68,12 +56,25 @@
                   "const": "NONE"
                 }
               ],
-              "default": "NONE"
+              "actions": [
+                {
+                  "type": "set",
+                  "computed": {
+                    "default": "$resource.configurable ? 'NONE' : 'INTERRUPT'"
+                  }
+                }
+              ]
             },
             "trigger_detection": {
               "type": "string",
               "title": "Trigger detection",
               "description": "The EXTI Trigger edge to be configured.",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.configurable === true"
+                }
+              ],
               "oneOf": [
                 {
                   "title": "Rising edge",
@@ -93,6 +94,12 @@
             "interruption": {
               "type": "object",
               "title": "Interrupt",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.configurable === true"
+                }
+              ],
               "properties": {
                 "enable_interruption": {
                   "type": "boolean",

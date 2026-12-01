@@ -46,12 +46,6 @@ extern "C" {
 {{#if (eq @root.current_layer 'HAL')}}
 {{assign 'only_ll' false~}}
 {{/if}}
-  {{#with @root.tamp_cxt.security_privilege}}
-    {{#unless @root.include_mx_def}}
-      {{~assign 'include_mx_def' true~}}
-#include "mx_def.h"
-    {{/unless}}
-  {{/with}}
 {{/each}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
@@ -129,27 +123,14 @@ system_status_t {{@root.fct_name}}_init(void);
   * @brief  De-initialize {{lowercase @root.current_resource}} instance and return it.
   */
 void {{@root.fct_name}}_deinit(void);
-  {{#with @root.tamp_cxt.security_privilege}}
-    {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-    {{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
-    {{/if}}
-
-  {{/with}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
 {{/each}}
 
-{{#if (eq @root.current_layer 'HAL')}}
 {{> CORTEX fct='generate_irqhandler' type='prototype' component='TAMP'}}
-{{/if}}
 
 #ifdef __cplusplus
 }

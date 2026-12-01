@@ -40,7 +40,16 @@ extern "C" {
 #endif /* __cplusplus */
 
 /* Includes ------------------------------------------------------------------*/
+{{assign 'strategy' (@root.EnvVarAPI.getVariableValue 'SYSTEM_PROJECT_CODEGEN_STRATEGY')~}}
+{{#if (eq @root.strategy 'SW')}}
+  {{#if (eq @root.get_timebase 'TIM')}}
+#include "mx_tim.h"
+  {{else}}
+#include "mx_rtc.h"
+  {{/if}}
+{{else}}
 #include "mx_{{lowercase @root.get_timebase_instance}}.h"
+{{/if}}
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/

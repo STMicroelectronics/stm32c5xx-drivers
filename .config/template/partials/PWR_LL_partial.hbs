@@ -1,8 +1,15 @@
 {{~log "PWR_LL_partial generation started"~}}
 {{~log "PWR root="@root~}}
 {{~helper_pwr_globalize_API @root~}}
-{{~assign 'context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:PWR')~}}
-{{~log "PWR_LL_partial generate_main_supply_config: context="@root.context~}}
+{{~assign 'pwr_context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:PWR')~}}
+{{~log "PWR_LL_partial generate_main_supply_config: pwr_context="@root.pwr_context~}}
+{{~assign "ll_pwr_partial_modules_activated" (helper_pwr_add_analog_module (@root.peripheralsResourceManagerAPI.getPeripheralsBoundToSoftwareInstances))~}}
+{{#if (not (inArray @root.ll_pwr_partial_modules_activated 'PWR'))}}
+  {{~assign 'rcc_context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:RCC')~}}
+  {{~log "PWR_LL_partial generate_main_supply_config: rcc_context="@root.rcc_context~}}
+  {{~assign 'ucpd_context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:UCPD')~}}
+  {{~log "PWR_LL_partial generate_main_supply_config: ucpd_context="@root.ucpd_context~}}
+{{/if}}
 {{!
   * @file Partial used to generate LL code for PWR:
   * @license
@@ -42,12 +49,14 @@
 {{!
  Generate the PWR LL code to disable the RTC/Backup Domain Write protection
 }}
+{{!> PWR_LL fct='generate_write_protection_disable'}}
   /* Disable RTC Domain Write Protection */
   LL_PWR_DisableRTCDomainWriteProtection();
 {{else if (eq fct 'generate_write_protection_enable')}}
 {{!
  Generate the PWR LL code to enable the RTC/Backup Domain Write protection
 }}
+{{!> PWR_LL fct='generate_write_protection_enable'}}
   /* In order to simplify the code generation and management for the user, the write protection is not enabled by
      default. In real case application, we advise to enable it once all the necessary configurations are done. */
   /* Enable RTC Domain Write Protection */
@@ -71,13 +80,33 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
   {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
   {{/RCC}}
   {{#with additional}}
-    {{#if (or (eq status_pins_configuration.enable_csleep true)(eq status_pins_configuration.enable_cstop true)(eq status_pins_configuration.enable_srdstop true)(and (eq voltage_detection_configuration.pvd_configuration.enable true)(eq voltage_detection_configuration.pvd_configuration.level_selection '0')))}}
+    {{#if (and (not (eq @root.codegen_ctxt.init_model 1)) (or (eq status_pins_configuration.enable_csleep true)(eq status_pins_configuration.enable_cstop true)(eq status_pins_configuration.enable_srdstop true)(and (eq voltage_detection_configuration.pvd_configuration.enable true)(eq voltage_detection_configuration.pvd_configuration.level_selection '0'))))}}
   /****************************************************************************/
-  /* GPIO Configuration                                                       */
+  /* GPIO configuration                                                       */
   /****************************************************************************/
-      {{#> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR'}}
+      {{#> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR' init_model=@root.codegen_ctxt.init_model fct_name=@root.pwr_root_fct_name~}}
       {{/GPIO_LL}}
+
     {{/if}}
+    {{#with independent_supply_configuration}}
+      {{#if (or enable_vddusb_supply (and (not (inArray @root.modules_activated 'ANALOG')) (or (eq analog_io_switch_supply 'VDDA_SUPPLY') (eq analog_io_switch_supply 'BOOSTER_SUPPLY') (eq analog_io_switch_supply 'VDD_SUPPLY'))))}}
+  /****************************************************************************/
+  /* Independent supply configuration                                         */
+  /****************************************************************************/
+        {{#if enable_vddusb_supply}}
+          {{#if (not (or (inArray @root.modules_activated 'USB_DRD_FS.HOST') (inArray @root.modules_activated 'USB_DRD_FS.DEVICE')))}}
+            {{#> PWR_LL fct='generate_peripheral_supply_activation' hw_resource='USB' ~}}
+            {{/PWR_LL}}
+
+          {{/if}}
+        {{/if}}
+        {{#if (and (not (inArray @root.modules_activated 'ANALOG')) (not (eq analog_io_switch_supply 'NONE')))}}
+          {{#> PWR_LL fct='generate_peripheral_supply_activation' hw_resource='ADC'}}
+          {{/PWR_LL}}
+
+        {{/if}}
+      {{/if}}
+    {{/with}}
     {{#with voltage_detection_configuration}}
       {{#if pvd_configuration.enable}}
   /****************************************************************************/
@@ -135,7 +164,7 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
         {{/PWR_LL}}
 
   /* Enable VBAT/Temp monitoring */
-  LL_PWR_EnableMonitoring();
+  LL_PWR_EnableTemperatureVbatMonitor();
 
         {{#> PWR_LL fct='generate_write_protection_enable'}}
         {{/PWR_LL}}
@@ -159,19 +188,29 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
   /****************************************************************************/
   /* Configuration of RAM retention                                           */
   /****************************************************************************/
-  /* By default, all RAM retention is enabled */
         {{#each @root.sram_configs}}
           {{#unless pageStatus}}
             {{#if fullretention}}
-  /* For {{sram}} in {{mode}} mode, memory retention is disabled */
+              {{#if (eq mode 'STANDBY_VBAT')}}
+                {{#> PWR_LL fct='generate_write_protection_disable'}}
+                {{/PWR_LL}}
+
+  /* For {{sram}} in standby mode, retention is enabled */
+  LL_PWR_EnableBackupRegulator();
+
+                {{#> PWR_LL fct='generate_write_protection_enable'}}
+                {{/PWR_LL}}
+              {{else}}
+  /* For {{sram}} in {{lowercase mode}} mode, memory retention is disabled */
   LL_PWR_DisableMemoryStopRetention(LL_PWR_{{sram}}_{{mode}}_RETENTION);
+              {{/if}}
 
             {{else}}
               {{#if pageDefinesStr}}
                 {{#if enabledPagesStr}}
-  /* For {{sram}} in {{mode}} mode, retention is enabled only for pages {{enabledPagesStr}} */
+  /* For {{sram}} in {{lowercase mode}} mode, retention is enabled only for pages {{enabledPagesStr}} */
                 {{else}}
-  /* For {{sram}} in {{mode}} mode, memory retention is disabled on all pages */
+  /* For {{sram}} in {{lowercase mode}} mode, memory retention is disabled on all pages */
                 {{/if}}
   uint32_t pages = {{pageDefinesStr}};
   LL_PWR_Disable{{sram}}PagesStopRetention(pages);
@@ -207,40 +246,45 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
   LL_PWR_EnableBatteryCharging();
 
     {{/if}}
-    {{#if (or (eq ucpd_configuration.enable_dead_battery_mode true) (eq ucpd_configuration.enable_ucpd_config_retention true))}}
-      {{#with ucpd_configuration}}
+    {{#with ucpd_configuration}}
   /****************************************************************************/
   /* Configuration of the UCPD (USB Type-C and Power Delivery) PWR features   */
   /****************************************************************************/
-        {{#if enable_dead_battery_mode}}
-  /* Enable Dead Battery mode */
-  LL_PWR_EnableUCPDDeadBattery();
+      {{#if (not (inArray @root.modules_activated 'UCPD1'))}}
+        {{#> PWR_LL fct='manage_dead_battery'}}
+        {{/PWR_LL}}
+      {{/if}}
+      {{#if enable_ucpd_config_retention}}
+  /* Enable UCPD configuration retention in Standby mode */
+  {{helper_common_gen_ll_code 'LL_PWR_EnableUCPDRetentionStandbyMode'}}
 
+      {{else}}
+        {{#if (eq @root.PWR_ctx.runtime.mode 'STANDBY_MODE')}}
+  /* This bit must be written to 1 just before entering Standby mode when using UCPD,
+  and it must be written to 0 after exiting the standby mode and before writing any UCPD register */
         {{/if}}
-        {{#if enable_ucpd_config_retention}}
-  /* Enable UCPD configuration retention in Standby Mode */
-  LL_PWR_EnableUCPDRetentionStandbyMode();
+  /* Disable UCPD configuration retention in Standby mode */
+  {{helper_common_gen_ll_code 'LL_PWR_DisableUCPDRetentionStandbyMode'}}
 
-        {{/if}}
-      {{/with}}
-    {{/if}}
+      {{/if}}
+    {{/with}}
     {{~assign 'enabled_pins' ''~}}
     {{#with wakeup_pins_configuration}}
       {{~assign 'pull_availability' (helper_pwr_pull_or_source @root.pins_configs)~}}
       {{~helper_pwr_breakpoint (length @root.pins_configs) @root~}}
       {{#if (length @root.pins_configs)}}
   /****************************************************************************/
-  /* Wakeup Pins Configurations                                               */
+  /* Wake-up pins configuration                                               */
   /****************************************************************************/
         {{~helper_pwr_breakpoint @root.pull_availability @root}}
         {{#each @root.pins_configs}}
           {{#if (gt pinsnum 1)}}
   {{! Content to display if length > 1, pins concanated management }}
             {{#if @root.pull_availability}}
-  /* Configuration of selected Wakeup pins with pull {{pull}} and {{polarity}} polarity */
+  /* Configuration of selected wake-up pins with pull {{pull}} and {{polarity}} polarity */
               {{~assign 'pull_core_code' (helper_pwr_get_ll_wkup_pin_codegen_core 'C5' pins (concat 'LL_PWR_WAKEUP_PIN_POLARITY_' polarity) (concat 'LL_PWR_WAKEUP_PIN_PULL_' pull))}}
             {{else}}
-  /* Configuration of selected Wakeup pins with {{source}} and {{polarity}} polarity */
+  /* Configuration of selected wake-up pins with {{source}} and {{polarity}} polarity */
               {{~assign 'pull_core_code' (helper_pwr_get_ll_wkup_pin_codegen_core 'C5' pins (concat 'LL_PWR_WAKEUP_PIN_POLARITY_' polarity) '' (concat 'LL_PWR_WAKEUP_PIN_SELECTION_' source))}}
             {{/if~}}
             {{{@root.pull_core_code}}}
@@ -248,12 +292,12 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
           {{else}}
   {{! content to display if length <= 1, pins not concanated management }}
             {{#if @root.pull_availability}}
-  /* Configuration of selected Wakeup pins with pull {{pull}} and {{polarity}} polarity */
+  /* Configuration of selected wake-up pins with pull {{pull}} and {{polarity}} polarity */
   {{helper_common_gen_ll_code 'LL_PWR_SetWakeUpPinPolarity' pins (concat 'LL_PWR_WAKEUP_PIN_POLARITY_' polarity)}}
   {{helper_common_gen_ll_code 'LL_PWR_SetWakeUpPinPull' pins (concat 'LL_PWR_WAKEUP_PIN_PULL_' pull)}}
 
             {{else}}
-  /* Configuration of selected Wakeup pins with {{source}} and {{polarity}} polarity    */
+  /* Configuration of selected wake-up pins with {{source}} and {{polarity}} polarity    */
   {{helper_common_gen_ll_code 'LL_PWR_SetWakeUpPinPolarity' pins (concat 'LL_PWR_WAKEUP_PIN_POLARITY_' polarity)}}
   {{helper_common_gen_ll_code 'LL_PWR_SetWakeupPinSelection'pins (concat 'LL_PWR_WAKEUP_PIN_SELECTION_' source)}}
 
@@ -263,9 +307,57 @@ system_status_t {{@root.pwr_root_fct_name}}_init(void)
         {{/each}}
         {{~assign 'enabled_pins' (helper_pwr_reorder_pins @root.enabled_pins)~}}
       {{/if}}
+      {{#if (and wkup_1_configuration.enable wkup_1_configuration.enable_exti)}}
+  /* Configure wake-up pin 1 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup1_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_2_configuration.enable wkup_2_configuration.enable_exti)}}
+  /* Configure wake-up pin 2 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup2_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_3_configuration.enable wkup_3_configuration.enable_exti)}}
+  /* Configure wake-up pin 3 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup3_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_4_configuration.enable wkup_4_configuration.enable_exti)}}
+  /* Configure wake-up pin 4 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup4_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_5_configuration.enable wkup_5_configuration.enable_exti)}}
+  /* Configure wake-up pin 5 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup5_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_6_configuration.enable wkup_6_configuration.enable_exti)}}
+  /* Configure wake-up pin 6 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup6_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_7_configuration.enable wkup_7_configuration.enable_exti)}}
+  /* Configure wake-up pin 7 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup7_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_8_configuration.enable wkup_8_configuration.enable_exti)}}
+  /* Configure wake-up pin 8 EXTI line */
+      {{#> EXTI fct='exti_get_init' layer=@root.current_layer needs=@root.wkup8_exti_needs~}}
+      {{/EXTI}}
+
+      {{/if}}
       {{#unless (eq @root.enabled_pins '')}}
   /****************************************************************************/
-  /* Enable all configured Wakeup Pins                                        */
+  /* Enable all configured wake-up pins                                       */
   /****************************************************************************/
   LL_PWR_EnableWakeUpPin({{@root.enabled_pins}});
 
@@ -312,7 +404,7 @@ system_status_t {{@root.pwr_root_fct_name}}_deinit(void)
     {{/if}}
     {{#unless (eq @root.enabled_pins '')}}
   /****************************************************************************/
-  /* Disable all configured Wakeup Pins                                       */
+  /* Disable all configured wake-up pins                                      */
   /****************************************************************************/
   LL_PWR_DisableWakeUpPin({{@root.enabled_pins}});
 
@@ -336,6 +428,65 @@ system_status_t {{@root.pwr_root_fct_name}}_deinit(void)
   /* Deinit PVD/AVD EXTI Line */
         {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.pvd_avd_exti_needs}}
         {{/EXTI}}
+      {{/if}}
+    {{/with}}
+    {{#with wakeup_pins_configuration}}
+      {{#if (and wkup_1_configuration.enable wkup_1_configuration.enable_exti)}}
+  /* Deinit wake-up 1 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup1_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_2_configuration.enable wkup_2_configuration.enable_exti)}}
+  /* Deinit wake-up 2 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup2_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_3_configuration.enable wkup_3_configuration.enable_exti)}}
+  /* Deinit wake-up 3 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup3_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_4_configuration.enable wkup_4_configuration.enable_exti)}}
+  /* Deinit wake-up 4 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup4_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_5_configuration.enable wkup_5_configuration.enable_exti)}}
+  /* Deinit wake-up 5 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup5_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_6_configuration.enable wkup_6_configuration.enable_exti)}}
+  /* Deinit wake-up 6 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup6_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_7_configuration.enable wkup_7_configuration.enable_exti)}}
+  /* Deinit wake-up 7 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup7_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+      {{#if (and wkup_8_configuration.enable wkup_8_configuration.enable_exti)}}
+  /* Deinit wake-up 8 EXTI line */
+        {{#> EXTI fct='exti_get_deinit' layer=@root.current_layer needs=@root.wkup8_exti_needs}}
+        {{/EXTI}}
+
+      {{/if}}
+    {{/with}}
+    {{#with independent_supply_configuration}}
+      {{#if enable_vddusb_supply}}
+        {{#if (not (or (inArray @root.modules_activated 'USB_DRD_FS.HOST') (inArray @root.modules_activated 'USB_DRD_FS.DEVICE')))}}
+          {{#> PWR_LL fct='generate_peripheral_supply_deactivation' hw_resource='USB' ~}}
+          {{/PWR_LL}}
+
+        {{/if}}
       {{/if}}
     {{/with}}
   {{/with}}
@@ -452,25 +603,44 @@ uint32_t mx_pwr_system_was_low_power(void)
       {{/if}}
     {{/if}}
   {{/with}}
-{{~else if (eq fct 'generate_peripheral_supply_activation')~}}
+{{else if (eq fct 'generate_peripheral_supply_activation')~}}
 {{!~ Generate the PWR LL peripheral independent supply activation function ~}}
 {{!~> PWR_LL fct='generate_peripheral_supply_activation' hw_resource=@root.current_resource ~}}
-{{~assign 'independent_supply_activation_count' (lookup (helper_pwr_isPeriph_independent_supply_activated hw_resource "activate") hw_resource)~}}
-{{#if (and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 1))}}
-{{else if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 1))}}
-{{/if}}{{!(and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 1))~}}
-{{~else if (eq fct 'generate_peripheral_supply_deactivation')~}}
-{{!~ Generate the PWR HAL peripheral independent supply deactivation function ~}}
-{{!~> PWR_HAL fct='generate_peripheral_supply_deactivation' hw_resource=@root.current_resource ~}}
-{{~assign 'independent_supply_activation_count' (lookup (helper_pwr_isPeriph_independent_supply_activated hw_resource "deactivate") hw_resource)~}}
-{{#if (and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 0))}}
-{{else if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 0))}}
-{{/if}}{{!(and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 0))~}}
-{{else if (eq fct 'generate_analog_io_switch_supply')}}
-{{!
- Generate the PWR LL code to set the analog IO switch supply
-~}}
-{{!> PWR_LL fct='generate_analog_io_switch_supply'}}
+  {{~assign 'independent_supply_activation_count' (lookup (helper_pwr_is_periph_independent_supply_activated hw_resource "activate") hw_resource)~}}
+  {{~assign 'is_analog_resource' (helper_pwr_is_periph_analog_resource hw_resource)~}}
+  {{#if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 1))}}
+  {{else if (eq @root.is_analog_resource true)}}
+  {{/if}}
+{{else if (eq fct 'generate_peripheral_supply_deactivation')~}}
+{{!~ Generate the PWR LL peripheral independent supply deactivation function ~}}
+{{!~> PWR_LL fct='generate_peripheral_supply_deactivation' hw_resource=@root.current_resource ~}}
+  {{~assign 'independent_supply_activation_count' (lookup (helper_pwr_is_periph_independent_supply_activated hw_resource "deactivate") hw_resource)~}}
+  {{#if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 0))}}
+  {{/if}}
+{{else if (eq fct 'manage_dead_battery')}}
+{{!~ Generate the PWR LL code to manage dead battery ~}}
+{{!~> PWR_LL fct='manage_dead_battery' ~}}
+  {{#if (inArray @root.ll_pwr_partial_modules_activated 'PWR')}}
+    {{#if @root.pwr_context.additional.ucpd_configuration.enable_dead_battery_mode}}
+  /* Enable Dead Battery mode */
+  {{helper_common_gen_ll_code 'LL_PWR_EnableUCPDDeadBattery'}}
+
+    {{else}}
+  /* Disable Dead Battery mode */
+  LL_PWR_DisableUCPDDeadBattery();
+
+    {{/if}}
+  {{else}}
+    {{#if @root.ucpd_context.additional.dead_battery}}
+  /* Enable Dead Battery mode */
+  {{helper_common_gen_ll_code 'LL_PWR_EnableUCPDDeadBattery'}}
+
+    {{else}}
+  /* Disable Dead Battery mode */
+  LL_PWR_DisableUCPDDeadBattery();
+
+    {{/if}}
+  {{/if}}
 {{else}}
 {{!
  Default case which should not occur

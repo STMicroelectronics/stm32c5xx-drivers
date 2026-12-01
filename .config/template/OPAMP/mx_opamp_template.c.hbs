@@ -83,10 +83,16 @@ hal_opamp_handle_t *{{@root.fct_name}}_init(void)
 {{> OPAMP_HAL fct='init'}}
 {{#with system}}
 {{!==================== GPIO ====================}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/with}}{{! system}}
   return &h{{@root.current_resource}};
 }
+
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 
 void {{@root.fct_name}}_deinit(void)
 {
@@ -109,18 +115,25 @@ void {{@root.fct_name}}_deinit(void)
 {{/with}}{{! system ~}}
 }
 {{else}}{{! eq @root.current_layer 'LL' ~}}
-OPAMP_TypeDef *{{@root.fct_name}}_init(void){
+OPAMP_TypeDef *{{@root.fct_name}}_init(void)
+{
 {{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
 {{> RCC fct='generate_kernel_clock' hw_resource=@root.current_resource sw_resource=@root.current_resource}}
 {{> OPAMP_LL fct='init'}}
 
 {{#with system}}
 {{!==================== GPIO ====================}}
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/with}}{{! system ~}}
 
   return {{@root.current_resource}};
 }
+
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 
 void {{@root.fct_name}}_deinit(void)
 {

@@ -196,14 +196,14 @@ hal_xspi_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{/with}}
 
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
 {{#with system}}
 {{#with dma}}
 {{#if enable_dma_tx}}
   {{assign 'found_xspi_dma_tx' true~}}
   /* Configure the DMA TX */
-{{#> DMA_HAL fct='init' needs=dma_config_tx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Transmit DMA handle to the XSPI handle */
@@ -217,7 +217,7 @@ hal_xspi_handle_t *{{@root.fct_name}}_init(void)
 {{#if enable_dma_rx}}
   {{assign 'found_xspi_dma_rx' true~}}
   /* Configure the DMA RX */
-{{#> DMA_HAL fct='init' needs=dma_config_rx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Receive DMA handle to the XSPI handle */
@@ -271,7 +271,7 @@ void {{@root.fct_name}}_deinit(void)
 {
 {{#if system.nvic.enable_interruption}}
   /* Disable the interrupt for XSPI */
-{{#> CORTEX fct='deinit' layer=@root.current_layer}}
+{{#> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
 {{/CORTEX}}
 
 {{/if}}
@@ -312,33 +312,21 @@ hal_xspi_handle_t *{{@root.fct_name}}_gethandle(void)
 }
 
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
-{{#with @root.configs}}
-{{#with security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-    Full access security path:
-    - Enable clock for RIF/RCC peripherals
-    - Configure the security/privilege items for XSPI peripheral
-    - other XSPI systems security/privilege configuration if any (DMA/GPIO/EXTI)
-    */
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/RIF}}
-{{#> GTZC fct='gtzc_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/GTZC}}
+{{#with @root.xspi_cxt}}
+{{#with system}}
+{{#with dma}}
+{{#if enable_dma_tx}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 
-{{#> DMA_HAL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_HAL}}
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-
-  return SYSTEM_OK;
-}
-
+{{#if enable_dma_rx}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 {{/with}}
-{{/with}}{{!root.configs~}}
+{{/with}}
+{{/with}}
 {{/each}}
 
 {{> CORTEX fct='generate_irqhandler' type='implementation' component='XSPI'}}

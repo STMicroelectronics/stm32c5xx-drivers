@@ -607,11 +607,17 @@ function helper_fdcan_get_irq_handler(nvic_api, exti_api, resource, config) {
         irq_handler_generation: "irq_handler_generation_line1",
         nvic_context: "nvic_config_line1",
         selector: "_IT1" },
-      { enable: "enable_interrupt_ccu",
+    ];
+
+    /* CCU interruption is valid for FDCAN1 only */
+    if (String(resource) === 'FDCAN1') {
+      list_interrupts.push({
+        enable: "enable_interrupt_ccu",
         irq_handler_generation: "irq_handler_generation_ccu",
         nvic_context: "nvic_config_ccu",
-        selector: "_CCU" }
-    ];
+        selector: "_CCU"
+      });
+    }
 
     /* Parse the list of interruptions */
     for (let index = 0; index < list_interrupts.length; index++) {

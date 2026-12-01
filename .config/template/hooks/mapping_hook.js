@@ -28,7 +28,7 @@
  * @param {function} get_sw_instances     function returning the software instances (from the configuration data model) associated to the component id
  * @param {object}   _cfg_data             configuration data for the current software project
  * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
+ * @param {string}   _genfileslist_folder  where to write the list of files to be generated
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
@@ -39,13 +39,15 @@ module.exports.main_grouping_hook = function (
   get_getters_context,
   _cfg_data,
   secure_ctxt,
-  genfileslist_folder,
+  _genfileslist_folder,
   debug_print,
-  _strategy
+  _strategy,
 ) {
-
   const globalGetters = get_getters_context();
-  const strategy = globalGetters.envVarGettersAPI.EnvVarAPI.getVariableValue('SYSTEM_PROJECT_CODEGEN_STRATEGY');
+  const strategy =
+    globalGetters.envVarGettersAPI.EnvVarAPI.getVariableValue(
+      "SYSTEM_PROJECT_CODEGEN_STRATEGY",
+    ) ?? "HW";
   switch (strategy) {
     case "HW":
       return hw_grouping_hook(
@@ -53,8 +55,7 @@ module.exports.main_grouping_hook = function (
         component_templates,
         get_getters_context,
         secure_ctxt,
-        genfileslist_folder,
-        debug_print
+        debug_print,
       );
 
     case "SW":
@@ -63,8 +64,7 @@ module.exports.main_grouping_hook = function (
         component_templates,
         get_getters_context,
         secure_ctxt,
-        genfileslist_folder,
-        debug_print
+        debug_print,
       );
 
     default:
@@ -81,8 +81,7 @@ module.exports.main_grouping_hook = function (
  * @param {string}   component_id         identifier of the component being processed by the codegen service
  * @param {array}    component_templates  array of templates for component_id
  * @param {function} get_getters_context  function returning the DomainGettersAPI that contain the list of available getters
- * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
+ * @param {string}   secure_ctlxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
@@ -91,8 +90,7 @@ function hw_grouping_hook(
   component_templates,
   get_getters_context,
   secure_ctxt,
-  genfileslist_folder,
-  debug_print
+  debug_print,
 ) {
   let mapping_object = {}; /* the object to return the mapping rules */
   let my_hw_instances; /* array of hardware instances associated to component_id */
@@ -111,7 +109,7 @@ function hw_grouping_hook(
   ) {
     if (debug === true) {
       debug_print(
-        "[ERROR] mapping_hooks.hw_grouping_hook: incorrect parameter(s)"
+        "[ERROR] mapping_hooks.hw_grouping_hook: incorrect parameter(s)",
       );
     }
     /* exit now */
@@ -124,40 +122,54 @@ function hw_grouping_hook(
 
   /**
    *   DomainGettersAPI { resourceManagerGettersAPI, pinoutGettersAPI, clockGettersAPI, swProjectLevelGettersAPI, swConfigGettersAPI, dmaGettersAPI, nvicGettersAPI, extiGettersAPI, envVarGettersAPI, hwPlateformGetters}
-  */
- const globalGetters = get_getters_context();
- /*
-  * Retrieve all hardware instances associated to component_id in the configuration data
-  */
-  if (component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:GPIO")) {
+   */
+  const globalGetters = get_getters_context();
+  /*
+   * Retrieve all hardware instances associated to component_id in the configuration data
+   */
+  if (
+    component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:GPIO")
+  ) {
     my_hw_instances =
-      globalGetters?.pinoutGettersAPI?.pinoutAPI.getGpioGroupsIdentifiers(component_id);
-  }
-  else if (component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:DMA@")) {
+      globalGetters?.pinoutGettersAPI?.pinoutAPI.getGpioGroupsIdentifiers(
+        component_id,
+      );
+  } else if (
+    component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:DMA@")
+  ) {
     my_hw_instances =
-      globalGetters?.dmaGettersAPI?.DmaAPI.getAllAllocatedDMAResourcesBoundToStandalone(component_id);
+      globalGetters?.dmaGettersAPI?.DmaAPI.getAllAllocatedDMAResourcesBoundToStandalone(
+        component_id,
+      );
   } else {
     my_hw_instances =
-      globalGetters?.resourceManagerGettersAPI?.peripheralsResourceManagerAPI?.getPeripheralsBoundToSoftwareComponent(component_id);
+      globalGetters?.resourceManagerGettersAPI?.peripheralsResourceManagerAPI?.getPeripheralsBoundToSoftwareComponent(
+        component_id,
+      );
   }
 
   /**
-    * Domain name: peripheralsResourceManagerAPI
-    * RM domain getter list:
-    * [
-    * "getConfigurablePeripheralsFromComponent" ## getter for LUT extraction
-    * "getPeripheralBoundToSoftwareInstance"
-    * "getPeripheralsBoundToSoftwareComponent"
-    * "getPeripheralsBoundToSoftwareInstances"
-    * "getPeripheralSoftwareConfigurationsForComponent"
-    * "getSoftwareInstancesBoundToPeripheral"
-    * ]
-    */
-  const peripheralsResourceManagerAPI = globalGetters?.resourceManagerGettersAPI?.peripheralsResourceManagerAPI;
+   * Domain name: peripheralsResourceManagerAPI
+   * RM domain getter list:
+   * [
+   * "getConfigurablePeripheralsFromComponent" ## getter for LUT extraction
+   * "getPeripheralBoundToSoftwareInstance"
+   * "getPeripheralsBoundToSoftwareComponent"
+   * "getPeripheralsBoundToSoftwareInstances"
+   * "getPeripheralSoftwareConfigurationsForComponent"
+   * "getSoftwareInstancesBoundToPeripheral"
+   * ]
+   */
+  const peripheralsResourceManagerAPI =
+    globalGetters?.resourceManagerGettersAPI?.peripheralsResourceManagerAPI;
 
   const hw_instances_ids =
-    peripheralsResourceManagerAPI?.getPeripheralsBoundToSoftwareComponent(component_id);
-  console.info(`Selected Peripherals : ${hw_instances_ids} for component_id: ${component_id}`);
+    peripheralsResourceManagerAPI?.getPeripheralsBoundToSoftwareComponent(
+      component_id,
+    );
+  console.info(
+    `Selected Peripherals : ${hw_instances_ids} for component_id: ${component_id}`,
+  );
 
   if (my_hw_instances.length === 0) {
     /* Return an empty object */
@@ -170,12 +182,15 @@ function hw_grouping_hook(
      */
     let array_index = 0;
     for (let hw_instance of my_hw_instances) {
-
       let shouldGenerateCode = true; // default value
       let initTypeFromPeripheralConfig = "";
       let peripheralConfigList = null;
       let firstPeripheralConfig = null;
-      if (component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:GPIO")) {
+      if (
+        component_id.includes(
+          "STMicroelectronics::Device:STM32CubeMX2 Config:GPIO",
+        )
+      ) {
         peripheralConfigList =
           globalGetters?.pinoutGettersAPI?.pinoutAPI.getGpioGroupSoftwareConfigurations(
             hw_instance.id,
@@ -183,8 +198,11 @@ function hw_grouping_hook(
           ) || [];
         firstPeripheralConfig = peripheralConfigList[0].settings.parameters;
         hw_instance = hw_instance.name;
-      }
-      else if (component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:DMA@")) {
+      } else if (
+        component_id.includes(
+          "STMicroelectronics::Device:STM32CubeMX2 Config:DMA@",
+        )
+      ) {
         hw_instance = hw_instance.resourceId;
         peripheralConfigList =
           globalGetters?.dmaGettersAPI?.DmaAPI.getSoftwareInstancesBoundToStandalone(
@@ -202,8 +220,7 @@ function hw_grouping_hook(
           ) || [];
         firstPeripheralConfig = peripheralConfigList[0];
       }
-        initTypeFromPeripheralConfig =
-          firstPeripheralConfig?.info?.init_type;
+      initTypeFromPeripheralConfig = firstPeripheralConfig?.info?.init_type;
       console.info(
         "initTypeFromPeripheralConfig:",
         initTypeFromPeripheralConfig,
@@ -214,7 +231,6 @@ function hw_grouping_hook(
       // Keep exactly the same behavior, just with clearer name:
       shouldGenerateCode =
         initTypeFromPeripheralConfig !== "disabled" ? true : false;
-
 
       const generated = shouldGenerateCode;
 
@@ -228,7 +244,7 @@ function hw_grouping_hook(
        * Remove parent HW resource
        */
       let hw_instance_child = hw_instance;
-      const dotIndex = hw_instance.indexOf('.');
+      const dotIndex = hw_instance.indexOf(".");
 
       if (dotIndex !== -1) {
         // Get the substring after the first dot
@@ -241,15 +257,21 @@ function hw_grouping_hook(
       if (hw_instance_child === undefined || hw_instance_child === null) {
         /* exit now */
         console.warn(
-          "[WARNING] hw_grouping_hook: hw_instance_child is undefined or null"
+          "[WARNING] hw_grouping_hook: hw_instance_child is undefined or null",
         );
         return mapping_object;
       }
 
       /* Special case for Cortex-M core peripherals */
-       if ((hw_instance_child === 'MPU') || (hw_instance_child === 'NVIC') || (hw_instance_child === 'IDAU/SAU')
-          || (hw_instance_child === 'DEBUG') || (hw_instance_child === 'SCB') || (hw_instance_child === 'Systick')) {
-        hw_instance_child = 'Cortex_' + hw_instance_child;
+      if (
+        hw_instance_child === "MPU" ||
+        hw_instance_child === "NVIC" ||
+        hw_instance_child === "IDAU/SAU" ||
+        hw_instance_child === "DEBUG" ||
+        hw_instance_child === "SCB" ||
+        hw_instance_child === "Systick"
+      ) {
+        hw_instance_child = "Cortex_" + hw_instance_child;
       }
 
       /* Apply it for all templates of this component (.c and .h) */
@@ -312,7 +334,7 @@ function hw_grouping_hook(
           resource: hw_instance,
           template: template,
           output: output_filename,
-          hw_resource: hw_instance_child
+          hw_resource: hw_instance_child,
         };
         /* next array index */
         array_index++;
@@ -342,31 +364,100 @@ function hw_grouping_hook(
  *
  * @param {string}   component_id         identifier of the component being processed by the codegen service
  * @param {array}    component_templates  array of templates for component_id
- * @param {function} get_sw_instances     function returning the software instances (from the configuration data model) associated to the component id
- * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
- * @param {function} debug_print          function to evacuate logs
+ * @param {function} get_getters_context  function returning the DomainGettersAPI that contain the list of available getters
+ * @param {string}   _secure_ctxt         indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
+ * @param {function} _debugPrint          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
 function sw_grouping_hook(
   component_id,
   component_templates,
-  get_sw_instances,
-  secure_ctxt,
-  genfileslist_folder,
-  debugPrint
+  get_getters_context,
+  _secure_ctxt,
+  _debugPrint,
 ) {
   let arrayIndex = 0;
   let mappingObject = [];
+
+  const globalGetters = get_getters_context();
+  let generated = false;
+
+  /*
+   * Retrieve all hardware instances associated to component_id in the configuration data
+   */
+  if (
+    component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:GPIO")
+  ) {
+    const my_hw_instances =
+      globalGetters?.pinoutGettersAPI?.pinoutAPI.getGpioGroupsIdentifiers(
+        component_id,
+      );
+    for (const hw_instance of my_hw_instances) {
+      const peripheralConfigList =
+        globalGetters?.pinoutGettersAPI?.pinoutAPI.getGpioGroupSoftwareConfigurations(
+          hw_instance.id,
+          component_id,
+        ) || [];
+      if (
+        peripheralConfigList[0].settings.parameters?.info?.init_type !==
+        "disabled"
+      ) {
+        generated = true;
+        // exit from the loop as we found at least one instance to be generated
+        break;
+      }
+    }
+  } else if (
+    component_id.includes("STMicroelectronics::Device:STM32CubeMX2 Config:DMA@")
+  ) {
+    const my_hw_instances =
+      globalGetters?.dmaGettersAPI?.DmaAPI.getAllAllocatedDMAResourcesBoundToStandalone(
+        component_id,
+      );
+    for (const hw_instance of my_hw_instances) {
+      const hw_instance_id = hw_instance.resourceId;
+      const peripheralConfigList =
+        globalGetters?.dmaGettersAPI?.DmaAPI.getSoftwareInstancesBoundToStandalone(
+          component_id,
+          hw_instance_id,
+        ) || [];
+      if (peripheralConfigList[0].configuration?.info?.init_type !== "disabled") {
+        generated = true;
+        // exit from the loop as we found at least one instance to be generated
+        break;
+      }
+    }
+  } else {
+    let sw_instances_id =
+      globalGetters?.swConfigGettersAPI?.SWConfigurationAPI?.getInstances(
+        component_id,
+      );
+    for (const sw_instance_id of sw_instances_id) {
+      let sw_instance =
+        globalGetters?.swConfigGettersAPI?.SWConfigurationAPI?.getSwInstanceConfiguration(
+          sw_instance_id,
+        );
+      if (sw_instance?.info?.init_type !== "disabled") {
+        generated = true;
+        // exit from the loop as we found at least one instance to be generated
+        break;
+      }
+    }
+  }
+
+  // ## (generate or not) purpose##:
+  //check if the instance to be generated or not
+  if (!generated) return mappingObject; // Skip to the next hw_instance
+
   for (const template of component_templates) {
-    let outputFilename = '';
+    let outputFilename = "";
 
     outputFilename = getTemplateName(template);
 
     /*
      * Update the mapping object
      */
-    mappingObject.push(getHookResult(component_id, template, outputFilename))
+    mappingObject.push(getHookResult(component_id, template, outputFilename));
     /* next array index */
     arrayIndex++;
   } /* end loop on templates */
@@ -377,15 +468,16 @@ function sw_grouping_hook(
 
 function getTemplateName(templateFileName) {
   if (!templateFileName) {
-    return '';
+    return "";
   }
-  return templateFileName.replace('_template', '').replace('.hbs', '');
+  return templateFileName.replace("_template", "").replace(".hbs", "");
 }
+
 function getHookResult(component_id, templateName, outputFileName) {
   return {
     component: component_id,
-    resource_type: 'COMPONENT_ENTRY',
-    resource: 'no hardware resource',
+    resource_type: "COMPONENT_ENTRY",
+    resource: "no hardware resource",
     template: templateName,
     output: outputFileName,
   };

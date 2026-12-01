@@ -61,7 +61,7 @@ function helper_usb_get_index(pmaSettings, item)
  */
 function helper_usb_ep_calc_address(pmaSettings, index, bufferIndex = 0, asHexString = false) {
   // Base PMA address offset (device-specific constant).
-  const BASE = 0x20; // 32
+  const BASE = 0x40; // 64
 
   const parseUint = (v) => {
     // Normalize various input types (number, decimal string, hex string) into an unsigned integer.

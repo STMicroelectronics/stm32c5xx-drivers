@@ -58,7 +58,7 @@ extern "C" {
       {{assign 'aliases' (helper_gpio_create_aliases @root.pin_cfg.labels label_name)}}
       {{#with basic}}
         {{#if @root.aliases.master_label}}
-/* Primary aliases for GPIO {{../_foreignKey}} pin */
+/* GPIO pin aliases for {{../_foreignKey}} */
           {{#if (eq @root.current_layer 'HAL')}}
 {{@root.define}} {{helper_gpio_add_pad_right (concat (uppercase @root.aliases.master_label) "_PORT") 47}} HAL_GPIO{{@root.pin_cfg.port}}
 {{@root.define}} {{helper_gpio_add_pad_right (concat (uppercase @root.aliases.master_label) "_PIN") 47}} HAL_GPIO_PIN_{{@root.pin_cfg.index}}
@@ -82,12 +82,7 @@ extern "C" {
               {{/if}}
           {{/if}}
 
-          {{~assign 'found_other_labels' false}}
           {{#each @root.aliases.other_labels}}
-            {{#if (not @root.found_other_labels)}}
-/* Secondary aliases for GPIO {{../../_foreignKey}} pin */
-              {{~assign 'found_other_labels' true}}
-            {{/if}}
             {{#if (eq @root.current_layer 'HAL')}}
 {{@root.define}} {{helper_gpio_add_pad_right (concat (uppercase this) "_PORT") 47}} HAL_GPIO{{@root.pin_cfg.port}}
 {{@root.define}} {{helper_gpio_add_pad_right (concat (uppercase this) "_PIN") 47}} HAL_GPIO_PIN_{{@root.pin_cfg.index}}

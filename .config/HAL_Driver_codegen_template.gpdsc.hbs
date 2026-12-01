@@ -75,7 +75,8 @@
     HAL CORE GPIO DMA Init and I3C,
     HAL CORE GPIO DMA Init and I2S,
     HAL CORE Init and PKA,
-    HAL CORE GPIO Init and SMBUS,
+    HAL CORE GPIO Init and PLAY,
+    HAL CORE GPIO DMA Init and SMBUS,
     HAL CORE GPIO DMA Init and SPI,
     HAL CORE GPIO DMA Init and UART,
     HAL CORE GPIO DMA Init and USART,
@@ -317,10 +318,20 @@
       <require Cclass="Device" Cgroup="STM32 LL" Csub="PKA"/>
       {{/unless}}
     </condition>
-    <condition id="HAL CORE GPIO Init and SMBUS">
-      <description>STMicroelectronics HAL SMBUS Init dependencies</description>
-      <require condition="CMSIS Core"/>
+    <condition id="HAL CORE GPIO Init and PLAY">
+      <description>STMicroelectronics HAL PLAY Init dependencies</description>
       <require condition="HAL GPIO Init"/>
+      <require condition="HAL System Init"/>
+      <require condition="HAL CORE"/>
+      {{#unless (eq (@root.EnvVarAPI.getVariableValue 'HAL_PLAY_PROJECT_USE_HAL') undefined)}}
+      <require Cclass="Device" Cgroup="STM32 HAL" Csub="PLAY"/>
+      {{else}}
+      <require Cclass="Device" Cgroup="STM32 LL" Csub="PLAY"/>
+      {{/unless}}
+    </condition>
+    <condition id="HAL CORE GPIO DMA Init and SMBUS">
+      <description>STMicroelectronics HAL SMBUS Init dependencies</description>
+      <require condition="HAL CORE GPIO DMA Init"/>
       <require condition="HAL System Init"/>
       {{#unless (eq (@root.EnvVarAPI.getVariableValue 'HAL_SMBUS_PROJECT_USE_HAL') undefined)}}
       <require Cclass="Device" Cgroup="STM32 HAL" Csub="SMBUS"/>
@@ -388,8 +399,14 @@
       <require condition="HAL System Init"/>
       {{#unless (eq (@root.EnvVarAPI.getVariableValue 'HAL_AES_PROJECT_USE_HAL') undefined)}}
       <require Cclass="Device" Cgroup="STM32 HAL" Csub="AES"/>
+      {{#if (@root.EnvVarAPI.getVariableValue 'HAL_AES_USE_HARDWARE_KEY')}}
+      <require Cclass="Device" Cgroup="STM32 HAL" Csub="FLASH_ITF"/>
+      {{/if}}
       {{else}}
       <require Cclass="Device" Cgroup="STM32 LL" Csub="AES"/>
+      {{#if (@root.EnvVarAPI.getVariableValue 'HAL_AES_USE_HARDWARE_KEY')}}
+      <require Cclass="Device" Cgroup="STM32 LL" Csub="FLASH"/>
+      {{/if}}
       {{/unless}}
     </condition>
     <condition id="HAL CORE Init and FLASH">
@@ -555,6 +572,8 @@
         {{!-- User enables 'USE_HAL_MUTEX' inside CORE panel --}}
         {{#if (eq @root.get_osal_selection 'HAL NO OS')}}
       <require Cclass="Device" Cgroup="STM32 HAL" Csub="HAL OS" Cvariant="NO_OS"/>
+        {{else if (eq @root.get_osal_selection 'HAL OS template')}}
+      <require Cclass="Device" Cgroup="STM32 HAL" Csub="HAL OS" Cvariant="TEMPLATE OS"/>
         {{else}}
       <require Cclass="Device" Cgroup="STM32 HAL" Csub="HAL OS" Cvariant="FreeRTOS"/>
         {{/if}}
@@ -585,6 +604,13 @@
           {{#if (@root.EnvVarAPI.getVariableValue 'CORE_PROJECT_USE_ASSERT_DBG_STATE')}}
           #define USE_ASSERT_DBG_STATE
           {{/if}}
+        </Pre_Include_Global_h>
+        {{/if}}
+      {{/if}}
+      {{#if (and (eq Cgroup 'Cgroup="STM32CubeMX2 Config"') (eq Csub 'Csub="System"'))}}
+        {{#if (@root.EnvVarAPI.getVariableValue 'HAL_SYSTEM_USE_EARLY_INIT')}}
+        <Pre_Include_Global_h>
+          #define USE_EARLY_SYSTEM_INIT
         </Pre_Include_Global_h>
         {{/if}}
       {{/if}}

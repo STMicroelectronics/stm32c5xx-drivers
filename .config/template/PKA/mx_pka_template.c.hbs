@@ -159,32 +159,6 @@ hal_pka_handle_t *{{@root.fct_name}}_gethandle(void)
 {{/if}}
 {{/if}}
 
-{{#with security_privilege}}
-{{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/******************************************************************************/
-/*                       Privilege attribute management                       */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-/******************************************************************************/
-/*               Security and privilege attributes management                 */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-   * Full access security path:
-   * - Configure {{@root.current_resource}} resources security/privilege
-   */
-
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}
-{{/RIF}}
-
-  return SYSTEM_OK;
-}
-
-{{/with}}
 {{/with}}
 {{/each}}
 

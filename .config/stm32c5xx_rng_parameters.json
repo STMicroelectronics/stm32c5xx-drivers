@@ -58,6 +58,18 @@
               "type": "string",
               "title": "Resource initialization code generation",
               "description": "Pick whether the initialization code should be generated and automatically called at startup.",
+              "actions": [
+                {
+                  "type": "warning",
+                  "condition": "$get('peripheral.isBound', $resource.id) && ($value === 'called') && $get('sw-config.list-configurations', '{ \"init\": \"init_type\" }').some((cfg) => cfg.componentId.includes('Device:STM32CubeMX2 Config:PKA') && (cfg.values.init === 'called')) && $get('sw-config.list-configurations', '{ \"init\": \"init_type\" }').some((cfg) => cfg.componentId.includes('Device:STM32CubeMX2 Config:AES') && (cfg.values.init === 'called'))",
+                  "message": "PKA, RNG and SAES are bound. Reorder the ranking of generated initialization function calls as follows : RNG,PKA and SAES."
+                },
+                {
+                  "type": "warning",
+                  "condition": "($value === 'called') && (($get('sw-config.list-configurations', '{ \"init\": \"init_type\" }') || []).some((ins) => (ins.values && ins.values.init === 'called') && ins.componentId.includes('STM32CubeMX2 Config:CCB@')))",
+                  "message": "RNG initialization is callable while CCB initialization is also callable. Ensure the callable initialization strategy is coherent across these panels."
+                }
+              ],
               "oneOf": [
                 {
                   "title": "Callable",
@@ -92,8 +104,8 @@
                   "title": "Certified NIST",
                   "actions": [
                     {
-                  "type": "exclude",
-                  "condition": "true"
+                      "type": "exclude",
+                      "condition": "true"
                     }
                   ]
                 },
@@ -459,7 +471,7 @@
             "rng_cand_nist_cr": {
               "type": "integer",
               "title": "Candidate NIST",
-              "default":1048832,
+              "default":138747648,
               "actions": [
                 {
                   "type": "include",
@@ -469,7 +481,7 @@
                   "type": "set",
                   "condition": "$basic.rng_standard==1",
                   "attributes": {
-                    "const":1048832
+                    "const":138747648
                   }
                 },
                 {
@@ -537,7 +549,7 @@
             "rng_cand_german_bsi_cr": {
               "type": "integer",
               "title": "Candidate german BSI",
-              "default":136318720,
+              "default":137371392,
               "actions": [
                 {
                   "type": "include",
@@ -547,7 +559,7 @@
                   "type": "set",
                   "condition": "$basic.rng_standard==2",
                   "attributes": {
-                    "const":136318720
+                    "const":137371392
                   }
                 },
                 {
@@ -627,137 +639,6 @@
             "enable_auto_reset": {
               "type": "boolean",
               "title": "Automatic reset",
-              "default": false
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "#comment": "Use for instance for RNG",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
               "default": false
             }
           }

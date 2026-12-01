@@ -20,6 +20,7 @@
 {{assign 'strategy' @root.codegen_ctxt.strategy~}}
 {{assign 'current_resource' @root.codegen_ctxt.current_resource~}}
 {{assign 'instances' @root.codegen_ctxt.instances~}}
+{{assign 'parent_resource' @root.codegen_ctxt.parent_resource~}}
 {{assign 'dma_resource' @root.codegen_ctxt.dma_resource~}}
 {{> SYSTEM fct='system_check_ll_optim'}}
 /**
@@ -31,6 +32,27 @@
 /* Includes ------------------------------------------------------------------*/
 #include "mx_{{lowercase @root.current_resource}}.h"
 {{> RCC fct='include_rcc'~}}
+{{#each @root.instances~}}
+  {{~assign 'adc_cxt' config~}}
+  {{~assign 'current_resource' current_resource~}}
+  {{~assign 'current_layer' @root.adc_cxt.info.layer~}}
+{{#if @root.adc_cxt.basic.multimode.mode}}
+{{#unless (eq @root.adc_cxt.basic.multimode.mode "INDEPENDENT")}}
+  {{~assign 'multimode_instance_role' @root.adc_cxt.basic.multimode.instance_role~}}
+  {{~assign 'adc_mm_other_instance' (helper_adc_get_multimode_other_instance @root.codegen_ctxt.parent_resource @root.current_resource)}}
+  {{~#if (eq @root.multimode_instance_role "MASTER")}}
+#include "mx_hal_def.h" /* For ADC multimode, include linked ADC instance */
+  {{else}}
+    {{~assign 'multimode_slave_regular' (helper_adc_mm_is_slave_regular_mode @root.multimode_instance_role @root.adc_cxt.basic.multimode.mode)}}
+    {{~assign 'multimode_slave_injected' (helper_adc_mm_is_slave_injected_mode @root.multimode_instance_role @root.adc_cxt.basic.multimode.mode)}}
+  {{/if}}{{!multimode_instance_role}}
+{{/unless}}{{!multimode.mode}}
+{{else}}
+    {{~assign 'adc_mm_other_instance' undefined}}
+    {{~assign 'multimode_slave_regular' undefined}}
+    {{~assign 'multimode_slave_injected' undefined}}
+{{/if}}{{!multimode.mode}}
+{{/each}}
 
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
@@ -40,10 +62,8 @@
 /* Exported variables by reference--------------------------------------------*/
 {{#each @root.instances~}}
   {{~assign 'adc_cxt' config~}}
-  {{~log "ADC template adc_cxt:" (toJSON @root.adc_cxt)~}}
   {{~assign 'current_resource' current_resource~}}
   {{~assign 'current_layer' @root.adc_cxt.info.layer~}}
-  {{~log "ADC template current_resource:" @root.current_resource~}}
   {{#if (eq @root.current_layer 'HAL')}}
 static hal_adc_handle_t h{{@root.current_resource}};
 {{> DMA_HAL fct='get_dma_handles' resource=@root.dma_resource strategy=@root.codegen_ctxt.strategy}}
@@ -61,9 +81,8 @@ static hal_adc_handle_t h{{@root.current_resource}};
   {{~assign 'current_resource' current_resource~}}
   {{~assign 'name' @root.adc_cxt.name~}}
   {{~assign 'current_layer' @root.adc_cxt.info.layer~}}
-  {{~assign 'sbs_input_pin_remap' (eq (get 'peripheral.hardwareIpDescription.SBS.features.input_pin_remap') true)~}}
+  {{~assign 'sbs_input_pin_remap' (helper_adc_has_sbs_input_pin_remap @root.peripheralsResourceManagerAPI)~}}
   {{~assign 'current_index' (helper_common_get_index @root.current_resource)~}}
-  {{~log "ADC template instance:" (toJSON this)~}}
 {{! Initialize the context for LL code optimization ~}}
 {{assign 'lut_table'   (helper_adc_get_lut_table 'ADCV1')~}}
 {{helper_common_initialize_ll_code @root.optim_enable @root.lut_table @root.current_resource~}}
@@ -96,79 +115,14 @@ hal_adc_handle_t *{{@root.fct_name}}_init(void)
 
 {{#with system}}
 {{!==================== GPIO ====================}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
-{{assign 'did_sbs_remap_hal' false}}
-  {{#if @root.sbs_input_pin_remap}}
-{{assign 'adc_gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI @root.current_resource)}}
-{{!-- Configure SBS remap only for present pins (PB1, PB0, PC5, PC4) --}}
-{{assign 'sbs_flags' ''}}
-{{assign 'has_sbs' false}}
-{{assign 'not_first_flag' false}}
-{{assign 'remap_pc4' false}}
-{{assign 'remap_pc5' false}}
-{{assign 'remap_pb0' false}}
-{{assign 'remap_pb1' false}}
-    {{#each @root.adc_gpio_configs.list_config_pins}}
-      {{#if (eq port 'C')}}
-        {{#each pin}}
-          {{#if (or (eq this 5) (eq this '5'))}}
-            {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-            {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'HAL_SBS_REMAP_ADC_IN5_TO_PC5')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pc5' true}}
-          {{/if}}
-          {{#if (or (eq this 4) (eq this '4'))}}
-            {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-            {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'HAL_SBS_REMAP_ADC_IN2_TO_PC4')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pc4' true}}
-          {{/if}}
-        {{/each}}
-      {{/if}}
-      {{#if (eq port 'B')}}
-        {{#each pin}}
-          {{#if (or (eq this 1) (eq this '1'))}}
-            {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-            {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'HAL_SBS_REMAP_ADC_IN7_TO_PB1')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pb1' true}}
-          {{/if}}
-          {{#if (or (eq this 0) (eq this '0'))}}
-            {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-            {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'HAL_SBS_REMAP_ADC_IN6_TO_PB0')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pb0' true}}
-          {{/if}}
-        {{/each}}
-      {{/if}}
-    {{/each}}
-    {{#if @root.remap_pc4}}
-      {{#if @root.remap_pc5}}
-        {{#if @root.remap_pb0}}
-          {{#if @root.remap_pb1}}
-        {{assign 'sbs_flags' 'HAL_SBS_REMAP_ADC_IN_ALL'}}
-          {{/if}}
-        {{/if}}
-      {{/if}}
-    {{/if}}
-    {{#if @root.has_sbs}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
+{{#if @root.sbs_input_pin_remap}}
+{{assign 'adc_sbs_remap_flags' (helper_adc_get_sbs_pin_remap_flags @root.gpio_configs 'HAL')~}}
+  {{#if @root.adc_sbs_remap_flags}}
   /* Enable channel pin remap */
-  HAL_SBS_EnableADCChannelPinRemap({{@root.sbs_flags}});
-    {{assign 'did_sbs_remap_hal' true}}
-    {{/if}}
+  HAL_SBS_EnableADCChannelPinRemap({{@root.adc_sbs_remap_flags}});
   {{/if}}
+{{/if}}
 {{!==================== NVIC for ADC ====================}}
 {{#with nvic}}
 {{#if enable_interruption}}
@@ -183,16 +137,25 @@ hal_adc_handle_t *{{@root.fct_name}}_init(void)
 {{!==================== DMA ====================}}
 {{#with dma}}
 {{#if dma_enable}}
-  /* Configure DMA */
-{{> DMA_HAL fct='init' needs=dma_config.needs}}
+{{> DMA_HAL fct='init' needs=dma_config.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link DMA handle to ADC handle */
-  HAL_ADC_REG_SetDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}});
+  if (HAL_ADC_REG_SetDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
+  {
+    return NULL;
+  }
 
 {{/if}}
 {{/with}}{{! dma ~}}
 {{/with}}{{! system}}
   return &h{{@root.current_resource}};
 }
+
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{#with system.dma}}
+{{#if dma_enable}}
+{{> DMA_HAL fct='init_independently' needs=dma_config.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/with}}
 
 void {{@root.fct_name}}_deinit(void)
 {
@@ -203,12 +166,12 @@ void {{@root.fct_name}}_deinit(void)
 {{> RCC fct='kernel_clock_deinit' hw_resource=@root.current_resource}}
 
 {{#with system}}
-  {{#if @root.sbs_input_pin_remap}}
-    {{#if @root.did_sbs_remap_hal}}
+{{#if @root.sbs_input_pin_remap}}
+  {{#if @root.adc_sbs_remap_flags}}
   /* Disable all ADC channel pin remaps */
   HAL_SBS_DisableADCChannelPinRemap(HAL_SBS_REMAP_ADC_IN_ALL);
-    {{/if}}
   {{/if}}
+{{/if}}
 {{!==================== NVIC for ADC ====================}}
 {{#with nvic}}
 {{#if enable_interruption}}
@@ -242,77 +205,12 @@ ADC_TypeDef *{{@root.fct_name}}_init(void)
 
 {{#with system}}
 {{!==================== GPIO ====================}}
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource}}
-{{assign 'did_sbs_remap_ll' false}}
-  {{#if @root.sbs_input_pin_remap}}
-{{assign 'adc_gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI @root.current_resource)}}
-{{!-- Configure SBS remap only for present pins (PB1, PB0, PC5, PC4) --}}
-{{assign 'sbs_flags' ''}}
-{{assign 'has_sbs' false}}
-{{assign 'not_first_flag' false}}
-{{assign 'remap_pc4' false}}
-{{assign 'remap_pc5' false}}
-{{assign 'remap_pb0' false}}
-{{assign 'remap_pb1' false}}
-{{#each @root.adc_gpio_configs.list_config_pins}}
-  {{#if (eq port 'C')}}
-    {{#each pin}}
-      {{#if (or (eq this 5) (eq this '5'))}}
-        {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-        {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'LL_SBS_REMAP_ADC_IN5_TO_PC5')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pc5' true}}
-      {{/if}}
-      {{#if (or (eq this 4) (eq this '4'))}}
-        {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-        {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'LL_SBS_REMAP_ADC_IN2_TO_PC4')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pc4' true}}
-      {{/if}}
-    {{/each}}
-  {{/if}}
-  {{#if (eq port 'B')}}
-    {{#each pin}}
-      {{#if (or (eq this 1) (eq this '1'))}}
-        {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-        {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'LL_SBS_REMAP_ADC_IN7_TO_PB1')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pb1' true}}
-      {{/if}}
-      {{#if (or (eq this 0) (eq this '0'))}}
-        {{#if @root.not_first_flag}}
-          {{assign 'sbs_flags' (concat @root.sbs_flags ' | ')}}
-        {{/if}}
-        {{assign 'sbs_flags' (concat @root.sbs_flags 'LL_SBS_REMAP_ADC_IN6_TO_PB0')}}
-        {{assign 'not_first_flag' true}}
-        {{assign 'has_sbs' true}}
-        {{assign 'remap_pb0' true}}
-      {{/if}}
-    {{/each}}
-  {{/if}}
-{{/each}}
-{{#if @root.remap_pc4}}
-  {{#if @root.remap_pc5}}
-    {{#if @root.remap_pb0}}
-      {{#if @root.remap_pb1}}
-        {{assign 'sbs_flags' 'LL_SBS_REMAP_ADC_IN_ALL'}}
-      {{/if}}
-    {{/if}}
-  {{/if}}
-{{/if}}
-{{#if @root.has_sbs}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
+{{#if @root.sbs_input_pin_remap}}
+{{assign 'adc_sbs_remap_flags' (helper_adc_get_sbs_pin_remap_flags @root.gpio_configs 'LL')~}}
+{{#if @root.adc_sbs_remap_flags}}
   /* Enable channel pin remap */
-  LL_SBS_EnableADCChannelPinRemap({{@root.sbs_flags}});
-  {{assign 'did_sbs_remap_ll' true}}
+  LL_SBS_EnableADCChannelPinRemap({{@root.adc_sbs_remap_flags}});
 {{/if}}
 {{/if}}
 {{!==================== NVIC for ADC ====================}}
@@ -329,8 +227,7 @@ ADC_TypeDef *{{@root.fct_name}}_init(void)
 {{!==================== DMA ====================}}
 {{#with dma}}
 {{#if dma_enable}}
-  /* Configure DMA */
-{{> DMA_LL fct='init' needs=dma_config.needs}}
+{{> DMA_LL fct='init' needs=dma_config.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
 {{/if}}
 {{log '========== dma_enable: 'dma_enable~}}
@@ -341,6 +238,13 @@ ADC_TypeDef *{{@root.fct_name}}_init(void)
   return {{@root.current_resource}};
 }
 
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{#with system.dma}}
+{{#if dma_enable}}
+{{> DMA_LL fct='init_independently' needs=dma_config.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/with}}
+
 void {{@root.fct_name}}_deinit(void)
 {
 {{> ADC_LL fct='deinit'}}
@@ -350,12 +254,12 @@ void {{@root.fct_name}}_deinit(void)
 {{> RCC fct='kernel_clock_deinit' hw_resource=@root.current_resource}}
 
 {{#with system}}
-  {{#if @root.sbs_input_pin_remap}}
-  {{#if @root.did_sbs_remap_ll}}
+{{#if @root.sbs_input_pin_remap}}
+  {{#if @root.adc_sbs_remap_flags}}
   /* Disable all ADC channel pin remaps */
   LL_SBS_DisableADCChannelPinRemap(LL_SBS_REMAP_ADC_IN_ALL);
   {{/if}}
-  {{/if}}
+{{/if}}
 {{!==================== NVIC for ADC ====================}}
 {{#with nvic}}
 {{#if enable_interruption}}
@@ -375,7 +279,6 @@ void {{@root.fct_name}}_deinit(void)
 {{!==================== DMA ====================}}
 {{#with dma}}
 {{#if dma_enable}}
-  /* Configure DMA */
 {{> DMA_LL fct='deinit' needs=dma_config.needs}}
 
 {{/if}}

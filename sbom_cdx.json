@@ -1,15 +1,15 @@
 {
     "bomFormat": "CycloneDX",
     "specVersion": "1.5",
-    "serialNumber": "urn:uuid:2eec22a4-47fc-40c4-8b1b-67139c31e5ee",
+    "serialNumber": "urn:uuid:644d83e3-de2f-4070-8fbf-6d1b6d73da20",
     "version": 1,
     "metadata": {
-        "timestamp": "2026-06-01T10:13:32Z",
+        "timestamp": "2026-11-11T17:53:47Z",
         "tools": [
             {
                 "vendor": "Black Duck",
                 "name": "Hub",
-                "version": "2026.1.1"
+                "version": "2026.7.0"
             },
             {
                 "vendor": "CycloneDX",
@@ -24,9 +24,9 @@
         ],
         "component": {
             "type": "application",
-            "bom-ref": "c87c0c7a-8089-4327-b861-6d9e89de6f23",
+            "bom-ref": "b4dc765a-6771-4c32-b680-a39979fcf276",
             "name": "stm32c5xx_HAL_Drivers",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "licenses": [
                 {
                     "license": {
@@ -44,18 +44,21 @@
                 },
                 {
                     "name": "BlackDuck-ComponentVersion",
-                    "value": "c87c0c7a-8089-4327-b861-6d9e89de6f23"
+                    "value": "b4dc765a-6771-4c32-b680-a39979fcf276"
                 }
             ]
+        },
+        "supplier": {
+            "name": "STMicroelectronics NV"
         }
     },
     "components": [
         {
             "type": "library",
-            "bom-ref": "c87c0c7a-8089-4327-b861-6d9e89de6f23---1905fb51-74fa-492e-8510-94f87494e980",
+            "bom-ref": "b4dc765a-6771-4c32-b680-a39979fcf276---a55cb9da-1438-4551-b554-0ae6430855d1",
             "author": "STMicroelectronics",
             "name": "stm32c5xx_HAL_Drivers",
-            "version": "2.1.0",
+            "version": "2.2.0",
             "licenses": [
                 {
                     "license": {
@@ -73,16 +76,16 @@
                 },
                 {
                     "name": "BlackDuck-ComponentVersion",
-                    "value": "1905fb51-74fa-492e-8510-94f87494e980"
+                    "value": "a55cb9da-1438-4551-b554-0ae6430855d1"
                 }
             ]
         }
     ],
     "dependencies": [
         {
-            "ref": "c87c0c7a-8089-4327-b861-6d9e89de6f23",
+            "ref": "b4dc765a-6771-4c32-b680-a39979fcf276",
             "dependsOn": [
-                "c87c0c7a-8089-4327-b861-6d9e89de6f23---1905fb51-74fa-492e-8510-94f87494e980"
+                "b4dc765a-6771-4c32-b680-a39979fcf276---a55cb9da-1438-4551-b554-0ae6430855d1"
             ]
         }
     ]

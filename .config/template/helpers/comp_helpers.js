@@ -1,13 +1,16 @@
 /**
- * @file Helpers functions used for COMP SW component
- * @license
- * Copyright (c) 2024 STMicroelectronics.
- * All rights reserved.
- *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- */
+  * @file Helpers functions used for COMP SW component
+  * @license
+  * @attention
+  *
+  * Copyright (c) 2026 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  */
 
 /**
  * Transform the comparator input name to be compliant with HAL/LL COMP driver
@@ -27,30 +30,20 @@ function helper_comp_transform_input_name(input) {
     input = input.replace(/3\/4/g, '3_4');
 
     // Handle special cases
-    if (input === 'DAC1_INT') {
-      return 'DAC1_CH1';
-    } else if (input === 'DAC2_INT') {
-      return 'DAC1_CH2';
+    const dacInput = helper_comp_transform_dac_input_name(input);
+    if (dacInput !== input) {
+      return dacInput;
     } else if (input === 'VSENS') {
       return 'TEMPSENSOR';
     }
 
     // Handle dynamic cases for COMPx_INMx and COMPx_INPx
-    const compRegex = /^COMP(\d+)_IN(M|P)(\d+)$/; // Match patterns like COMP1_INM1, COMP2_INP2, etc.
+    const compRegex = /^COMP(\d+)_IN(M|P)(\d+)$/i; // Match patterns like COMP1_INM1, COMP2_INP2, etc.
     const match = input.match(compRegex);
     if (match) {
       const compNumber = match[1]; // Extract the COMP number (e.g., "1", "2", "3")
       const ioNumber = match[3];  // Extract the IO number (e.g., "1", "2", "3")
       return `IO${ioNumber}`;     // Return the transformed name (e.g., "IO1", "IO2", etc.)
-    }
-
-    // Handle dynamic cases for DACx_OUTy
-    const dacRegex = /^dac(\d+)_out(\d+)$/i; // Match patterns like dac9_out1, dac8_out2, etc.
-    const dacMatch = input.match(dacRegex);
-    if (dacMatch) {
-      const dacNumber = dacMatch[1]; // Extract the DAC number (e.g., "9", "8")
-      const channelNumber = dacMatch[2]; // Extract the channel number (e.g., "1", "2")
-      return `DAC${dacNumber}_CH${channelNumber}`; // Return the transformed name (e.g., "DAC9_CH1", "DAC8_CH2", etc.)
     }
 
     // Handle dynamic cases for OPAMPx_INT
@@ -66,6 +59,106 @@ function helper_comp_transform_input_name(input) {
   } catch (e) {
     console.error(`transform_input_name: ${e}`);
     return null;
+  }
+}
+
+/**
+ * Transform DAC interconnect source names to be compliant with HAL/LL COMP driver.
+ * Examples: "dac2_out1" --> "DAC2_CH1", "DAC1_INT" --> "DAC1_CH1".
+ * @param {string} input - The DAC input name to transform.
+ * @returns {string} The transformed DAC input name, or original input when not a DAC source.
+ */
+function helper_comp_transform_dac_input_name(input) {
+  try {
+    if (typeof input !== 'string') {
+      throw new Error('Input must be a string');
+    }
+
+    return input
+      .replace(/^dac(\d+)_out(\d+)$/i, (_, dacNumber, channelNumber) => `DAC${dacNumber}_CH${channelNumber}`)
+      .replace(/^DAC1_INT$/, 'DAC1_CH1')
+      .replace(/^DAC2_INT$/, 'DAC1_CH2')
+      .replace(/^DAC3_INT$/, 'DAC2_CH1')
+      .replace(/^DAC4_INT$/, 'DAC2_CH2');
+
+  } catch (e) {
+    console.error(`helper_comp_transform_dac_input_name: ${e.message}`);
+    return input;
+  }
+}
+
+/**
+ * Transform a comparator input plus interconnect source name into a human-readable
+ * title displayed in the configuration UI.
+ * Handles every input plus source variant:
+ *  - GPIO:  "COMP1_INP1" / "OPAMP1_INP0" --> "IO1" / "IO0"
+ *  - DAC:   "dac2_out1"                   --> "DAC2_CH1"
+ *  - DAC (legacy alias): "DAC1_INT"       --> "DAC1_CH1"
+ *  - OPAMP: "opamp1_int"                  --> "OPAMP1 output"
+ * Any other source is returned unchanged.
+ * @param {string} source - The interconnect source name to transform.
+ * @returns {string} The human-readable display name.
+ */
+function helper_comp_get_input_plus_display_name(source) {
+  try {
+    if (typeof source !== 'string') {
+      throw new Error('Input must be a string');
+    }
+
+    const dacSource = helper_comp_transform_dac_input_name(source);
+    if (dacSource !== source) {
+      return dacSource;
+    }
+
+    return source
+      // GPIO: COMPx_INPy or OPAMPx_INPy --> IOy
+      .replace(/(?:COMP|OPAMP)\d+_INP(\w+)/gi, 'IO$1')
+      // OPAMP internal connection: opampx_int --> OPAMPx output
+      .replace(/opamp(\d+)_int/gi, 'OPAMP$1 output');
+  } catch (e) {
+    console.error(`helper_comp_get_input_plus_display_name: ${e.message}`);
+    return source;
+  }
+}
+
+/**
+ * Transform a comparator input minus interconnect source name into a human-readable
+ * title displayed in the configuration UI.
+ * Handles every input minus source variant:
+ *  - GPIO:  "COMP1_INM1" / "OPAMP1_INN0" --> "IO1" / "IO0"
+ *  - DAC:   "dac1_out1"                   --> "DAC1_CH1"
+ *  - DAC (legacy alias): "DAC1_INT"       --> "DAC1_CH1"
+ *  - OPAMP: "opamp1_int"                  --> "OPAMP1 output"
+ *  - VrefInt: "VBG" / "1/2 VBG"           --> "VrefInt" / "1/2 VrefInt"
+ *  - Temperature sensor: "VSENS"          --> "Temperature sensor"
+ * Any other source is returned unchanged.
+ * @param {string} source - The interconnect source name to transform.
+ * @returns {string} The human-readable display name.
+ */
+function helper_comp_get_input_minus_display_name(source) {
+  try {
+    if (typeof source !== 'string') {
+      throw new Error('Input must be a string');
+    }
+
+    const dacSource = helper_comp_transform_dac_input_name(source);
+    if (dacSource !== source) {
+      return dacSource;
+    }
+
+    return source
+      // GPIO: COMPx_INMy or OPAMPx_INNy --> IOy
+      .replace(/COMP\d+_INM(\w+)/gi, 'IO$1')
+      .replace(/OPAMP\d+_INN(\w+)/gi, 'IO$1')
+      // OPAMP internal connection: opampx_int --> OPAMPx output
+      .replace(/opamp(\d+)_int/gi, 'OPAMP$1 output')
+      // Internal voltage reference (incl. fractions like "1/2 VBG")
+      .replace('VBG', 'VrefInt')
+      // Temperature sensor
+      .replace('VSENS', 'Temperature sensor');
+  } catch (e) {
+    console.error(`helper_comp_get_input_minus_display_name: ${e.message}`);
+    return source;
   }
 }
 
@@ -403,6 +496,9 @@ function helper_comp_get_irq_handler(nvic_api, exti_api, resource, config) {
 
 module.exports = {
   helper_comp_transform_input_name,
+  helper_comp_transform_dac_input_name,
+  helper_comp_get_input_plus_display_name,
+  helper_comp_get_input_minus_display_name,
   helper_comp_transform_blk_src_name,
   helper_comp_get_instance_nb,
   helper_comp_get_instance_nb_parity,

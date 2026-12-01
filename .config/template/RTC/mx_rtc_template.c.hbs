@@ -55,8 +55,8 @@
   {{~assign 'name' @root.RTC_cxt.name~}}
   {{~assign 'current_layer' @root.RTC_cxt.info.layer~}}
 {{! Initialize the context for LL code optimization ~}}
-{{!-- {{assign 'lut_table'   (helper_RTC_get_lut_table 'V1')~}} --}}
-    {{~helper_common_initialize_ll_code @root.optim_enable @root.lut_table @root.current_resource~}}
+  {{assign 'lut_table' (helper_rtc_get_lut_table 'V1')~}}
+  {{~helper_common_initialize_ll_code @root.optim_enable @root.lut_table "undefined"~}}
 /******************************************************************************/
 /** Exported functions for {{@root.current_resource}} in {{@root.current_layer}} layer            **/
 /******************************************************************************/
@@ -364,15 +364,16 @@ system_status_t {{@root.fct_name}}_init(void)
         {{/with}} {{! wake_up}}
         {{#with timestamp}}
           {{#if enable_timestamp}}
-  /* Configure timestamp */
+            {{#if pin_source}}
   hal_rtc_timestamp_config_t timestamp_config;
   timestamp_config.input_edge_polarity = HAL_RTC_TIMESTAMP_EDGE_{{timestamp_pin_edge}};
+  /* Configure the RTC_TS timestamp input edge */
   if (HAL_RTC_TIMESTAMP_SetConfig(&timestamp_config) != HAL_OK)
   {
     return SYSTEM_PERIPHERAL_ERROR;
   }
 
-            {{#if pin_source}}
+  /* Enable timestamp capture on the RTC_TS pin */
   if (HAL_RTC_TIMESTAMP_EnablePinSource() != HAL_OK)
   {
     return SYSTEM_PERIPHERAL_ERROR;
@@ -380,20 +381,34 @@ system_status_t {{@root.fct_name}}_init(void)
 
             {{/if}}
             {{#if tamper_source_void}}
+  /* Enable timestamp capture on tamper events */
   if (HAL_RTC_TIMESTAMP_EnableTamperSource() != HAL_OK)
   {
     return SYSTEM_PERIPHERAL_ERROR;
   }
 
             {{/if}}
-            {{#if (or (eq tamper_source 'TAMP1')(eq tamper_source 'TAMP2')(eq tamper_source 'TAMP3')(eq tamper_source 'TAMP4')(eq tamper_source 'TAMP5')(eq tamper_source 'TAMP6')(eq tamper_source 'TAMP7')(eq tamper_source 'TAMP8'))}}
+            {{#unless enable_tamper_source_multiple}}
+              {{#if (or (eq tamper_source 'TAMP1')(eq tamper_source 'TAMP2')(eq tamper_source 'TAMP3')(eq tamper_source 'TAMP4')(eq tamper_source 'TAMP5')(eq tamper_source 'TAMP6')(eq tamper_source 'TAMP7')(eq tamper_source 'TAMP8'))}}
+  /* Enable timestamp capture on the the selected external tamper event */
   if (HAL_RTC_TIMESTAMP_EnableTamperSource(HAL_RTC_TIMESTAMP_{{tamper_source}}) != HAL_OK)
   {
     return SYSTEM_PERIPHERAL_ERROR;
   }
 
-            {{/if}}
+              {{/if}}
+            {{else}}
+              {{#with (helper_rtc_get_timestamp_tamper_mask tamper_source_multiple 'HAL') as |tamper_mask|}}
+  /* Enable timestamp capture on the selected external tamper events */
+  if (HAL_RTC_TIMESTAMP_EnableTamperSource({{tamper_mask}}) != HAL_OK)
+  {
+    return SYSTEM_PERIPHERAL_ERROR;
+  }
+
+              {{/with}}
+            {{/unless}}
             {{#if internal_tamper_source}}
+  /* Enable timestamp capture on internal tamper events */
   if (HAL_RTC_TIMESTAMP_EnableITamperSource() != HAL_OK)
   {
     return SYSTEM_PERIPHERAL_ERROR;
@@ -401,6 +416,7 @@ system_status_t {{@root.fct_name}}_init(void)
 
             {{/if}}
             {{#if internal_timestamp}}
+  /* Enable timestamp capture on internal RTC events */
   if (HAL_RTC_TIMESTAMP_EnableInternalSource() != HAL_OK)
   {
     return SYSTEM_PERIPHERAL_ERROR;
@@ -482,13 +498,19 @@ system_status_t {{@root.fct_name}}_init(void)
   }
 
       {{/if}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
       {{#with system}}
         {{#with nvic}}
           {{#if enable_interruption}}
-            {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context irq_line_priority.needs @root.current_resource irq_handler_generation)}}
-            {{#> CORTEX fct='init' layer=@root.current_layer needs=irq_line_priority.needs}}
+            {{#if irq_line_priority}}
+              {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context irq_line_priority.needs @root.current_resource irq_handler_generation)}}
+              {{#> CORTEX fct='init' layer=@root.current_layer needs=irq_line_priority.needs}}
+              {{/CORTEX}}
+            {{else if irq_line_priority_s}}
+              {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context irq_line_priority_s.needs @root.current_resource irq_handler_generation)}}
+              {{#> CORTEX fct='init' layer=@root.current_layer needs=irq_line_priority_s.needs}}
             {{/CORTEX}}
+            {{/if}}
           {{/if}}
         {{/with}}
       {{/with}}
@@ -509,109 +531,8 @@ void {{@root.fct_name}}_deinit(void)
       {{/with}}
 }
 
-{{#with security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-   * Full access security path:
-   * Configure RTC resources security/privilege attributes
-   */
-
-  {{#> PWR_HAL fct='generate_write_protection_disable'}}
-{{/PWR_HAL}}
-
- {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
- {{/RCC}}
-
-  /* Disable write protection */
-  if (HAL_RTC_DisableWriteProtection() != HAL_OK)
-  {
-    return SYSTEM_PERIPHERAL_ERROR;
-  }
-
-{{#with security}}
-{{assign "access_levels_all_states" (helper_rtc_attribute_all_states access_levels)}}
-{{#unless  @root.access_levels_all_states.allNegative}}
-{{#if @root.access_levels_all_states.allPositive}}
-
-  /* Configure security attributes for RTC peripheral */
-  if (HAL_RTC_SetSecAttr(HAL_RTC_SEC_ITEM_ALL, HAL_RTC_SEC) != HAL_OK)
-  {
-    return SYSTEM_PERIPHERAL_ERROR;
-  }
-
-{{else}}
-{{assign "security_items" (helper_rtc_get_attribute_items @root.current_layer 'SEC' access_levels)}}
-{{#unless (eq security_items '')}}
-
-  /* Configure security attributes for RTC peripheral */
-  if (HAL_RTC_SetSecAttr({{@root.security_items}}, HAL_RTC_SEC) != HAL_OK)
-  {
-    return SYSTEM_PERIPHERAL_ERROR;
-  }
-
-{{else}}
-{{log "No specific security attributes require configuration for this RTC instance."}}
-{{/unless}}
-{{/if}}
-{{else}}
-{{log "No security attributes (all) require configuration for this RTC instance."}}
-{{/unless}}
-{{/with}}
-
-{{#with privilege}}
-{{assign "access_levels_all_states" (helper_rtc_attribute_all_states access_levels)}}
-{{#unless  @root.access_levels_all_states.allNegative}}
-{{#if @root.access_levels_all_states.allPositive}}
-
-  /* Configure privilege attributes for RTC peripheral */
-  if (HAL_RTC_SetPrivAttr(HAL_RTC_PRIV_ITEM_ALL, HAL_RTC_PRIV) != HAL_OK)
-  {
-    return SYSTEM_PERIPHERAL_ERROR;
-  }
-
-{{else}}
-{{assign "privilege_items" (helper_rtc_get_attribute_items @root.current_layer 'PRIV' access_levels)}}
-{{#unless (eq privilege_items '')}}
-
-  /* Configure privilege attributes for RTC peripheral */
-  if (HAL_RTC_SetPrivAttr({{@root.privilege_items}}, HAL_RTC_PRIV) != HAL_OK)
-  {
-    return SYSTEM_PERIPHERAL_ERROR;
-  }
-
-{{else}}
-{{log "No specific privilege attributes require configuration for this RTC instance."}}
-{{/unless}}
-{{/if}}
-{{else}}
-{{log "No privilege attributes (all) require configuration for this RTC instance."}}
-{{/unless}}
-{{/with}}
-
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-
-{{#if illegal_access}}
-  /* Enable HSEM IAC interrupt */
-  HAL_RIF_IAC_EnableIT(HAL_RIF_IAC_RTC);
-{{/if}}
-
-  /* Enable write protection */
-  if (HAL_RTC_EnableWriteProtection() != HAL_OK)
-  {
-    return SYSTEM_PERIPHERAL_ERROR;
-  }
-
-  return SYSTEM_OK;
-}
-{{/with}}
-
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 {{else}} {{! @root.current_layer 'HAL'}}
 {{#> RTC_LL fct='init'}}
 
@@ -619,9 +540,7 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void)
 {{#> RTC_LL fct='deinit'}}
 
 {{/RTC_LL}}
-{{#> RTC_LL fct='config_security_privilege'}}
-
-{{/RTC_LL}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 {{/if}} {{! @root.current_layer 'HAL'}}
 {{> CORTEX fct='generate_irqhandler' type='implementation' component='RTC'}}
   {{/with}}

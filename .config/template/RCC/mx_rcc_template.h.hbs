@@ -28,6 +28,7 @@
 {{~assign 'all_ppp_clock_configs' (helper_rcc_get_all_perifs_clock_config @root.all_resources) ~}}
 {{~assign 'system_config' (helper_rcc_get_system_config @root.rcc_ctx) ~}}
 {{~assign 'used_oscillators' (helper_rcc_get_used_osc @root.system_config @root.all_ppp_clock_configs) ~}}
+{{~assign 'only_ll' (helper_common_check_if_only_ll @root.EnvVarAPI)~}}
 /**
   ******************************************************************************
   * @file           : mx_rcc.h
@@ -43,7 +44,14 @@ extern "C" {
 #endif /* __cplusplus */
 
 /* Includes ------------------------------------------------------------------*/
-#include "stm32_{{lowercase @root.rcc_ctx.info.layer}}.h"
+{{#if @root.only_ll}}
+#include "stm32_ll.h"
+{{else}}
+#include "stm32_hal.h"
+  {{#if (eq @root.current_layer 'LL')}}
+#include "stm32_ll.h"
+  {{/if}}
+{{/if}}
 #include "mx_def.h"
 
 /* Exported types ------------------------------------------------------------*/
@@ -65,18 +73,23 @@ extern "C" {
 system_status_t {{@root.fct_name}}_init(void);
 void {{@root.fct_name}}_deinit(void);
 
-{{> CORTEX fct='generate_irqhandler' type='prototype' component='RCC'}}
-{{#if (eq @root.current_layer 'HAL')}}
-{{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='prototype'}}
-{{/if}}
+{{>CORTEX fct='generate_irqhandler' type='prototype' component='RCC'}}
+  {{#if (eq @root.current_layer 'HAL')}}
+{{>GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='prototype'}}
+{{>GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+  {{else}}
+{{>GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+  {{/if}}
 
 {{/with}}
 
 {{~#if (helper_rcc_is_controlled_by_periph @root.rcc_ctx)}}
   {{#each @root.all_resources}}
+    {{#if (helper_rcc_is_clock_config_needed this)}}
 
 system_status_t mx_rcc_{{lowercase this}}_clock_config(void);
 system_status_t mx_rcc_{{lowercase this}}_clock_deactivate(void);
+    {{/if}}
   {{/each~}}
 {{else}}
 
@@ -96,6 +109,19 @@ system_status_t mx_rcc_psi_config(void);
 system_status_t mx_rcc_psi_deactivate(void);
   {{/if}}
 {{/unless}}
+
+{{#if @root.rcc_ctx.runtime.crypto_reset}}
+
+/******************************************************************************/
+/* Runtime APIs                                                               */
+/******************************************************************************/
+  {{! Declare crypto reset function when at least one crypto IP (CCB/PKA/RNG/SAES) is active ~}}
+  {{~assign 'crypto_reset_info' (helper_rcc_get_active_crypto_ips @root.all_resources)~}}
+  {{#if @root.crypto_reset_info.has_crypto~}}
+void mx_rcc_crypto_reset(void);
+
+  {{/if}}
+{{/if}}
 
 #ifdef __cplusplus
 }

@@ -222,7 +222,7 @@ static hal_exti_handle_t h{{@root.get_exti_cfg_config_object.resourceId}};
 {{else if (eq fct 'exti_get_init')}}
   {{! ~}}
   {{! Initialize EXTI line which is not linked to a GPIO (ex MSI_PLL_UNLOCK in RCC)~}}
-  {{! > EXTI fct='exti_get_init' layer=@root.current_layer needs=PLLUnlockEXTI.needs found_exti=@root.found_exti~}}
+  {{! > EXTI fct='exti_get_init' layer=@root.current_layer needs=exti.needs found_exti=@root.found_exti init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   {{!       needs: only 1 need will be handled at one time (ex: [{ "id": "<uuid-#1>" }])~}}
   {{!       found_exti: boolean to generate only 1 time the hal_exti_config_t parameter~}}
   {{!~}}
@@ -234,7 +234,12 @@ static hal_exti_handle_t h{{@root.get_exti_cfg_config_object.resourceId}};
   {{/each~}}
   {{~assign 'found_exti' found_exti~}}
   {{assign 'exti_line' (helper_exti_extract_number @root.get_exti_cfg_config_object.resourceId)~}}
+  {{~assign 'init_model' init_model~}}
+  {{#if (eq @root.init_model undefined)}}
+    {{~assign 'init_model' 0~}}
+  {{/if}}
   {{!log "EXTI_Partial: get_exti_cfg_config_object" @root.get_exti_cfg_config_object~}}
+{{#if (eq @root.init_model 0)}}
   {{#if (eq @root.layer 'HAL')~}}
     {{#with @root.get_exti_cfg_config_object.configuration.basic}}
       {{#unless (eq trigger_detection undefined)}}
@@ -254,8 +259,11 @@ static hal_exti_handle_t h{{@root.get_exti_cfg_config_object.resourceId}};
       {{/unless}}
       {{#unless (eq mode 'NONE')}}
   /* Enable the {{mode}} mode */
+        {{#if (and (eq trigger_detection undefined) (eq mode 'INTERRUPT'))}}
+  /* HAL_EXTI_Enable(&h{{@root.get_exti_cfg_config_object.resourceId}}, HAL_EXTI_MODE_{{mode}}); */ /* By default, the interrupt mode is enabled */
+        {{else}}
   HAL_EXTI_Enable(&h{{@root.get_exti_cfg_config_object.resourceId}}, HAL_EXTI_MODE_{{mode}});
-
+        {{/if}}
       {{/unless}}
       {{#if interruption.enable_interruption}}
   /* Set line {{@root.exti_line}} Interrupt priority */
@@ -311,12 +319,25 @@ static hal_exti_handle_t h{{@root.get_exti_cfg_config_object.resourceId}};
         {{/if}}
       {{/unless}}
       {{#if (or (eq mode 'INTERRUPT') (eq mode 'INTERRUPT_EVENT'))}}
-        {{#if (lt @root.exti_line 32)}}
-  LL_EXTI_EnableIT_0_31({{@root.line}});
-        {{else if (lt @root.exti_line 64)}}
-  LL_EXTI_EnableIT_32_63({{@root.line}});
+        {{#if (eq trigger_detection undefined)}}
+          {{#if (lt @root.exti_line 32)}}
+  {{helper_common_gen_ll_code_add_subinst @root.line~}}
+  {{helper_common_gen_ll_code_subinst 'LL_EXTI_EnableIT_0_31'}}
+          {{else if (lt @root.exti_line 64)}}
+  {{helper_common_gen_ll_code_add_subinst @root.line~}}
+  {{helper_common_gen_ll_code_subinst 'LL_EXTI_EnableIT_32_63'}}
+          {{else}}
+  {{helper_common_gen_ll_code_add_subinst @root.line~}}
+  {{helper_common_gen_ll_code_subinst 'LL_EXTI_EnableIT_64_95'}}
+          {{/if}}
         {{else}}
+          {{#if (lt @root.exti_line 32)}}
+  LL_EXTI_EnableIT_0_31({{@root.line}});
+          {{else if (lt @root.exti_line 64)}}
+  LL_EXTI_EnableIT_32_63({{@root.line}});
+          {{else}}
   LL_EXTI_EnableIT_64_95({{@root.line}});
+          {{/if}}
         {{/if}}
       {{/if}}
       {{#if (or (eq mode 'EVENT') (eq mode 'INTERRUPT_EVENT'))}}
@@ -337,6 +358,14 @@ static hal_exti_handle_t h{{@root.get_exti_cfg_config_object.resourceId}};
       {{/if}}
     {{/with}}
   {{/if}}
+{{else if (eq @root.init_model 2)}}
+{{~assign 'fct_name' fct_name~}}
+{{~assign 'owner' @root.get_exti_cfg_config_object.owner~}}
+{{~assign 'exti_line' @root.get_exti_cfg_config_object.resourceId}}
+  /* Configure the {{@root.exti_line}} line associated with {{@root.owner}} */
+  {{lowercase @root.fct_name}}_{{lowercase @root.exti_line}}_init();
+
+{{/if}}
 {{else if (eq fct 'exti_gpio_deinit')}}
   {{! ~}}
   {{! De-Initialize EXTI in mx_gpio_template.c.hbs~}}
@@ -525,6 +554,7 @@ hal_exti_handle_t *mx_{{lowercase @root.get_exti_cfg_config_object.owner}}_{{low
   {{#each needs}}
     {{~assign 'get_exti_cfg_config_object' (@root.ExtiAPI.getNeedById id)~}}
   {{/each}}
+  {{~assign 'define' '#define'~}}
   {{~assign 'exti_line' @root.get_exti_cfg_config_object.resourceId~}}
   {{~assign 'owner' @root.get_exti_cfg_config_object.owner~}}
   {{assign 'labels' @root.get_exti_cfg_config_object.configuration.labels~}}
@@ -555,6 +585,7 @@ hal_exti_handle_t *mx_{{lowercase @root.get_exti_cfg_config_object.owner}}_{{low
   {{#each needs}}
     {{~assign 'get_exti_cfg_config_object' (@root.ExtiAPI.getNeedById id)~}}
   {{/each}}
+  {{~assign 'define' '#define'~}}
   {{~assign 'exti_line' @root.get_exti_cfg_config_object.resourceId~}}
   {{~assign 'owner' @root.get_exti_cfg_config_object.owner~}}
   {{assign 'labels' @root.get_exti_cfg_config_object.configuration.labels~}}
@@ -574,6 +605,42 @@ hal_exti_handle_t *mx_{{lowercase @root.get_exti_cfg_config_object.owner}}_{{low
     {{#each @root.labels~}}
 {{@root.define}} {{lowercase this}}_exti_gethandle mx_{{lowercase @root.owner}}_{{lowercase @root.exti_line}}_gethandle
     {{/each}}
+  {{/if}}
+{{else if (eq fct 'exti_get_init_independently')}}
+  {{! }}
+  {{! Generate the EXTI init code in independent function ~}}
+  {{! }}
+  {{! > EXTI fct='exti_get_init_independently' layer=@root.current_layer needs=exti.needs found_exti=@root.found_exti init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype/implementation'~}}
+  {{! ~}}
+  {{#each needs}}
+    {{~assign 'get_exti_cfg_config_object' (@root.ExtiAPI.getNeedById id)~}}
+  {{/each}}
+  {{~assign 'exti_line' @root.get_exti_cfg_config_object.resourceId~}}
+  {{~assign 'owner' @root.get_exti_cfg_config_object.owner~}}
+  {{~assign 'found_exti' found_exti~}}
+  {{~assign 'layer' layer~}}
+  {{~assign 'init_model' init_model~}}
+  {{#if (eq @root.init_model undefined)}}
+    {{~assign 'init_model' 0~}}
+  {{/if}}
+  {{~assign 'fct_name' fct_name~}}
+  {{~assign 'type' type~}}
+  {{#if (or (eq @root.init_model 1) (eq @root.init_model 2))}}
+    {{#if (eq @root.type 'prototype')}}
+/**
+  * @brief {{@root.fct_name}} {{@root.exti_line}} init function.
+  * This function configures the {{@root.exti_line}} line associated with {{@root.owner}}.
+  * @retval SYSTEM_OK if configured successfully, SYSTEM_PERIPHERAL_ERROR if an error occurred during EXTI configuration
+  */
+system_status_t {{lowercase @root.fct_name}}_{{lowercase @root.exti_line}}_init(void);
+    {{else}}
+system_status_t {{lowercase @root.fct_name}}_{{lowercase @root.exti_line}}_init(void)
+{
+{{> EXTI fct='exti_get_init' layer=@root.layer needs=needs found_exti=@root.found_exti init_model=0}}
+
+  return SYSTEM_OK;
+}
+    {{/if}}
   {{/if}}
 {{else}}
 #warning "EXTI partial called but wrong step '{{fct}}'"

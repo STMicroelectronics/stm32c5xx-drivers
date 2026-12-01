@@ -96,13 +96,14 @@
                   "type": "disable",
                   "condition": "$get('peripheral.isBound', 'PWR')",
                   "message": "The analog I/O switch supply must be configured through PWR."
+                },
+                {
+                  "type": "info",
+                  "condition": "true",
+                  "message": "PWR must be bound to configure this feature."
                 }
               ],
               "oneOf": [
-                {
-                  "title": "VDDA supply",
-                  "const": "VDDA_SUPPLY"
-                },
                 {
                   "title": "VDD booster supply",
                   "const": "BOOSTER_SUPPLY"
@@ -133,6 +134,108 @@
                 }
               ],
               "properties": {
+                "fmp_on_pa8": {
+                  "type": "boolean",
+                  "title": "PA8",
+                  "description": "Enable the fast-mode plus driving capability on PA8.",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pa8"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
+                      "message": "Check that PA8 is alternate function."
+                    }
+                  ]
+                },
+                "fmp_on_pa9": {
+                  "type": "boolean",
+                  "title": "PA9",
+                  "description": "Enable the fast-mode plus driving capability on PA9.",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pa9"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
+                      "message": "Check that PA9 not used by I2C1."
+                    }
+                  ]
+                },
+                "fmp_on_pa11": {
+                  "type": "boolean",
+                  "title": "PA11",
+                  "description": "Enable the fast-mode plus driving capability on PA11.",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pa11"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
+                      "message": "Check that PA11 not used by I2C1."
+                    }
+                  ]
+                },
+                "fmp_on_pa12": {
+                  "type": "boolean",
+                  "title": "PA12",
+                  "description": "Enable the fast-mode plus driving capability on PA12.",
+                  "default": false,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pa12"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
+                      "message": "Check that PA12 not used by I2C1."
+                    }
+                  ]
+                },
+                  "fmp_on_pb3": {
+                    "type": "boolean",
+                    "title": "PB3",
+                    "description": "Enable the fast-mode plus driving capability on PB3.",
+                    "default": false,
+                    "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pb3"
+                    },
+                      {
+                        "type": "warning",
+                        "condition": "$value && $get('peripheral.isBound', 'I2C1')",
+                        "message": "Check that PB3 not used by I2C1."
+                      }
+                    ]
+                  },
+                  "fmp_on_pb4": {
+                    "type": "boolean",
+                    "title": "PB4",
+                    "description": "Enable the fast-mode plus driving capability on PB4.",
+                    "default": false,
+                    "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pb4"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
+                      "message": "Check that PB4 not used by I2C1."
+                    }
+                    ]
+                  },
                 "fmp_on_pb6": {
                   "type": "boolean",
                   "title": "PB6",
@@ -140,8 +243,12 @@
                   "default": false,
                   "actions": [
                     {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pb6"
+                    },
+                    {
                       "type": "warning",
-                      "condition": "$get('peripheral.isBound', 'I2C1')",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
                       "message": "Check that PB6 not used by I2C1."
                     }
                   ]
@@ -153,8 +260,12 @@
                   "default": false,
                   "actions": [
                     {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pb7"
+                    },
+                    {
                       "type": "warning",
-                      "condition": "$get('peripheral.isBound', 'I2C1')",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
                       "message": "Check that PB7 not used by I2C1."
                     }
                   ]
@@ -162,6 +273,8 @@
                 "fmp_on_pb8": {
                   "type": "boolean",
                   "title": "PB8",
+                  "description": "Enable the fast-mode plus driving capability on PB8.",
+                  "default": false,
                   "actions": [
                     {
                       "type": "include",
@@ -169,12 +282,10 @@
                     },
                     {
                       "type": "warning",
-                      "condition": "$get('peripheral.isBound', 'I2C1')",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
                       "message": "Check that PB8 not used by I2C1."
                     }
-                  ],
-                  "description": "Enable the fast-mode plus driving capability on PB8.",
-                  "default": false
+                  ]
                 },
                 "fmp_on_pb9": {
                   "type": "boolean",
@@ -183,11 +294,263 @@
                   "default": false,
                   "actions": [
                     {
+                      "type": "include",
+                      "condition": "$resource.features.fmp_pb9"
+                    },
+                    {
                       "type": "warning",
-                      "condition": "$get('peripheral.isBound', 'I2C1')",
+                      "condition": "$value && $get('peripheral.isBound', 'I2C1')",
                       "message": "Check that PB9 not used by I2C1."
                     }
                   ]
+                }
+              }
+            },
+            "tsc_comparator_mode": {
+              "type": "object",
+              "title": "TSC comparator mode",
+              "description": "Use the comparator threshold instead of the I/O threshold for the touch sensing controller (TSC) I/Os. The comparator mode must also be configured in the COMP block.",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.features.tsc_comp"
+                },
+                {
+                  "type": "disable",
+                  "condition": "$get('peripheral.isBound', 'TSC')",
+                  "message": "TSC is active, so comparator mode is controlled by TSC."
+                }
+              ],
+              "properties": {
+                "tsc_g1_io1_comp": {
+                  "type": "boolean",
+                  "title": "PA4 (COMP2_INP1)",
+                  "description": "Enable comparator mode for TSC_G1_IO1 on PA4 using the COMP2_INP1 threshold.",
+                  "default": false,
+                  "oneOf": [
+                    {
+                      "title": "Normal mode",
+                      "const": false
+                    },
+                    {
+                      "title": "Comparator mode",
+                      "const": true
+                    }
+                  ],
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "component": "HAL-TSC",
+                    "path": "tsc.comparator_mode.g1_io1"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.tsc_g1_io1_comp"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && !$get('peripheral.isBound', 'TSC')",
+                      "message": "Enable TSC to use comparator mode."
+                    }
+                  ]
+                },
+                "tsc_g1_io4_comp": {
+                  "type": "boolean",
+                  "title": "PA7 (COMP1_INP2)",
+                  "description": "Enable comparator mode for TSC_G1_IO4 on PA7 using the COMP1_INP2 threshold.",
+                  "default": false,
+                  "oneOf": [
+                    {
+                      "title": "Normal mode",
+                      "const": false
+                    },
+                    {
+                      "title": "Comparator mode",
+                      "const": true
+                    }
+                  ],
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "component": "HAL-TSC",
+                    "path": "tsc.comparator_mode.g1_io4"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.tsc_g1_io4_comp"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && !$get('peripheral.isBound', 'TSC')",
+                      "message": "Enable TSC to use comparator mode."
+                    }
+                  ]
+                },
+                "tsc_g2_io3_comp": {
+                  "type": "boolean",
+                  "title": "PB6 (COMP2_INP2)",
+                  "description": "Enable comparator mode for TSC_G2_IO3 on PB6 using the COMP2_INP2 threshold.",
+                  "default": false,
+                  "oneOf": [
+                    {
+                      "title": "Normal mode",
+                      "const": false
+                    },
+                    {
+                      "title": "Comparator mode",
+                      "const": true
+                    }
+                  ],
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "component": "HAL-TSC",
+                    "path": "tsc.comparator_mode.g2_io3"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.tsc_g2_io3_comp"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && !$get('peripheral.isBound', 'TSC')",
+                      "message": "Enable TSC to use comparator mode."
+                    }
+                  ]
+                },
+                "tsc_g4_io3_comp": {
+                  "type": "boolean",
+                  "title": "PA14 (COMP1_INP4)",
+                  "description": "Enable comparator mode for TSC_G4_IO3 on PA14 using the COMP1_INP4 threshold.",
+                  "default": false,
+                  "oneOf": [
+                    {
+                      "title": "Normal mode",
+                      "const": false
+                    },
+                    {
+                      "title": "Comparator mode",
+                      "const": true
+                    }
+                  ],
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "component": "HAL-TSC",
+                    "path": "tsc.comparator_mode.g4_io3"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.tsc_g4_io3_comp"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && !$get('peripheral.isBound', 'TSC')",
+                      "message": "Enable TSC to use comparator mode."
+                    }
+                  ]
+                },
+                "tsc_g6_io1_comp": {
+                  "type": "boolean",
+                  "title": "PD10 (COMP2_INP4)",
+                  "description": "Enable comparator mode for TSC_G6_IO1 on PD10 using the COMP2_INP4 threshold.",
+                  "default": false,
+                  "oneOf": [
+                    {
+                      "title": "Normal mode",
+                      "const": false
+                    },
+                    {
+                      "title": "Comparator mode",
+                      "const": true
+                    }
+                  ],
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "component": "HAL-TSC",
+                    "path": "tsc.comparator_mode.g6_io1"
+                  },
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$resource.features.tsc_g6_io1_comp"
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "$value && !$get('peripheral.isBound', 'TSC')",
+                      "message": "Enable TSC to use comparator mode."
+                    }
+                  ]
+                }
+              }
+            },
+            "irtim_configuration": {
+              "type": "object",
+              "title": "IRTIM modulation",
+              "description": "Configure the infrared timer (IRTIM) modulation envelope source and output polarity.",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.features.irtim"
+                },
+                {
+                  "type": "disable",
+                  "condition": "$get('peripheral.isBound', 'IRTIM')",
+                  "message": "IRTIM is active, so this configuration is controlled by IRTIM."
+                }
+              ],
+              "properties": {
+                "modulation_source": {
+                  "type": "string",
+                  "title": "Modulation envelope signal",
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "component": "HAL-IRTIM",
+                    "path": "irtim.modulation_source"
+                  },
+                  "description": "Select the IRTIM modulation envelope signal source.",
+                  "oneOf": [
+                    {
+                      "title": "TIM16",
+                      "const": "TIM16",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$get('peripheral.isPhysicallyAvailableInCurrentDevice', 'TIM16')"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "USART1",
+                      "const": "USART1"
+                    },
+                    {
+                      "title": "UART4",
+                      "const": "UART4"
+                    }
+                  ],
+                  "default": "USART1"
+                },
+                "output_polarity": {
+                  "type": "string",
+                  "title": "Output polarity",
+                  "synchronize": true,
+                  "synchronizeOn": {
+                    "component": "HAL-IRTIM",
+                    "path": "irtim.output_polarity"
+                  },
+                  "description": "Select the IRTIM output polarity.",
+                  "oneOf": [
+                    {
+                      "title": "Not inverted",
+                      "const": "NOT_INVERTED"
+                    },
+                    {
+                      "title": "Inverted",
+                      "const": "INVERTED"
+                    }
+                  ],
+                  "default": "NOT_INVERTED"
                 }
               }
             },
@@ -210,6 +573,7 @@
                   "actions": [
                     {
                       "type": "warning",
+                      "condition": "$value && (!$get('peripheral.isBound', 'I2C1') || ($get('peripheral.isBound', 'I2C1') && ($get('sw-config.peripheral-parameter-value', 'I2C1', 'info/function_type') !== 'SMBUS')))",
                       "message": "Check that SMBUS mode is active for I2C1."
                     }
                   ]
@@ -224,6 +588,7 @@
                     },
                     {
                       "type": "warning",
+                      "condition": "$value && (!$get('peripheral.isBound', 'I2C3') || ($get('peripheral.isBound', 'I2C3') && ($get('sw-config.peripheral-parameter-value', 'I2C3', 'info/function_type') !== 'SMBUS')))",
                       "message": "Check that SMBUS mode is active for I2C3."
                     }
                   ],
@@ -240,6 +605,7 @@
                     },
                     {
                       "type": "warning",
+                      "condition": "$value && (!$get('peripheral.isBound', 'I2C4') || ($get('peripheral.isBound', 'I2C4') && ($get('sw-config.peripheral-parameter-value', 'I2C4', 'info/function_type') !== 'SMBUS')))",
                       "message": "Check that SMBUS mode is active for I2C4."
                     }
                   ],
@@ -531,6 +897,12 @@
             "compensation_cell": {
               "type": "object",
               "title": "Compensation cell",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.features.io_compensation_cell"
+                }
+              ],
               "properties": {
                 "vddio": {
                   "type": "object",
@@ -876,540 +1248,6 @@
               "synchronizeOn": {
                 "path": "media_interface",
                 "component": "HAL-ETH1"
-              }
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Security and privileged access levels attributes management.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "title": "Security",
-              "type": "object",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('swproject.getCurrentEngine').secure === 'Secure-only'",
-                  "message": "In Secure-only engine, all items are Secure."
-                }
-              ],
-              "properties": {
-                "set_all_items_attr": {
-                  "title": "Set all items security attribute",
-                  "type": "boolean",
-                  "default": true
-                },
-                "all_items_attr": {
-                  "title": "All items security attribute",
-                  "type": "string",
-                  "oneOf": [
-                    {
-                      "title": "Secure",
-                      "const": "SEC"
-                    },
-                    {
-                      "title": "Non-secure",
-                      "const": "NSEC"
-                    }
-                  ],
-                  "actions": [
-                    {
-                      "type": "disable",
-                      "condition": "!$security_privilege.security.set_all_items_attr",
-                      "message": "When \"Set all items security attribute\" is disabled, the security attribute of each item can be configured independently."
-                    },
-                    {
-                      "type": "set",
-                      "computed": {
-                        "default": "(($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')) ? 'SEC' : 'NSEC'"
-                      }
-                    }
-                  ]
-                },
-                "access_levels": {
-                  "title": "Access levels",
-                  "type": "object",
-                  "properties": {
-                    "clock": {
-                      "title": "Clock",
-                      "type": "string",
-                      "oneOf": [
-                        {
-                          "title": "Secure",
-                          "const": "SEC"
-                        },
-                        {
-                          "title": "Non-secure",
-                          "const": "NSEC"
-                        }
-                      ],
-                      "default": "SEC",
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.security.set_all_items_attr)",
-                          "computed": {
-                            "const": "$security_privilege.security.all_items_attr"
-                          }
-                        }
-                      ]
-                    },
-                    "classb": {
-                      "title": "Class B",
-                      "type": "string",
-                      "oneOf": [
-                        {
-                          "title": "Secure",
-                          "const": "SEC"
-                        },
-                        {
-                          "title": "Non-secure",
-                          "const": "NSEC"
-                        }
-                      ],
-                      "default": "SEC",
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.security.set_all_items_attr)",
-                          "computed": {
-                            "const": "$security_privilege.security.all_items_attr"
-                          }
-                        }
-                      ]
-                    },
-                    "fpu": {
-                      "title": "FPU",
-                      "type": "string",
-                      "oneOf": [
-                        {
-                          "title": "Secure",
-                          "const": "SEC"
-                        },
-                        {
-                          "title": "Non-secure",
-                          "const": "NSEC"
-                        }
-                      ],
-                      "default": "SEC",
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.security.set_all_items_attr)",
-                          "computed": {
-                            "const": "$security_privilege.security.all_items_attr"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            },
-            "privilege": {
-              "title": "Privilege",
-              "type": "object",
-              "properties": {
-                "set_all_items_attr": {
-                  "title": "Set all items privilege attribute",
-                  "type": "boolean",
-                  "default": true
-                },
-                "all_items_attr": {
-                  "title": "All items privilege attribute",
-                  "type": "string",
-                  "oneOf": [
-                    {
-                      "title": "Privileged",
-                      "const": "PRIV"
-                    },
-                    {
-                      "title": "Unprivileged",
-                      "const": "NPRIV"
-                    }
-                  ],
-                  "actions": [
-                    {
-                      "type": "disable",
-                      "condition": "!$security_privilege.privilege.set_all_items_attr",
-                      "message": "When \"Set all items privilege attribute\" is disabled, the privilege attribute of each item can be configured independently."
-                    },
-                    {
-                      "type": "set",
-                      "computed": {
-                        "default": "(($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')) ? 'PRIV' : 'NPRIV'"
-                      }
-                    }
-                  ]
-                },
-                "access_levels": {
-                  "title": "Access levels",
-                  "type": "object",
-                  "properties": {
-                    "clock": {
-                      "title": "Clock",
-                      "type": "string",
-                      "oneOf": [
-                        {
-                          "title": "Privileged",
-                          "const": "PRIV"
-                        },
-                        {
-                          "title": "Unprivileged",
-                          "const": "NPRIV"
-                        }
-                      ],
-                      "default": "PRIV",
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.privilege.set_all_items_attr)",
-                          "computed": {
-                            "const": "$security_privilege.privilege.all_items_attr"
-                          }
-                        }
-                      ]
-                    },
-                    "classb": {
-                      "title": "Class B",
-                      "type": "string",
-                      "oneOf": [
-                        {
-                          "title": "Privileged",
-                          "const": "PRIV"
-                        },
-                        {
-                          "title": "Unprivileged",
-                          "const": "NPRIV"
-                        }
-                      ],
-                      "default": "PRIV",
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.privilege.set_all_items_attr)",
-                          "computed": {
-                            "const": "$security_privilege.privilege.all_items_attr"
-                          }
-                        }
-                      ]
-                    },
-                    "pm": {
-                      "title": "Product mode",
-                      "type": "string",
-                      "oneOf": [
-                        {
-                          "title": "Privileged",
-                          "const": "PRIV"
-                        },
-                        {
-                          "title": "Unprivileged",
-                          "const": "NPRIV"
-                        }
-                      ],
-                      "default": "PRIV",
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.privilege.set_all_items_attr)",
-                          "computed": {
-                            "const": "$security_privilege.privilege.all_items_attr"
-                          }
-                        }
-                      ]
-                    },
-                    "bridge": {
-                      "title": "Bridge",
-                      "type": "string",
-                      "oneOf": [
-                        {
-                          "title": "Privileged",
-                          "const": "PRIV"
-                        },
-                        {
-                          "title": "Unprivileged",
-                          "const": "NPRIV"
-                        }
-                      ],
-                      "default": "PRIV",
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.privilege.set_all_items_attr)",
-                          "computed": {
-                            "const": "$security_privilege.privilege.all_items_attr"
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            },
-            "lock": {
-              "title": "Lock attributes",
-              "type": "object",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "properties": {
-                "set_all_items_attr": {
-                  "title": "Set all items lock attribute",
-                  "type": "boolean",
-                  "default": true
-                },
-                "all_items_attr": {
-                  "title": "All items lock attribute",
-                  "type": "string",
-                  "default": "UNLOCKED",
-                  "oneOf": [
-                    {
-                      "title": "Locked",
-                      "const": "LOCKED"
-                    },
-                    {
-                      "title": "Unlocked",
-                      "const": "UNLOCKED"
-                    }
-                  ],
-                  "actions": [
-                    {
-                      "type": "disable",
-                      "condition": "!$security_privilege.lock.set_all_items_attr",
-                      "message": "When \"Set all items lock attribute\" is disabled, the lock attribute of each item can be configured independently."
-                    }
-                  ]
-                },
-                "lock_items": {
-                  "title": "Items",
-                  "type": "object",
-                  "properties": {
-                    "clock": {
-                      "title": "Clock",
-                      "type": "boolean",
-                      "default": false,
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'LOCKED')",
-                          "attributes": {
-                            "const": true
-                          }
-                        },
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'UNLOCKED')",
-                          "attributes": {
-                            "const": false
-                          }
-                        }
-                      ]
-                    },
-                    "classb": {
-                      "title": "Class B",
-                      "type": "boolean",
-                      "default": false,
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'LOCKED')",
-                          "attributes": {
-                            "const": true
-                          }
-                        },
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'UNLOCKED')",
-                          "attributes": {
-                            "const": false
-                          }
-                        }
-                      ]
-                    },
-                    "pm": {
-                      "title": "Product mode",
-                      "type": "boolean",
-                      "default": false,
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'LOCKED')",
-                          "attributes": {
-                            "const": true
-                          }
-                        },
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'UNLOCKED')",
-                          "attributes": {
-                            "const": false
-                          }
-                        }
-                      ]
-                    },
-                    "bridge": {
-                      "title": "Bridge",
-                      "type": "boolean",
-                      "default": false,
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'LOCKED')",
-                          "attributes": {
-                            "const": true
-                          }
-                        },
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'UNLOCKED')",
-                          "attributes": {
-                            "const": false
-                          }
-                        }
-                      ]
-                    },
-                    "fpu": {
-                      "title": "FPU",
-                      "type": "boolean",
-                      "default": false,
-                      "actions": [
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'LOCKED')",
-                          "attributes": {
-                            "const": true
-                          }
-                        },
-                        {
-                          "type": "set",
-                          "condition": "($security_privilege.lock.set_all_items_attr) && ($security_privilege.lock.all_items_attr === 'UNLOCKED')",
-                          "attributes": {
-                            "const": false
-                          }
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "type": "boolean",
-              "default": false,
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('swproject.getCurrentEngine').secure === 'Secure-only'",
-                  "message": "In Secure-only engine, all items are Secure."
-                }
-              ]
-            },
-            "clock": {
-              "type": "boolean",
-              "default": false,
-              "title": "Clock management in the generated code",
-              "oneOf": [
-                {
-                  "title": "Keep active after initialization",
-                  "const": false
-                },
-                {
-                  "title": "Deactivated at the end of sequence",
-                  "const": true
-                }
-              ]
-            }
-          }
-        },
-        "system": {
-          "type": "object",
-          "title": "System",
-          "actions": [
-            {
-              "type": "include",
-              "condition": "$resource.features.bridge_error"
-            }
-          ],
-          "properties": {
-            "nvic": {
-              "type": "object",
-              "title": "NVIC",
-              "properties": {
-                "bridge_error_interruption": {
-                  "type": "boolean",
-                  "title": "Bridge error interrupt",
-                  "default": false
-                },
-                "irq_handler_generation": {
-                  "type": "boolean",
-                  "title": "IRQ handler generation",
-                  "default": true,
-                  "actions": [
-                    {
-                      "type": "include",
-                      "condition": "$system.nvic.bridge_error_interruption && $info.layer === 'HAL'"
-                    }
-                  ]
-                },
-                "irq_line_priority": {
-                  "title": "IRQ line priority",
-                  "actions": [
-                    {
-                      "type": "include",
-                      "condition": "$system.nvic.bridge_error_interruption"
-                    }
-                  ],
-                  "type": "object",
-                  "objectType": "need.interrupt.lines",
-                  "variables": [
-                    {
-                      "on": "update-value",
-                      "name": "HAL_CORTEX_PROJECT_USE_HAL",
-                      "condition": "$info.layer === 'HAL'",
-                      "semaphore": true
-                    }
-                  ],
-                  "owner": "$resource.id",
-                  "needs": [
-                    {
-                      "selector": "SBS_SEC"
-                    }
-                  ]
-                }
               }
             }
           }

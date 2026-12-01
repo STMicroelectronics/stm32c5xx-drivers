@@ -109,7 +109,7 @@
                   "title": "SVC priority management",
                   "type": "boolean",
                   "default": false,
-                  "description": "Supervisor call (SVC) exception is always enabled, you may disable its management to remove related code generation.",
+                  "description": "The supervisor call (SVC) exception is always enabled. Disable its priority management to omit the related code generation.",
                   "actions": [
                     {
                       "type": "exclude",
@@ -154,7 +154,7 @@
                   "title": "Pendable service priority management",
                   "type": "boolean",
                   "default": false,
-                  "description": "PendSV exception is always enabled, you may disable its management to remove related code generation.",
+                  "description": "The PendSV exception is always enabled. Disable its priority management to omit the related code generation.",
                   "actions": [
                     {
                       "type": "exclude",

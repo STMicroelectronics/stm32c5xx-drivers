@@ -177,13 +177,13 @@ hal_i2s_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}{{! I2S_IO_configuration.LockIOConfig~}}
 {{/with}}{{! additional~}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'~}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with system}}
 {{#with dma}}
 {{#if enable_dma_tx}}
   /* Configure the DMA TX */
 {{assign 'found_i2s_dma_tx' true~}}
-{{> DMA_HAL fct='init' needs=dma_config_tx.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
   /* Link the Transmit DMA handle to the I2S handle */
   if (HAL_I2S_SetTxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
@@ -195,7 +195,7 @@ hal_i2s_handle_t *{{@root.fct_name}}_init(void)
 {{#if enable_dma_rx}}
   /* Configure the DMA RX */
 {{assign 'found_i2s_dma_rx' true~}}
-{{> DMA_HAL fct='init' needs=dma_config_rx.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
   /* Link the Receive DMA handle to the I2S handle */
   if (HAL_I2S_SetRxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
@@ -224,7 +224,7 @@ void {{@root.fct_name}}_deinit(void)
 {
 {{#if system.nvic.enable_interrupt}}
   /* Disable the interrupt for I2S */
-{{#> CORTEX fct='deinit' layer=@root.current_layer}}
+{{#> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
 {{/CORTEX}}
 
 {{/if}}
@@ -331,18 +331,18 @@ SPI_TypeDef *{{@root.fct_name}}_init(void)
 
 {{/if}}{{! SPI_IO_configuration.LockIOConfig~}}
 {{/with}}{{! additional~}}
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource~}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_nam~}}
 {{#with system~}}
 {{#with dma}}
 {{#if enable_dma_tx}}
   /* Configure the DMA TX */
 {{assign 'found_i2s_dma_tx' true~}}
-{{> DMA_LL fct='init' needs=dma_config_tx.needs}}
+{{> DMA_LL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}
 {{#if enable_dma_rx}}
   /* Configure the DMA RX */
 {{assign 'found_i2s_dma_rx' true~}}
-{{> DMA_LL fct='init' needs=dma_config_rx.needs}}
+{{> DMA_LL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}
 {{/with}}{{! dma~}}
 {{/with}}
@@ -355,7 +355,7 @@ void {{@root.fct_name}}_deinit(void)
 
 {{#if system.nvic.enable_interrupt}}
   /* Disable interrupt */
-  {{> CORTEX fct='deinit' layer=@root.current_layer}}
+  {{> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
 {{/if}}
 {{> GPIO_LL fct='deinit_resource' resource=@root.current_resource~}}
 {{#with system}}
@@ -372,35 +372,32 @@ void {{@root.fct_name}}_deinit(void)
 {{/if}}
 {{/with}}
 
-{{#with @root.i2s_cxt.security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-    Full access security path:
-    - Enable clock for RIF/RCC peripherals
-    - Configure the security/privilege items for I2S peripheral
-    - other I2S systems security/privilege configuration if any (DMA/GPIO/EXTI)
-    */
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/RIF}}
-{{#> GTZC fct='gtzc_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/GTZC}}
+{{#with @root.i2s_cxt}}
+{{#with system}}
+{{#with dma}}
+{{#if enable_dma_tx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
 
-  {{#if (eq @root.current_layer 'HAL')~}}
-{{#> DMA_HAL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_HAL}}
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-  {{else}}
-{{#> DMA_LL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_LL}}
-{{#> GPIO_LL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_LL}}
-  {{/if}}
-
-  return SYSTEM_OK;
-}
-
+{{#if enable_dma_rx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
+{{/with}}
+{{/with}}
 {{/with}}
 
 {{#if (eq @root.current_layer 'LL')}}

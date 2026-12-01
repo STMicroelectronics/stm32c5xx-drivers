@@ -1,13 +1,16 @@
 /**
- * @file Helpers functions used for ADC SW component
- * @license
- * Copyright (c) 2024 STMicroelectronics.
- * All rights reserved.
- *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- */
+  * @file Helpers functions used for OPAMP SW component
+  * @license
+  * @attention
+  *
+  * Copyright (c) 2026 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  */
 
 /**
  * Handlebars Helper: helper_opamp_is_number
@@ -29,18 +32,25 @@ function helper_opamp_is_number(value) {
 
 /**
  * Handlebars Helper: helper_opamp_get_dac_input
- * - Returns "DAC1_CH2" if instance is "OPAMP1"
- * - Returns "IO3" if instance is "OPAMP2" and layer is "LL"
+ * - Returns the HAL/LL DAC input suffix for the selected OPAMP source
  * - Otherwise returns an empty string
  *
  * @param {string} instance - The OPAMP instance (e.g., @root.current_resource)
  * @param {string} layer - The current layer (e.g., @root.current_layer)
+ * @param {string} selectedInput - The selected non-inverting input value.
  * @returns {string}
  */
-function helper_opamp_get_dac_input(instance, layer){
+function helper_opamp_get_dac_input(instance, layer, selectedInput) {
   try {
-    if (typeof instance === 'string' && instance === 'OPAMP1') {
-      return 'DAC1_CH2';
+    switch (selectedInput) {
+      case 'DAC':
+        return 'DAC1_CH2';
+      case 'DAC2_1':
+        return 'DAC2_CH1';
+      case 'DAC2_2':
+        return 'DAC2_CH2';
+      default:
+        return '';
     }
     return '';
   } catch (e) {
@@ -225,11 +235,169 @@ function helper_opamp_show_vinp_gpio(basic, additional, index) {
   }
 }
 
+/**
+ * Returns whether the GPIO section must be displayed for OPAMP signals.
+ *
+ * The section is visible when at least one VINM, VINP or VOUT GPIO entry is
+ * selected by the OPAMP configuration and available in the pinout database.
+ *
+ * @param {object} basic - The OPAMP main configuration section.
+ * @param {object} additional - The OPAMP advanced configuration section.
+ * @param {object} resource - The current resource object.
+ * @param {Function} get - The JSON sandbox $get accessor.
+ * @returns {boolean} True when at least one GPIO must be shown.
+ */
+function helper_opamp_show_gpio_section(basic, additional, resource, get) {
+  try {
+    if (!resource || typeof resource.id !== 'string' || typeof get !== 'function') {
+      return false;
+    }
+
+    for (const vinmIndex of ['0', '1', '2', '3', '4']) {
+      if (helper_opamp_show_vinm_gpio(basic, additional, vinmIndex)
+        && get('pinout.peripheralCanBeMapped', resource.id, `VINM${vinmIndex}`) === true) {
+        return true;
+      }
+    }
+
+    for (const vinpIndex of ['0', '1', '2', '3', '4']) {
+      if (helper_opamp_show_vinp_gpio(basic, additional, vinpIndex)
+        && get('pinout.peripheralCanBeMapped', resource.id, `VINP${vinpIndex}`) === true) {
+        return true;
+      }
+    }
+
+    if (basic
+      && basic.config_output_connection
+      && basic.config_output_connection.output === 'EXTERNAL'
+      && get('pinout.peripheralCanBeMapped', resource.id, 'VOUT') === true) {
+      return true;
+    }
+
+    return false;
+  } catch (e) {
+    console.error(`[ERROR] helper_opamp_show_gpio_section: ${e}`);
+    return false;
+  }
+}
+
+/**
+ * Returns whether at least one VINM GPIO can be mapped for the current OPAMP.
+ *
+ * This helper is used by the JSON schema to hide Standalone mode on devices
+ * where none of the VINM inputs are available in the pinout database.
+ *
+ * @param {object} resource - The current resource object.
+ * @param {Function} get - The JSON sandbox $get accessor.
+ * @returns {boolean} True when at least one VINM0..VINM4 signal can be mapped.
+ */
+function helper_opamp_has_available_vinm_gpio(resource, get) {
+  try {
+    if (!resource || typeof resource.id !== 'string' || typeof get !== 'function') {
+      return false;
+    }
+
+    for (const vinmIndex of ['VINM0', 'VINM1', 'VINM2', 'VINM3', 'VINM4']) {
+      if (get('pinout.peripheralCanBeMapped', resource.id, vinmIndex) === true) {
+        return true;
+      }
+    }
+
+    return false;
+  } catch (e) {
+    console.error(`[ERROR] helper_opamp_has_available_vinm_gpio: ${e}`);
+    return false;
+  }
+}
+
+/**
+ * Returns the default OPAMP operating mode for the current device.
+ * Standalone is selected only when at least one VINM GPIO can be mapped;
+ * otherwise follower is the safe default because standalone cannot be used.
+ *
+ * @param {object} resource - The current resource object.
+ * @param {Function} get - The JSON sandbox $get accessor.
+ * @returns {string} The default OPAMP mode.
+ */
+function helper_opamp_get_default_mode(resource, get) {
+  try {
+    return helper_opamp_has_available_vinm_gpio(resource, get) ? 'STANDALONE' : 'FOLLOWER';
+  } catch (e) {
+    console.error(`[ERROR] helper_opamp_get_default_mode: ${e}`);
+    return 'FOLLOWER';
+  }
+}
+
+/**
+ * Returns the default inverting input for OPAMP standalone mode.
+ * The value must match the VINM options declared in the parameters file.
+ *
+ * @param {object} resource - The current resource object.
+ * @param {Function} get - The JSON sandbox $get accessor.
+ * @returns {string} The default inverting input selector.
+ */
+function helper_opamp_get_default_inverting_input(resource, get) {
+  try {
+    if (!resource || typeof resource.id !== 'string' || typeof get !== 'function') {
+      return 'INT';
+    }
+
+    for (const vinmIndex of ['0', '1', '2', '3']) {
+      if (get('pinout.peripheralCanBeMapped', resource.id, `VINM${vinmIndex}`) === true) {
+        return vinmIndex;
+      }
+    }
+
+    return 'INT';
+  } catch (e) {
+    console.error(`[ERROR] helper_opamp_get_default_inverting_input: ${e}`);
+    return 'INT';
+  }
+}
+
+/**
+ * Returns the default non-inverting input for the current OPAMP.
+ * GPIO VINP inputs are preferred; if none is available, the first DAC option
+ * declared for the current device family is selected.
+ *
+ * @param {object} resource - The current resource object.
+ * @param {Function} get - The JSON sandbox $get accessor.
+ * @param {number} maxIndex - Highest VINP index declared by the parameter.
+ * @returns {string} The default non-inverting input selector.
+ */
+function helper_opamp_get_default_non_inverting_input(resource, get, maxIndex) {
+  try {
+    if (!resource || typeof resource.id !== 'string' || typeof get !== 'function') {
+      return '0';
+    }
+
+    const highestIndex = Number.isInteger(maxIndex) ? maxIndex : Number(maxIndex);
+    const lastIndex = Number.isFinite(highestIndex) ? highestIndex : 3;
+
+    for (let vinpIndex = 0; vinpIndex <= lastIndex; vinpIndex += 1) {
+      if (get('pinout.peripheralCanBeMapped', resource.id, `VINP${vinpIndex}`) === true) {
+        return String(vinpIndex);
+      }
+    }
+
+    const variant = get('hwPlatform.device').variant;
+    return /^STM32C5[QPKJ]/.test(variant) ? 'DAC2_1' : 'DAC';
+  } catch (e) {
+    console.error(`[ERROR] helper_opamp_get_default_non_inverting_input: ${e}`);
+    return '0';
+  }
+}
+
 module.exports = {
   helper_opamp_is_number,
   helper_opamp_get_dac_input,
   helper_opamp_adjust_gain,
   helper_opamp_transform_trigger_name,
+  helper_opamp_get_default_mode,
+  helper_opamp_get_default_inverting_input,
+  helper_opamp_get_default_non_inverting_input,
+  helper_opamp_has_available_vinm_gpio,
+  helper_opamp_show_gpio_section,
   helper_opamp_show_vinm_gpio,
   helper_opamp_show_vinp_gpio
 };

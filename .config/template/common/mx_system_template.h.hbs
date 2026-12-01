@@ -43,12 +43,29 @@ extern "C" {
   */
 system_status_t mx_system_init(void);
 
+ {{#if (and @root.object_cxt.system_cxt.system_configuration.early_system_init @root.object_cxt.system_cxt.system_configuration.cache_init)}}
+void mx_clean_early_system_init(void);
+{{/if}}
+
 {{#unless @root.only_ll}}
 {{#if (or (eq @root.get_timebase undefined) (eq @root.get_timebase 'SYSTICK'))}}
 void SysTick_Handler(void);
 
 {{/if}}
 {{/unless}}
+{{#if @root.object_cxt.system_cxt.code_generation.default_exception_irq}}
+  {{#unless @root.nmi_handler_generated_by_nvic}}
+void NMI_Handler(void);
+  {{/unless}}
+void HardFault_Handler(void);
+void SVC_Handler(void);
+void PendSV_Handler(void);
+void DebugMon_Handler(void);
+void MemManage_Handler(void);
+void UsageFault_Handler(void);
+void BusFault_Handler(void);
+
+{{/if}}
 system_status_t pre_system_init_hook(void);
 
 system_status_t post_system_init_hook(void);

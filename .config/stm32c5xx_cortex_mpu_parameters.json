@@ -93,8 +93,8 @@
             "note": {
               "title": "Note",
               "type": "string",
-              "description": "MPU default configuration:\n\nBecause the instruction cache is enabled, the MPU must be enabled with the OTP/RO data area defined as a non-cacheable read-only region (0x08FF FE00-0x08FF FFFF range cover the full area) if the region is effectively used.",
-              "default": "MPU default configuration:\n\nBecause the instruction cache is enabled, the MPU must be enabled with the OTP/RO data area defined as a non-cacheable read-only region (0x08FF FE00-0x08FF FFFF range cover the full area) if the region is effectively used",
+              "description": "When the instruction cache is enabled and your application uses the OTP/RO data area, enable the MPU and define 0x08FFFE00-0x08FFFFFF as a non-cacheable, read-only region.",
+              "default": "When the instruction cache is enabled and your application uses the OTP/RO data area, enable the MPU and define 0x08FFFE00-0x08FFFFFF as a non-cacheable, read-only region.",
               "actions": [
                 {
                   "type": "include",
@@ -121,7 +121,7 @@
             "default_map_enabled": {
               "title": "Use default map",
               "type": "boolean",
-              "description": "Enable the default MPU memory configuration. If an address is not covered by any MPU region is accessed with this option enabled the base memory mapping applies. If the option is disabled, any memory access not covered by an MPU region triggers a memory management fault.",
+              "description": "Use the default MPU memory map for addresses that are not covered by an MPU region. Clear this option to trigger a memory management fault for every uncovered address.",
               "actions": [
                 {
                   "type": "include",
@@ -145,7 +145,7 @@
             "enable_mem_management_fault": {
               "title": "Memory management fault",
               "type": "boolean",
-              "description": "The system escalates to hard fault if you do not enable it.",
+              "description": "This bit enables the memory management fault exception. When disabled, memory management fault exceptions escalate to HardFault.",
               "synchronize": true,
               "synchronizeOn": {
                 "path": "mem_management_fault",
@@ -159,7 +159,7 @@
                 {
                   "type": "disable",
                   "condition": "!$get('peripheral.isBound', 'SCB')",
-                  "message": "Memory management fault is automatically enabled by the drivers. To enable hard fault escalation, please bind the CORTEX SCB panel."
+                  "message": "The drivers automatically enable the memory management fault. Bind the CORTEX SCB panel to enable hard fault escalation."
                 },
                 {
                   "type": "set",
@@ -180,12 +180,6 @@
             "attributes": {
               "title": "Attributes",
               "type": "array",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "$basic.mpu_enabled"
-                }
-              ],
               "source": "Array.from({ length: (8)}, (_, i) => ({ id: ('ATTR_' + i ) }))",
               "itemId": "id",
               "itemVar": "attribute",
@@ -195,6 +189,13 @@
                   "memory_type": {
                     "title": "Memory type",
                     "type": "string",
+                    "actions": [
+                      {
+                        "type": "enable",
+                        "condition": "$basic.mpu_enabled",
+                        "message": "To configure MPU attributes, enable the MPU first."
+                      }
+                    ],
                     "description": "Choose the type of memory. Normal is used for RAM and Flash and exposes cacheability attributes. Device is used for peripherals, sets a region as non cacheable and exposes bus configuration options.",
                     "oneOf": [
                       {
@@ -212,6 +213,11 @@
                     "title": "Write policy",
                     "type": "string",
                     "actions": [
+                      {
+                        "type": "enable",
+                        "condition": "$basic.mpu_enabled",
+                        "message": "To configure MPU attributes, enable the MPU first."
+                      },
                       {
                         "type": "include",
                         "condition": "$item.memory_type === 'NORMAL'"
@@ -238,6 +244,11 @@
                     "title": "Allocation policy",
                     "type": "string",
                     "actions": [
+                      {
+                        "type": "enable",
+                        "condition": "$basic.mpu_enabled",
+                        "message": "To configure MPU attributes, enable the MPU first."
+                      },
                       {
                         "type": "include",
                         "condition": "($item.memory_type === 'NORMAL') && ($item.write_policy !== 'NCACHEABLE')"
@@ -268,6 +279,11 @@
                     "title": "Device attribute",
                     "type": "string",
                     "actions": [
+                      {
+                        "type": "enable",
+                        "condition": "$basic.mpu_enabled",
+                        "message": "To configure MPU attributes, enable the MPU first."
+                      },
                       {
                         "type": "include",
                         "condition": "$item.memory_type === 'DEVICE'"
@@ -304,12 +320,6 @@
             "regions": {
               "title": "Regions",
               "type": "array",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "$basic.mpu_enabled"
-                }
-              ],
               "source": "Array.from({ length: ($resource.features.MPU_NS)}, (_, i) => ({ id: ('REGION_' + i ) }))",
               "itemId": "id",
               "itemVar": "region",
@@ -319,13 +329,20 @@
                   {
                     "type": "error",
                     "condition": "$mpu.helper_cortex_is_overlapping($item, $additional.regions)",
-                    "message": "A region overlapping error is found, please check the configured regions."
+                    "message": "This region overlaps another enabled region. Change its address range or disable the overlapping region."
                   }
                 ],
                 "properties": {
                   "use_region": {
                     "title": "Use region",
                     "type": "boolean",
+                    "actions": [
+                      {
+                        "type": "enable",
+                        "condition": "$basic.mpu_enabled",
+                        "message": "To configure MPU regions, enable the MPU first."
+                      }
+                    ],
                     "default": false
                   },
                   "base_address": {
@@ -339,13 +356,13 @@
                       },
                       {
                         "type": "warning",
-                        "condition": "($value % 32) != 0",
+                        "condition": "$item.use_region && (($value % 32) != 0)",
                         "message": "Any value that is not 32-byte aligned will have its lower order bits[4:0] ignored. It is recommended to provide a 32-byte aligned address."
                       }
                     ],
                     "description": "Base address of the MPU region. This address must be 32-byte aligned.",
                     "minimum": 0,
-                    "maximum": 4294967295,
+                    "maximum": 4294967264,
                     "display_format": [
                       "hex"
                     ],
@@ -362,17 +379,17 @@
                       },
                       {
                         "type": "warning",
-                        "condition": "$value < $item.base_address",
-                        "message": "The limit address must be greater than or equal to the base address, else the configuration will be ignored."
+                        "condition": "$item.use_region && ($value < $item.base_address)",
+                        "message": "The limit address must be greater than or equal to the base address. Otherwise, the MPU will ignore this region."
                       },
                       {
                         "type": "warning",
-                        "condition": "($value % 32) != 31",
+                        "condition": "$item.use_region && (($value % 32) != 31)",
                         "message": "The value of the next address after the limit address must be 32-byte aligned. Therefore, bits[4:0] are not used and considered to be 0x1F."
                       }
                     ],
                     "description": "Limit address of the region. Last address included in the region (bits[4:0] are not used and considered to be 0x1F).",
-                    "minimum": 0,
+                    "minimum": 31,
                     "maximum": 4294967295,
                     "display_format": [
                       "hex"

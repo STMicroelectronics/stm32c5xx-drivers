@@ -373,6 +373,11 @@ hal_fdcan_handle_t *{{@root.fct_name}}_init(void)
     return NULL;
   }
 
+  if (HAL_FDCAN_EnableTxDelayCompensation(&h{{@root.current_resource}}) != HAL_OK)
+  {
+    return NULL;
+  }
+
 {{/with}}
 {{/if}}
 {{#if enable_timeout_counter}}
@@ -446,7 +451,7 @@ hal_fdcan_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{/with}}
 
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'~}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 
 {{!-- Preprocess interrupts/lines --}}
 {{assign 'interrupts_to_lines' (helper_fdcan_interrupts_by_line additional.interrupts @root.ccu_configurable)~}}
@@ -555,37 +560,10 @@ hal_fdcan_handle_t *{{@root.fct_name}}_gethandle(void)
 
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
 {{/if}}
-{{#with @root.fdcan_cxt.security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-    Full access security path:
-    - Enable clock for RIF/RCC peripherals
-    - Configure the security/privilege items for FDCAN peripheral
-    - other FDCAN systems security/privilege configuration if any (GPIO)
-    */
-
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/RIF}}
-{{#> GTZC fct='gtzc_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/GTZC}}
-  {{#if (eq @root.current_layer 'HAL')~}}
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-  {{else}}
-{{#> GPIO_LL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_LL}}
-  {{/if}}
-
-  return SYSTEM_OK;
-}
-
-{{/with}}
 {{/with}}
 {{/each}}
+
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 
 {{assign 'irq_info_list' (helper_cortex_nvic_get_irqline_info_list @root.NvicAPI @root.nvic_context 'FDCAN')~}}
 {{#each @root.irq_info_list}}

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema",
   "version": "0.0.1",
   "componentid": "::Device:STM32CubeMX2 Config:CORTEX SCB",
-  "grammarVersion": "3.8",
+  "grammarVersion": "3.8.0",
   "type": "object",
   "properties": {
     "parameters": {
@@ -97,7 +97,7 @@
                 "enable_mem_management_fault": {
                   "title": "Memory management fault",
                   "type": "boolean",
-                  "description": "The system escalates to hard fault if you do not enable it.",
+                  "description": "Enable this fault type to handle the fault instead of the system escalating it to a hard fault.",
                   "synchronize": true,
                   "synchronizeOn": {
                     "path": "mem_management_fault",
@@ -108,7 +108,7 @@
                 "enable_bus_fault": {
                   "title": "Bus fault",
                   "type": "boolean",
-                  "description": "The system escalates to hard fault if you do not enable it.",
+                  "description": "Enable this fault type to handle the fault instead of the system escalating it to a hard fault.",
                   "variables": [
                     {
                       "on": "update-value",
@@ -122,7 +122,7 @@
                 "enable_usage_fault": {
                   "title": "Usage fault",
                   "type": "boolean",
-                  "description": "The system escalates to hard fault if you do not enable it.",
+                  "description": "Enable this fault type to handle the fault instead of the system escalating it to a hard fault.",
                   "default": false
                 }
               }

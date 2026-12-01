@@ -47,6 +47,11 @@ typedef enum
 } system_status_t;
 
 /* Exported constants --------------------------------------------------------*/
+{{assign 'timeout_strategy' (@root.EnvVarAPI.getVariableValue 'SYSTEM_PROJECT_LL_TIMEOUT_MECHANISM')~}}
+{{#if (gt @root.timeout_strategy 0)}}
+#define USE_LL_TIMEOUT {{@root.timeout_strategy}}
+
+{{/if}}
 /* Exported macros -----------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
 

@@ -162,23 +162,23 @@
                     },
                     {
                       "type": "set",
-                      "condition": "($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) < 1000",
+                      "condition": "($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period, $basic.time_base.counter.counter_mode)) < 1000",
                       "computed": {
-                        "const": "$common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period) + ' Hz'"
+                        "const": "$common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period, $basic.time_base.counter.counter_mode) + ' Hz'"
                       }
                     },
                     {
                       "type": "set",
-                      "condition": "($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) >= 1000 && ($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) < 1000000",
+                      "condition": "($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period, $basic.time_base.counter.counter_mode)) >= 1000 && ($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period, $basic.time_base.counter.counter_mode)) < 1000000",
                       "computed": {
-                        "const": "$common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period) / 1000 + ' kHz'"
+                        "const": "$common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period, $basic.time_base.counter.counter_mode) / 1000 + ' kHz'"
                       }
                     },
                     {
                       "type": "set",
-                      "condition": "($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period)) >= 1000000",
+                      "condition": "($common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period, $basic.time_base.counter.counter_mode)) >= 1000000",
                       "computed": {
-                        "const": "$common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period) / 1000000 + ' MHz'"
+                        "const": "$common.helper_tim_compute_frequency($get('clock.frequency', $resource.id), $basic.time_base.clock_source_configuration.prescaler, $basic.time_base.counter.period, $basic.time_base.counter.counter_mode) / 1000000 + ' MHz'"
                       }
                     }
                   ],
@@ -324,7 +324,7 @@
                             {
                               "type": "enable",
                               "condition": "($common.helper_tim_find_channel_config_in_input($channels, 'CC1'))",
-                              "message": "Filtered Timer Input 1 Edge Detector requires channel 1 in input mode."
+                              "message": "Filtered Timer Input 1 Edge Detector requires channel 1 in input mode and input channel CH1 used."
                             }
                           ]
                         },
@@ -336,7 +336,7 @@
                             {
                               "type": "enable",
                               "condition": "($common.helper_tim_find_channel_config_in_input($channels, 'CC1'))",
-                              "message": "Filtered Timer Input 1 requires channel 1 in input mode."
+                              "message": "Filtered Timer Input 1 requires channel 1 in input mode and input channel CH1 used."
                             }
                           ]
                         },
@@ -348,7 +348,7 @@
                             {
                               "type": "enable",
                               "condition": "($common.helper_tim_find_channel_config_in_input($channels, 'CC2'))",
-                              "message": "Filtered Timer Input 2 requires channel 2 in input mode."
+                              "message": "Filtered Timer Input 2 requires channel 2 in input mode and input channel CH2 used."
                             }
                           ]
                         }
@@ -379,7 +379,7 @@
                       "query": {
                         "entity": "peripheral.interconnect.internal input trigger",
                         "parent": "$resource.id",
-                        "title": "{{ip_signal}} - {{source}}"
+                        "title": "{{ip_signal}} - {{source.toUpperCase()}}"
                       }
                     },
                     "external_trigger": {
@@ -401,7 +401,7 @@
                         "entity": "peripheral.interconnect.external input trigger",
                         "parent": "$resource.id",
                         "where": "!$entity.source.includes('AFI') || $get('pinout.peripheralCanBeMapped', $resource.id, 'ETR')",
-                        "title": "{{source.replace(/^(?:AFI(?:\\s*\\([^)]*\\))?|Input pins)$/i, 'GPIO').replace('RTC_WKUP_IT', 'RTC_WUT_TRG').replace(/^RCC_/, '').replace('HSE_1MHZ', 'HSE_RTC')}}"
+                        "title": "{{source.replace(/^(?:AFI(?:\\s*\\([^)]*\\))?|Input pins)$/i, 'GPIO').replace('RTC_WKUP_IT', 'RTC_WUT_TRG').replace(/^RCC_/, '').replace('HSE_1MHZ', 'HSE_RTC').toUpperCase()}}"
                       }
                     },
                     "encoder_mode": {
@@ -885,7 +885,8 @@
                     },
                     "one_pulse_mode": {
                       "type": "boolean",
-                      "title": "One pulse mode",
+                      "title": "One-pulse mode",
+                      "description": "Counter stops counting at the next update event (clearing the bit CEN).",
                       "default": false
                     },
                     "dithering": {
@@ -1235,6 +1236,10 @@
                   "title": "DTS2 clock frequency",
                   "actions": [
                     {
+                      "type": "include",
+                      "condition": "$resource.peripheralVersionNum >= 5.0"
+                    },
+                    {
                       "type": "set",
                       "condition": "($common.helper_tim_compute_sampling_clock($basic.sampling_clock.dts_clock_frequency, $basic.sampling_clock.clock_division2)) < 1000",
                       "computed": {
@@ -1343,6 +1348,24 @@
                     "type": "object",
                     "title": "Compare unit",
                     "properties": {
+                      "labels": {
+                        "type": "array",
+                        "title": "Add a label",
+                        "items": {
+                          "type": "string",
+                          "actions": [
+                            {
+                              "type": "error",
+                              "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
+                              "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
+                            }
+                          ],
+                          "minLength": 0,
+                          "maxLength": 32,
+                          "unique": "project",
+                          "default": ""
+                        }
+                      },
                       "mode": {
                         "type": "string",
                         "title": "Output compare mode",
@@ -1558,7 +1581,7 @@
                             ]
                           }
                         ],
-                        "default": "FROZEN"
+                        "default": "PWM1"
                       },
                       "pulse": {
                         "type": "integer",
@@ -1570,14 +1593,44 @@
                         "minimum": 0,
                         "actions": [
                           {
-                            "type": "error",
+                            "type": "warning",
                             "condition": "$value > $basic.time_base.counter.period",
-                            "message": "Pulse value must be less than or equal to the counter period."
+                            "message": "As the pulse value is greater than the counter period, the compare match will not occur. In some specific output compare modes, e.g. PWM mode 1, tim_ocxref is held at 1. Otherwise, the configuration is wrong."
                           },
                           {
                             "type": "set",
                             "computed": {
                               "description": "'Pulse (' + $resource.features.cnt_width.toString() + ' bits value) must be between 0 and the counter period = ' + $basic.time_base.counter.period.toString() + '.'"
+                            }
+                          },
+                          {
+                          "type": "set",
+                          "condition": "($resource.features.cnt_width === 16) && !$basic.time_base.counter.dithering",
+                          "attributes": {
+                            "maximum": 65535
+                          }
+                          },
+                          {
+                            "type": "set",
+                            "condition": "($resource.features.cnt_width === 16) && $basic.time_base.counter.dithering",
+                            "attributes": {
+                              "description": "When dithering is enabled, this parameter contains the pulse's integer part.",
+                              "maximum": 65534
+                            }
+                          },
+                          {
+                            "type": "set",
+                            "condition": "($resource.features.cnt_width === 32) && !$basic.time_base.counter.dithering",
+                            "attributes": {
+                              "maximum": 4294967295
+                            }
+                          },
+                          {
+                            "type": "set",
+                            "condition": "($resource.features.cnt_width === 32) && $basic.time_base.counter.dithering",
+                            "attributes": {
+                              "description": "When dithering is enabled, this parameter contains the pulse's integer part.",
+                              "maximum": 268435454
                             }
                           }
                         ],
@@ -1706,17 +1759,12 @@
                       "fast_mode": {
                         "type": "boolean",
                         "title": "Fast mode",
-                        "description": "Decreases the latency between a trigger event and a transition on the timer output.",
+                        "description": "Reduces the latency between an edge on the trigger input and activation of the CCx output, from 5 to 3 timer clock cycles. This is particularly useful when using one-pulse mode.",
                         "actions": [
                           {
                             "type": "enable",
                             "condition": "$item.output_configuration.compare_unit_configuration.mode.includes('PWM')",
                             "message": "Fast mode is only available for PWM modes."
-                          },
-                          {
-                            "type": "warning",
-                            "condition": "$basic.time_base.counter.one_pulse_mode && !$value && $item.output_configuration.compare_unit_configuration.mode.includes('PWM')",
-                            "message": "Fast mode must be used in one-pulse mode, to have the output pulse starting as soon as possible after the starting trigger."
                           }
                         ],
                         "default": false
@@ -1738,7 +1786,7 @@
                       "use_channel": {
                         "type": "boolean",
                         "title": "Use channel",
-                        "default": false
+                        "default": true
                       },
                       "labels": {
                         "type": "array",
@@ -1773,7 +1821,7 @@
                             "condition": "($channel.features.input) && ($item.output_configuration.ocx_channel_configuration.use_channel) && $get('pinout.peripheralCanBeMapped', $resource.id, 'CH' + $common.helper_tim_convert_channel($channel.id))"
                           }
                         ],
-                        "default": false
+                        "default": true
                       },
                       "polarity": {
                         "type": "string",
@@ -1928,7 +1976,7 @@
                             "condition": "($item.output_configuration.ocxn_channel_configuration.use_complementary_channel)  && $get('pinout.peripheralCanBeMapped', $resource.id, 'CH' + $common.helper_tim_convert_channel($channel.id) + 'N')"
                           }
                         ],
-                        "default": false
+                        "default": true
                       },
                       "polarity": {
                         "type": "string",
@@ -2194,9 +2242,9 @@
                         "title": "Use channel",
                         "actions": [
                           {
-                            "type": "warning",
-                            "condition": "$value && ($item.input_configuration.capture_unit_configuration.source === 'INDIRECT') && ($channel.id !== 'CC1')",
-                            "message": "The input channel is meaningless when using indirect input capture mode."
+                            "type": "error",
+                            "condition": "!$value && ($item.input_configuration.capture_unit_configuration.source === 'DIRECT')",
+                            "message": "The input channel must be enabled in input capture direct mode."
                           }
                         ],
                         "default": true
@@ -2234,11 +2282,6 @@
                             "condition": "$item.input_configuration.icx_channel_configuration.use_channel"
                           },
                           {
-                            "type": "disable",
-                            "condition": "$item.input_configuration.capture_unit_configuration.source === 'TRC'",
-                            "message": "Input selection is not available with TRC input capture source."
-                          },
-                          {
                             "type": "info",
                             "condition": "!/^AFI(?:\\s*\\([^)]*\\))?$/i.test($value.source)",
                             "message": "The selected interconnect must be configured manually."
@@ -2249,7 +2292,7 @@
                           "entity": "peripheral.interconnect.input capture trigger",
                           "parent": "$resource.id",
                           "where": "($entity.resource_id  === $channel.id) && (!$entity.source.includes('AFI') || $get('pinout.peripheralCanBeMapped', $resource.id, 'CH' + $common.helper_tim_convert_channel($channel.id)))",
-                            "title": "{{source.replace(/^(?:AFI(?:\\s*\\([^)]*\\))?|Input pins)$/i, 'GPIO').replace('RTC_WKUP_IT', 'RTC_WUT_TRG').replace(/^RCC_/, '').replace('HSE_1MHZ', 'HSE_RTC').replace(/I3C(\\d+)_IBIACKTI/i, 'I3C$1_IBI_ACK')}}"
+                            "title": "{{source.replace(/^(?:AFI(?:\\s*\\([^)]*\\))?|Input pins)$/i, 'GPIO').replace('RTC_WKUP_IT', 'RTC_WUT_TRG').replace(/^RCC_/, '').replace('HSE_1MHZ', 'HSE_RTC').replace(/I3C(\\d+)_IBIACKTI/i, 'I3C$1_IBI_ACK').toUpperCase()}}"
                         }
                       },
                       "filter_ic": {
@@ -2350,11 +2393,6 @@
                           },
                           {
                             "type": "disable",
-                            "condition": "($item.input_configuration.capture_unit_configuration.source === 'TRC') && !((($channel.id === 'CC1') && ($additional.synchronization.slave_mode.trigger_input === 'TI1FP1')) || (($channel.id === 'CC2') && ($additional.synchronization.slave_mode.trigger_input === 'TI2FP2')))",
-                            "message": "Polarity not available in TRC mode."
-                          },
-                          {
-                            "type": "disable",
                             "condition": "(($channel.id === 'CC1') && ($basic.time_base.clock_source_configuration.trigger_input === 'TI1FP1')) || (($channel.id === 'CC2') && ($basic.time_base.clock_source_configuration.trigger_input === 'TI2FP2'))",
                             "message": "Polarity already configured when input channel used as clock source."
                           },
@@ -2395,6 +2433,24 @@
                     "type": "object",
                     "title": "Capture unit",
                     "properties": {
+                      "labels": {
+                        "type": "array",
+                        "title": "Add a label",
+                        "items": {
+                          "type": "string",
+                          "actions": [
+                            {
+                              "type": "error",
+                              "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
+                              "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
+                            }
+                          ],
+                          "minLength": 0,
+                          "maxLength": 32,
+                          "unique": "project",
+                          "default": ""
+                        }
+                      },
                       "source": {
                         "type": "string",
                         "title": "Input capture source",
@@ -2410,7 +2466,7 @@
                               {
                                 "type": "enable",
                                 "condition": "($common.helper_tim_channel_check_indirect($channels, $channel.id)) && !((($channel.id === 'CC1') || ($channel.id === 'CC2')) && ($basic.time_base.clock_source_configuration.clock_source === 'ENCODER_MODE'))",
-                                "message": "Requires adjacent channel in indirect mode."
+                                "message": "Requires adjacent input channel enabled."
                               }
                             ]
                           },
@@ -2686,7 +2742,7 @@
                       "query": {
                         "entity": "peripheral.interconnect.internal input trigger",
                         "parent": "$resource.id",
-                        "title": "{{ip_signal}} - {{source}}"
+                        "title": "{{ip_signal}} - {{source.toUpperCase()}}"
                       }
                     }
                   }
@@ -3307,7 +3363,7 @@
                     "entity": "peripheral.interconnect.external input trigger",
                     "parent": "$resource.id",
                     "where": "!$entity.source.includes('AFI') || $get('pinout.peripheralCanBeMapped', $resource.id, 'ETR')",
-                    "title": "{{source.replace(/^(?:AFI(?:\\s*\\([^)]*\\))?|Input pins)$/i, 'GPIO').replace('RTC_WKUP_IT', 'RTC_WUT_TRG').replace(/^RCC_/, '').replace('HSE_1MHZ', 'HSE_RTC')}}"
+                    "title": "{{source.replace(/^(?:AFI(?:\\s*\\([^)]*\\))?|Input pins)$/i, 'GPIO').replace('RTC_WKUP_IT', 'RTC_WUT_TRG').replace(/^RCC_/, '').replace('HSE_1MHZ', 'HSE_RTC').toUpperCase()}}"
                   },
                   "actions": [
                     {
@@ -3825,6 +3881,14 @@
                           "message": "Requires OCREF clear enabled."
                         },
                         {
+                          "type": "set",
+                          "condition": "!($resource.interconnect && $resource.interconnect.some(item => item.type === 'clear signal input trigger'))",
+                          "attributes": {
+                            "const": true,
+                            "description": "OCREF clear input is connected to external trigger (ETRF) by default."
+                          }
+                        },
+                        {
                           "type": "error",
                           "condition": "$value && (($basic.time_base.clock_source_configuration.clock_source === 'EXTERNAL_MODE2') || ($basic.time_base.clock_source_configuration.trigger_input === 'ETRF') || (($additional.synchronization.slave_mode.trigger_input === 'ETRF') && !($additional.synchronization.slave_mode.mode === 'DISABLED')))",
                           "message": "External trigger already used as the timer clock source or in the slave mode. Disable \"OCREF clear source ETR\" to avoid a conflict."
@@ -3855,7 +3919,7 @@
                       "query": {
                         "entity": "peripheral.interconnect.clear signal input trigger",
                         "parent": "$resource.id",
-                        "title": "{{source}}"
+                        "title": "{{source.toUpperCase()}}"
                       }
                     }
                   }
@@ -4919,136 +4983,6 @@
                 }
               ],
               "default": "OFF"
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
-              "default": false
             }
           }
         },

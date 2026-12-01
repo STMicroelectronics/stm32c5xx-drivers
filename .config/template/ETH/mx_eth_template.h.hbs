@@ -135,21 +135,6 @@ void {{@root.fct_name}}_deinit(void);
 hal_eth_handle_t *{{@root.fct_name}}_gethandle(void);
 {{/if}}
 
-{{#with @root.eth_cxt.security_privilege}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-{{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
-{{/if}}
-{{/with}}
 {{/each}}
 
 {{#if (not (eq @root.eth_exti_needs 'undefined'))}}
@@ -159,6 +144,8 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void);
 {{#> EXTI fct='exti_gethandle_proto' needs=@root.eth_exti_needs~}}
 {{/EXTI}}
 {{/if}}
+
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
 
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='prototype'}}
 

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema",
   "version": "0.0.1",
-  "componentid": "::Device:STM32 MX Config:COMP",
+  "componentid": "::Device:STM32CubeMX2 Config:COMP",
   "grammarVersion": "3.8",
   "type": "object",
   "functions": [
@@ -138,12 +138,12 @@
                 {
                   "type": "error",
                   "condition": "($basic.multi_inst_mode != 'multi_inst_independent') && ($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_hysteresis')[0] == null)",
-                  "message": "Window mode requires both comparators to be bound, please perform bind in the other comparator instance."
+                  "message": "Window mode requires both comparator instances to be bound, please perform bind in the other comparator instance."
                 },
                 {
                   "type": "error",
                   "condition": "($basic.multi_inst_mode != 'multi_inst_independent') && ($info.layer != $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'layer')[0].value)",
-                  "message": "Window mode requires both comparators with the same software layer."
+                  "message": "Window mode requires both comparator instances with the same software layer."
                 },
                 {
                   "type": "error",
@@ -183,7 +183,7 @@
                     },
                     {
                       "type": "error",
-                      "condition": "($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_hysteresis')[0] != null) && ($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_hysteresis')[0].block != $common.helper_comp_get_window_other_inst_id($resource.id))",
+                      "condition": "($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_hysteresis')[0] != null) && ($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_hysteresis')[0].block != $common.helper_comp_get_window_other_instance_id($resource.id))",
                       "message": "Comparators common instance error: COMPxy not matching with instances COMPx and COMPy."
                     }
                   ]
@@ -289,7 +289,7 @@
                   "objectType": "query",
                   "query": {
                     "parent": "$resource.name",
-                    "title": "{{source.replace(/COMP\\d+_INP(\\w+)/g, 'IO$1').replace('DAC1_INT', 'DAC1 channel 1').replace('DAC2_INT', 'DAC1 channel 2').replace(/opamp(\\d+)_int/g, 'OPAMP$1 output')}}",
+                    "title": "{{source.replace(/(?:COMP|OPAMP)\\d+_INP(\\w+)/gi, 'IO$1').replace(/opamp(\\d+)_int/gi, 'OPAMP$1 output').replace(/dac(\\d+)_out(\\d+)/gi, 'DAC$1_' + 'CH$2').replace('DAC1_INT', 'DAC1_CH1').replace('DAC2_INT', 'DAC1_CH2').replace('DAC3_INT', 'DAC2_CH1').replace('DAC4_INT', 'DAC2_CH2')}}",
                     "entity": [
                       "peripheral.interconnect.analog input plus",
                       "peripheralBlock.interconnect.analog input plus"
@@ -302,6 +302,11 @@
                     {
                       "type": "exclude",
                       "condition": "$basic.multi_inst_mode == 'multi_inst_window_sec'"
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "The selected interconnect must be configured manually."
                     }
                   ]
                 },
@@ -319,7 +324,7 @@
                       "type": "set",
                       "condition": "true",
                       "computed": {
-                        "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_plus')[0].value.source.replace(/COMP\\d+_INP(\\w+)/g, 'IO$1').replace('DAC1_INT', 'DAC1 channel 1').replace('DAC2_INT', 'DAC1 channel 2').replace(/opamp(\\d+)_int/g, 'OPAMP$1 output')"
+                        "const": "$common.helper_comp_get_input_plus_display_name($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_plus')[0].value.source)"
                       }
                     },
                     {
@@ -338,7 +343,7 @@
                   "objectType": "query",
                   "query": {
                     "parent": "$resource.name",
-                    "title": "{{source.replace(/COMP\\d+_INM(\\w+)/g, 'IO$1').replace('VBG', 'VrefInt').replace(/DAC(\\d+)_INT/g, 'DAC1 channel $1').replace(/dac(\\d+)_out(\\d+)/g, 'DAC$1 channel $2').replace('VSENS', 'Temperature sensor')}}",
+                    "title": "{{source.replace(/COMP\\d+_INM(\\w+)/gi, 'IO$1').replace(/OPAMP\\d+_INN(\\w+)/gi, 'IO$1').replace(/opamp(\\d+)_int/gi, 'OPAMP$1 output').replace(/dac(\\d+)_out(\\d+)/gi, 'DAC$1_' + 'CH$2').replace('DAC1_INT', 'DAC1_CH1').replace('DAC2_INT', 'DAC1_CH2').replace('DAC3_INT', 'DAC2_CH1').replace('DAC4_INT', 'DAC2_CH2').replace('VBG', 'VrefInt').replace('VSENS', 'Temperature sensor')}}",
                     "entity": [
                       "peripheral.interconnect.analog input minus",
                       "peripheralBlock.interconnect.analog input minus"
@@ -351,6 +356,11 @@
                     {
                       "type": "exclude",
                       "condition": "$basic.multi_inst_mode == 'multi_inst_window_sec'"
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "The selected interconnect must be configured manually."
                     },
                     {
                       "type": "set",
@@ -382,7 +392,7 @@
                       "type": "set",
                       "condition": "true",
                       "computed": {
-                        "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_minus')[0].value.source.replace(/COMP\\d+_INM(\\w+)/g, 'IO$1').replace('VBG', 'VrefInt').replace(/DAC(\\d+)_INT/g, 'DAC1 channel $1').replace(/dac(\\d+)_out(\\d+)/g, 'DAC$1 channel $2').replace('VSENS', 'Temperature sensor')"
+                        "const": "$common.helper_comp_get_input_minus_display_name($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_minus')[0].value.source)"
                       }
                     },
                     {
@@ -401,7 +411,7 @@
                   "objectType": "query",
                   "query": {
                     "parent": "'COMP' + $common.helper_comp_get_window_other_instance_nb($resource.id)",
-                    "title": "{{source.replace(/COMP\\d+_INM(\\w+)/g, 'IO$1').replace('VBG', 'VrefInt').replace(/DAC(\\d+)_INT/g, 'DAC1 channel $1').replace(/dac(\\d+)_out(\\d+)/g, 'DAC$1 channel $2').replace('VSENS', 'Temperature sensor')}}",
+                    "title": "{{source.replace(/COMP\\d+_INM(\\w+)/gi, 'IO$1').replace(/OPAMP\\d+_INN(\\w+)/gi, 'IO$1').replace(/opamp(\\d+)_int/gi, 'OPAMP$1 output').replace(/dac(\\d+)_out(\\d+)/gi, 'DAC$1_' + 'CH$2').replace('DAC1_INT', 'DAC1_CH1').replace('DAC2_INT', 'DAC1_CH2').replace('DAC3_INT', 'DAC2_CH1').replace('DAC4_INT', 'DAC2_CH2').replace('VBG', 'VrefInt').replace('VSENS', 'Temperature sensor')}}",
                     "entity": [
                       "peripheral.interconnect.analog input minus",
                       "peripheralBlock.interconnect.analog input minus"
@@ -414,6 +424,11 @@
                     {
                       "type": "include",
                       "condition": "$basic.multi_inst_mode == 'multi_inst_window_main'"
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "The selected interconnect must be configured manually."
                     },
                     {
                       "type": "set",
@@ -438,7 +453,7 @@
                       "type": "set",
                       "condition": "true",
                       "computed": {
-                        "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_minus_window_lower_threshold')[0].value.source.replace(/COMP\\d+_INM(\\w+)/g, 'IO$1').replace('VBG', 'VrefInt').replace(/DAC(\\d+)_INT/g, 'DAC1 channel $1').replace(/dac(\\d+)_out(\\d+)/g, 'DAC$1 channel $2').replace('VSENS', 'Temperature sensor')"
+                        "const": "$common.helper_comp_get_input_minus_display_name($get('sw-config.sibling-blocks-parameter-values', $resource.id, 'input_minus_window_lower_threshold')[0].value.source)"
                       }
                     }
                   ]
@@ -596,7 +611,7 @@
           },
           "actions": [
             {
-              "type": "info",
+              "type": "warning",
               "condition": "$basic.multi_inst_mode == 'multi_inst_window_sec'",
               "message": "Window mode: parameters selected by the comparator window main instance."
             }
@@ -701,9 +716,6 @@
                       "constraints": {
                         "mode": {
                           "const": "ANALOG"
-                        },
-                        "pull": {
-                          "const": "NO"
                         }
                       }
                     }

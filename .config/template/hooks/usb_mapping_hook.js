@@ -27,7 +27,7 @@
  * @param {function} get_sw_instances     function returning the software instances (from the configuration data model) associated to the component id
  * @param {object}   _cfg_data             configuration data for the current software project
  * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
+ * @param {string}   _genfileslist_folder  where to write the list of files to be generated
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
@@ -38,12 +38,12 @@ module.exports.main_grouping_hook = function (
   get_getters_context,
   _cfg_data,
   secure_ctxt,
-  genfileslist_folder,
+  _genfileslist_folder,
   debug_print,
   _strategy
 ) {
   const globalGetters = get_getters_context();
-  const strategy = globalGetters.envVarGettersAPI.EnvVarAPI.getVariableValue('SYSTEM_PROJECT_CODEGEN_STRATEGY');
+  const strategy = globalGetters.envVarGettersAPI.EnvVarAPI.getVariableValue('SYSTEM_PROJECT_CODEGEN_STRATEGY') ?? 'HW';
   switch (strategy) {
     case "HW":
       return hw_grouping_hook(
@@ -51,17 +51,15 @@ module.exports.main_grouping_hook = function (
         component_templates,
         get_getters_context,
         secure_ctxt,
-        genfileslist_folder,
         debug_print
       );
 
     case "SW":
-      return sw_grouping_hook(
+      return hw_grouping_hook(
         component_id,
         component_templates,
         get_getters_context,
         secure_ctxt,
-        genfileslist_folder,
         debug_print
       );
 
@@ -80,7 +78,6 @@ module.exports.main_grouping_hook = function (
  * @param {array}    component_templates  array of templates for component_id
  * @param {function} get_getters_context  function returning the DomainGettersAPI that contain the list of available getters
  * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
@@ -89,7 +86,6 @@ function hw_grouping_hook(
   component_templates,
   get_getters_context,
   secure_ctxt,
-  genfileslist_folder,
   debug_print
 ) {
   let mapping_object = {}; /* the object to return the mapping rules */
@@ -400,7 +396,6 @@ function hw_grouping_hook(
  * @param {array}    component_templates  array of templates for component_id
  * @param {function} get_sw_instances     function returning the software instances (from the configuration data model) associated to the component id
  * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
@@ -409,7 +404,6 @@ function sw_grouping_hook(
   component_templates,
   get_sw_instances,
   secure_ctxt,
-  genfileslist_folder,
   debugPrint
 ) {
   let arrayIndex = 0;

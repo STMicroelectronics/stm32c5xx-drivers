@@ -34,14 +34,6 @@
 ############################
 ~}}
 {{else if (eq fct 'exported_functions_init')}}
-{{#startsWith 'UART' @root.current_resource}}
-{{assign 'prefix' 'USART'~}}
-{{assign 'instance_type' 'UART'~}}
-{{/startsWith}}
-{{#startsWith 'USART' @root.current_resource}}
-{{assign 'prefix' 'USART'~}}
-{{assign 'instance_type' 'UART'~}}
-{{/startsWith}}
 
 {{> DMA_LL fct='get_dma_lli_variables' resource=@root.dma_resource strategy=@root.strategy}}
 
@@ -56,7 +48,7 @@ USART_TypeDef *{{@root.fct_name}}_init(void)
 
   reg_temp = (LL_USART_DATAWIDTH_{{basic.word_length}}_BIT | LL_USART_PARITY_{{basic.parity}}
               | LL_USART_DIRECTION_{{basic.direction}} | LL_USART_OVERSAMPLING_16);
-  LL_{{@root.prefix}}_ConfigXfer({{@root.current_resource}}, reg_temp, LL_USART_STOP_BIT_1);
+  LL_USART_ConfigXfer({{@root.current_resource}}, reg_temp, LL_USART_STOP_BIT_1);
 
   {{helper_common_gen_ll_code 'LL_USART_SetPrescaler'(concat 'LL_USART_PRESCALER_DIV' basic.clock_prescaler)}}
 
@@ -100,22 +92,22 @@ USART_TypeDef *{{@root.fct_name}}_init(void)
 {{/if~}}
 {{/with}}
 
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0'~}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 
 {{#with system}}
 {{#with nvic}}
 {{#if enable_interruption}}
-  /* Enable interrupt */
+  /* Enable {{@root.instance_type}} instance interrupt */
 {{assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context nvic_config.needs @root.current_resource irq_handler_generation)~}}
 {{> CORTEX fct='init' layer=@root.current_layer needs=nvic_config.needs}}
 {{/if~}}
 {{/with}}
 {{#with dma}}
 {{#if enable_dma_tx}}
-{{> DMA_LL fct='init' needs=dma_config_tx.needs~}}
+{{> DMA_LL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{/if~}}
 {{#if enable_dma_rx}}
-{{> DMA_LL fct='init' needs=dma_config_rx.needs~}}
+{{> DMA_LL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{/if~}}
 {{/with}}
 {{/with}}
@@ -130,8 +122,8 @@ void {{@root.fct_name}}_deinit(void)
 {{> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.current_resource}}
 
 {{#if system.nvic.enable_interruption}}
-  /* Disable interrupt */
-{{> CORTEX fct='deinit' layer=@root.current_layer}}
+  /* Disable {{@root.instance_type}} instance interrupt */
+{{> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
 {{/if}}
   LL_USART_Disable({{@root.current_resource}});
 

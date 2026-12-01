@@ -33,6 +33,7 @@
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
 /* Private macros ------------------------------------------------------------*/
+#define  RNG_DRDY_TIMEOUT_MS            10U
 /* Private variables ---------------------------------------------------------*/
 /* Private functions prototype------------------------------------------------*/
 /* Exported variables by reference--------------------------------------------*/
@@ -71,6 +72,7 @@ static hal_rng_handle_t h{{@root.current_resource}};
 {{#if (eq @root.current_layer 'HAL')}}
 hal_rng_handle_t *{{@root.fct_name}}_init(void)
 {
+uint32_t tickstart = HAL_GetTick();
 {{> RCC fct='generate_kernel_clock' hw_resource=@root.current_resource sw_resource='RNG'}}
 {{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
   if (HAL_RNG_Init(&h{{@root.current_resource}}, HAL_{{uppercase @root.current_resource}}) != HAL_OK)
@@ -112,7 +114,16 @@ hal_rng_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}
 {{/with}}
-
+  LL_RNG_Enable({{@root.current_resource}});
+  while (LL_RNG_IsActiveFlag_DRDY({{@root.current_resource}}) == 0U)
+  {
+    /* Check for the timeout */
+    if ((HAL_GetTick() - tickstart) > RNG_DRDY_TIMEOUT_MS)
+    {
+      return NULL;
+    }
+  }
+  LL_RNG_Disable({{@root.current_resource}});
 {{#with additional }}
 {{#if enable_auto_reset }}
   HAL_RNG_EnableAutoReset(&h{{@root.current_resource}});
@@ -167,6 +178,10 @@ RNG_TypeDef *{{@root.fct_name}}_init(void)
   LL_RNG_WRITE_REG({{@root.current_resource}}, CR, ((uint32_t)RNG_CAND_NIST_CR_VALUE | (uint32_t)RNG_CR_CONDRST));
   LL_RNG_WRITE_REG({{@root.current_resource}}, NSCR, RNG_CAND_NIST_NSCR_VALUE);
   LL_RNG_WRITE_REG({{@root.current_resource}}, HTCR[0], RNG_CAND_NIST_HTCR_VALUE);
+{{else if (eq rng_standard 2)}}
+  LL_RNG_WRITE_REG({{@root.current_resource}}, CR, ((uint32_t)RNG_CAND_GermanBSI_CR_VALUE | (uint32_t)RNG_CR_CONDRST));
+  LL_RNG_WRITE_REG({{@root.current_resource}}, NSCR, RNG_CAND_GermanBSI_NSCR_VALUE);
+  LL_RNG_WRITE_REG({{@root.current_resource}}, HTCR[0], RNG_CAND_GermanBSI_HTCR_VALUE);
 {{else if (eq rng_standard 3)}}
 
   uint32_t config = ({{config_1}} << RNG_CR_RNG_CONFIG1_Pos) | ({{config_2}} << RNG_CR_RNG_CONFIG2_Pos)
@@ -234,26 +249,6 @@ hal_rng_handle_t *{{@root.fct_name}}_gethandle(void)
 {{assign 'hal_handle_exist' 1~}}
 {{/if}}
 {{/if}}
-{{#with security_privilege}}
-
-{{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/******************************************************************************/
-/*                      Privileged attribute management                       */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_privilege(void)
-{{else}}
-/******************************************************************************/
-/*                Security and privileged attributes management               */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-{{/if}}
-{
-{{> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}
-
-  return SYSTEM_OK;
-}
-{{/with}}
 {{/with}}
 {{/each}}
 

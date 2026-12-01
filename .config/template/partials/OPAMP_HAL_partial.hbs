@@ -49,7 +49,7 @@
   {{#if (helper_opamp_is_number non_inverting_input)}}
   config_input_connection.non_inverting_input = HAL_OPAMP_NON_INVERTING_INPUT_GPIO_{{non_inverting_input}};
   {{~else}}
-  config_input_connection.non_inverting_input = HAL_OPAMP_NON_INVERTING_INPUT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer}};
+  config_input_connection.non_inverting_input = HAL_OPAMP_NON_INVERTING_INPUT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer non_inverting_input}};
   {{/if~}}{{!(eq non_inverting_input)}}
   HAL_OPAMP_SetConfigInputConnection(&h{{uppercase @root.current_resource}}, &config_input_connection);
 {{/with}}{{!with config_input_connection}}
@@ -100,7 +100,7 @@
   {{#if (helper_opamp_is_number non_inverting_input)}}
   secondary_input.non_inverting_input = HAL_OPAMP_NON_INVERTING_INPUT_GPIO_{{non_inverting_input}};
   {{else}}
-  secondary_input.non_inverting_input = HAL_OPAMP_NON_INVERTING_INPUT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer}};
+  secondary_input.non_inverting_input = HAL_OPAMP_NON_INVERTING_INPUT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer non_inverting_input}};
   {{/if~}}{{!(eq non_inverting_input)}}
   HAL_OPAMP_SetConfigInputMuxSecondaryConnection(&h{{uppercase @root.current_resource}}, &secondary_input);
   {{#with timer_controlled_input_selection}}

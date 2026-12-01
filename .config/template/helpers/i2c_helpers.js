@@ -1,5 +1,6 @@
 /**
- * @file Helpers functions used for I2C SW component
+  * @file Helpers functions used for I2C SW component
+  * @license
   * @attention
   *
   * Copyright (c) 2026 STMicroelectronics.
@@ -9,7 +10,7 @@
   * in the root directory of this software component.
   * If no LICENSE file comes with this software, it is provided AS-IS.
   *
-*/
+  */
 
 const I2C_VALID_TIMING_NBR = 128;
 const I2C_SPEED_FREQ_STANDARD = 0;
@@ -525,7 +526,12 @@ function helper_i2c_get_irq_handler(nvic_api, exti_api, resource, config) {
 
       if (!irqHandlerGeneration) {
         const labels = config.info?.labels || [];
-        const nvic_config = nvic_api.getNeedById(config.system?.nvic?.[element['nvic_context']].needs[0].id);
+        const nvic = config.system.nvic;
+        const shared = module.exports.helper_i2c_get_combined_irq_config(nvic_api, config, resource);
+        const need = (shared || nvic[element['nvic_context']])?.needs?.[0];
+        if (!need?.id) continue;
+        const nvic_config = nvic_api.getNeedById(need.id);
+        if (!nvic_config) continue;
         /** Fill the object to be used for aliases in mx_hal_def.h */
         if (labels.length) {
           let first_label = true;
@@ -557,6 +563,65 @@ function helper_i2c_get_irq_handler(nvic_api, exti_api, resource, config) {
 }
 
 module.exports = {
+  helper_i2c_get_combined_irq_config(nvic_api, config, resource, peripheral_api) {
+    const nvic = config.system?.nvic;
+    if (!nvic) return undefined;
+
+    const event_enabled = nvic.enable_event_interruption === true;
+    const error_enabled = nvic.enable_error_interruption === true;
+    if (!event_enabled && !error_enabled) return undefined;
+
+    const candidates = [nvic.nvic_config_event, nvic.nvic_config_error];
+    let needs;
+    let irq;
+    for (const candidate of candidates) {
+      const need = candidate?.needs?.[0];
+      if (!need?.id) continue;
+      const resolved = nvic_api.getNeedById(need.id);
+      if (resolved?.name !== `${resource}_EV_ERR`) continue;
+      needs = candidate.needs;
+      irq = resolved;
+      break;
+    }
+    if (!irq && typeof nvic_api.getAllocatedResourceNeedsByComponent === 'function') {
+      const allocated = nvic_api.getAllocatedResourceNeedsByComponent('I2C') || [];
+      for (const allocated_need of allocated) {
+        const id = allocated_need.needId || allocated_need.id;
+        if (!id) continue;
+        const resolved = nvic_api.getNeedById(id);
+        if (resolved?.name !== `${resource}_EV_ERR`) continue;
+        needs = [{ id }];
+        irq = resolved;
+        break;
+      }
+    }
+    if (!irq && typeof peripheral_api?.getHardwareIpDescription === 'function') {
+      const peripheral = peripheral_api.getHardwareIpDescription(resource);
+      const interrupts = peripheral?.interconnect?.filter(interconnect => (
+        interconnect.type === 'interrupt' && ['EV', 'ERR'].includes(interconnect.ip_signal)
+      )) || [];
+      const sources = [...new Set(interrupts.map(interconnect => interconnect.source))];
+      if (sources.length === 1 && sources[0] === `${resource}_EV_ERR`) {
+        const configured = typeof nvic_api.getUsedLines === 'function'
+          ? nvic_api.getUsedLines().find(line => line.name === sources[0]) : undefined;
+        irq = { name: sources[0], priority: configured?.priority ?? 0, subpriority: configured?.subpriority ?? 0 };
+        needs = [];
+      }
+    }
+    if (!irq) return undefined;
+    return {
+      name: irq.name,
+      priority: irq.priority,
+      subpriority: irq.subpriority,
+      needs,
+      event_enabled,
+      error_enabled,
+      generate_handler: config.info.layer === 'HAL'
+        && ((event_enabled && nvic.event_irq_handler_generation)
+          || (error_enabled && nvic.error_irq_handler_generation))
+    };
+  },
+
   helper_compute_timing_basic(i2c_ker_clk, i2c_scl_clk) {
     try {
       console.info(``);

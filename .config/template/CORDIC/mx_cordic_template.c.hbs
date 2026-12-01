@@ -134,6 +134,33 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void)
   return SYSTEM_OK;
 }
 {{/with}}
+
+{{#with system}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{#with dma}}
+{{#if enable_dma_wr}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_wr.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_rd}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rd.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{/with}}{{! dma ~}}
+{{else}}
+{{#with dma}}
+{{#if enable_dma_wr}}
+{{> DMA_LL fct='init_independently' needs=dma_config_wr.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_rd}}
+{{> DMA_LL fct='init_independently' needs=dma_config_rd.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{/with}}{{! dma ~}}
+{{/if}}
+{{/with}}{{! system}}
+
 {{/with}}
 {{/each}}
 

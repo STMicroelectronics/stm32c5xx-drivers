@@ -27,8 +27,10 @@ hal_cordic_handle_t *{{@root.fct_name}}_init(void)
   {
     return NULL;
   }
+
   /* configure RCC clock activation*/
 {{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
+{{> RCC fct='generate_kernel_clock' hw_resource=@root.current_resource~}}
 
 {{#with basic}}
   /* Basic Configuration ***************************************************/

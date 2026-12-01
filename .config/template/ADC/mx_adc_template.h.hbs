@@ -56,6 +56,11 @@ extern "C" {
     {{/unless}}
   {{/with}}
 {{/each}}
+{{#unless @root.include_mx_def}}
+  {{#if (gt @root.codegen_ctxt.init_model 0)}}
+#include "mx_def.h"
+  {{/if}}
+{{/unless}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
 {{else}}
@@ -92,6 +97,7 @@ extern "C" {
 {{/with}}{{! adc_cxt }}
 
 {{helper_gpio_generate_aliases @root.pinoutAPI @root.current_resource @root.current_layer~}}
+{{helper_dma_generate_channel_aliases @root.current_resource @root.DmaAPI @root.SWConfigurationAPI~}}
 {{/each}}
 
 /* Exported macros -----------------------------------------------------------*/
@@ -126,6 +132,22 @@ ADC_TypeDef *{{@root.fct_name}}_init(void);
   */
 void {{@root.fct_name}}_deinit(void);
 
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{#with @root.adc_cxt.system.dma}}
+{{#if dma_enable}}
+{{> DMA_HAL fct='init_independently' needs=dma_config.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{/with}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{#with @root.adc_cxt.system.dma}}
+{{#if dma_enable}}
+{{> DMA_LL fct='init_independently' needs=dma_config.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{/with}}
+{{/if}}
+
 {{#with @root.adc_cxt.security_privilege}}
 {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
 /**
@@ -150,9 +172,6 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void);
   */
 hal_adc_handle_t *{{@root.fct_name}}_gethandle(void);
 
-{{#if (not (eq @root.nvic_context 'undefined'))}}
-{{> CORTEX fct='generate_irqhandler' type='prototype' component='ADC'}}
-{{/if}}
 {{/if}}
 
 {{#if (eq @root.current_layer 'LL')}}
@@ -160,6 +179,8 @@ hal_adc_handle_t *{{@root.fct_name}}_gethandle(void);
 {{/if}}
 
 {{/each}}
+{{> CORTEX fct='generate_irqhandler' type='prototype' component='ADC'}}
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

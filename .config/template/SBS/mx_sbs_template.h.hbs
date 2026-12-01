@@ -80,21 +80,6 @@ system_status_t {{@root.fct_name}}_init(void);
   */
 system_status_t {{@root.fct_name}}_deinit(void);
 
-    {{#with security_privilege}}
-      {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t mx_sbs_config_privilege(void);
-      {{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t mx_sbs_config_security_privilege(void);
-      {{/if}}
-    {{/with}}
   {{/with}}
 {{/each}}
 

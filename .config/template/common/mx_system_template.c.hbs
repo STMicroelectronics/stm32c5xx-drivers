@@ -47,6 +47,13 @@
 {{log "SYSTEM template pwr_cxt:" (toJSON @root.object_cxt.pwr_cxt)~}}
 system_status_t mx_system_init(void)
 {
+  {{#if (and @root.object_cxt.system_cxt.system_configuration.early_system_init @root.object_cxt.system_cxt.system_configuration.cache_init)}}
+  /*
+    Clean early system initialization
+  */
+  mx_clean_early_system_init();
+  {{/if}}
+
   if (pre_system_init_hook() != SYSTEM_OK)
   {
     return SYSTEM_PRESYSTEM_ERROR;
@@ -55,6 +62,12 @@ system_status_t mx_system_init(void)
 {{#if @root.object_cxt.mpu_cxt}}
   {{#with @root.object_cxt.mpu_cxt}}
     {{#if (eq info.init_type 'called')}}
+
+      {{#if @root.object_cxt.system_cxt.system_configuration.mpu_rst}}
+  /* Reset of MPU configuration to the default reset state */
+  mx_cortex_mpu_deinit();
+      {{/if}}
+
   /*
     CORTEX MPU initialization in case of isolation is not activated
   */
@@ -107,10 +120,7 @@ system_status_t mx_system_init(void)
   {{#if @root.object_cxt.system_cxt.system_configuration.rcc_rst}}
 
   /* Reset of RCC clock configuration to the default reset state */
-  if (mx_rcc_deinit() != SYSTEM_OK)
-  {
-    return SYSTEM_CLOCK_ERROR;
-  }
+  mx_rcc_deinit();
   {{/if}}
 
   /* Initialize RCC peripheral */
@@ -151,6 +161,23 @@ system_status_t mx_system_init(void)
     {{/if}}
   {{/with}}
 {{/if}}
+{{#each @root.object_cxt.system_cxt.generated_function_calls_not_ranked}}
+  {{#if (inArray @root.object_cxt.periph_not_ranked _foreignKey)}}
+    {{#if generated}}
+      {{#if callable}}
+  /** {{_foreignKey}}: {{name}}() has been generated and called in mx_system_init() */
+  if ({{name}}(){{{helper_common_get_function_return_type peripheral layer}}})
+  {
+    return SYSTEM_PERIPHERAL_ERROR;
+  }
+      {{else}}
+  /** {{_foreignKey}}: {{name}}() has been generated but not called in mx_system_init(),
+    * it is expected that application will call it before using the peripheral according to application needs.
+    */
+      {{/if}}
+    {{/if}}
+  {{/if}}
+{{/each}}
   /*
     Peripheral init section
   */
@@ -194,7 +221,39 @@ system_status_t mx_system_init(void)
 
   return SYSTEM_OK;
 }
+{{#if @root.object_cxt.system_cxt.system_configuration.early_system_init}}
 
+/**
+  * @brief  Early system initialization
+  */
+void EarlySystemInit(void)
+{
+{{#if @root.object_cxt.system_cxt.system_configuration.clock_config}}
+  /* Initialize RCC peripheral */
+  mx_rcc_init();
+{{/if}}
+
+{{#if @root.object_cxt.system_cxt.system_configuration.cache_init}}
+  /* Enable I-Cache */
+  LL_ICACHE_Enable(ICACHE);
+{{/if}}
+}
+
+  {{#if @root.object_cxt.system_cxt.system_configuration.cache_init}}
+/**
+  * @brief  Clean early system initialization
+  */
+void mx_clean_early_system_init(void)
+{
+
+  {{#if @root.object_cxt.system_cxt.system_configuration.icache_enable}}
+  /* Invalidate I-Cache */
+  LL_ICACHE_Invalidate(ICACHE);
+  {{/if}}
+}
+{{/if}}
+
+{{/if}}
 {{assign 'only_ll' (helper_common_check_if_only_ll @root.EnvVarAPI)~}}
 {{#unless @root.only_ll}}
 {{assign 'get_timebase' (@root.EnvVarAPI.getVariableValue 'CORE_PROJECT_TIMEBASE')~}}
@@ -216,6 +275,101 @@ void SysTick_Handler(void)
 
 {{/if}}
 {{/unless}}
+{{#if @root.object_cxt.system_cxt.code_generation.default_exception_irq}}
+  {{~assign 'nmi_handler_generated_by_nvic' false~}}
+  {{#if @root.object_cxt.nvic_cxt}}
+    {{#with @root.object_cxt.nvic_cxt}}
+      {{#if (eq info.layer 'HAL')}}
+        {{~assign 'nmi_handler_generated_by_nvic' (helper_common_is_nmi_handler_generated_by_nvic @root.NvicAPI)~}}
+      {{/if}}
+    {{/with}}
+  {{/if}}
+/******************************************************************************/
+/*                            Default exception IRQ handlers                  */
+/******************************************************************************/
+  {{#unless @root.nmi_handler_generated_by_nvic}}
+/**
+  * @brief   This function handles NMI exception.
+  * @param  None
+  * @retval None
+  */
+void NMI_Handler(void)
+{
+  while (1);
+}
+
+  {{/unless}}
+
+/**
+  * @brief  This function handles Hard Fault exception.
+  * @param  None
+  * @retval None
+  */
+void HardFault_Handler(void)
+{
+  while (1);
+}
+
+/**
+  * @brief  This function handles SVCall exception.
+  * @param  None
+  * @retval None
+  */
+void SVC_Handler(void)
+{
+  while (1);
+}
+
+/**
+  * @brief  This function handles PendSVC exception.
+  * @param  None
+  * @retval None
+  */
+void PendSV_Handler(void)
+{
+  while (1);
+}
+/**
+  * @brief  This function handles Debug Monitor exception.
+  * @param  None
+  * @retval None
+  */
+void DebugMon_Handler(void)
+{
+  while (1);
+}
+
+/**
+  * @brief  This function handles Memory Manage exception.
+  * @param  None
+  * @retval None
+  */
+void MemManage_Handler(void)
+{
+  while (1);
+}
+
+/**
+  * @brief  This function handles Usage Fault exception.
+  * @param  None
+  * @retval None
+  */
+void UsageFault_Handler(void)
+{
+  while (1);
+}
+
+/**
+  * @brief  This function handles Bus Fault exception.
+  * @param  None
+  * @retval None
+  */
+void BusFault_Handler(void)
+{
+  while (1);
+}
+{{/if}}
+
 /**
   * @brief  User hook function called before the HAL_Init() function
   * @retval system_status_t System status

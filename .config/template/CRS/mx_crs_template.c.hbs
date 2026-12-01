@@ -112,7 +112,7 @@ hal_crs_handle_t *{{@root.fct_name}}_init(void)
 {{/with}}
 
 {{#with system}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with nvic}}
 {{#if enable_interruption}}
   /* Enable the interruption for {{@root.current_resource}} */
@@ -145,6 +145,7 @@ void {{@root.fct_name}}_deinit(void)
 {{> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.current_resource}}
 }
 {{/if}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 {{#> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}{{/GPIO_HAL}}
 {{else}}
 {{!
@@ -180,7 +181,7 @@ CRS_TypeDef *{{@root.fct_name}}_init(void)
   {{helper_common_gen_ll_code 'LL_CRS_SetFreqErrorLimit' '0x0'}}
 {{/if}}
 
-  /* CRS trimming: {{#if trimming.auto_trimming}}Enable{{else}}Disable{{/if}} CRS hardware auto-trimming and set HSI144 trimming value */
+  /* CRS trimming: {{#if trimming.auto_trimming}}Enable{{else}}Disable{{/if}} CRS hardware auto-trimming and set HSI144 or HSI192 trimming value */
 {{assign 'll_optim_trimming_value' (uppercase (dec2hex trimming.trimming_value))~}}
 {{#if trimming.auto_trimming}}
 {{assign 'll_optim_auto_trimming' 'LL_CRS_AUTO_TRIMMING_ENABLE'~}}
@@ -195,7 +196,7 @@ CRS_TypeDef *{{@root.fct_name}}_init(void)
 {{/with}}
 
 {{#with system}}
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0'}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with nvic}}
 {{#if enable_interruption}}
   /* Enable the interruption for {{@root.current_resource}} */
@@ -240,7 +241,9 @@ hal_crs_handle_t *{{@root.fct_name}}_gethandle(void)
 {{assign 'hal_handle_exist' 1~}}
 {{/if}}
 {{/if}}
-
+{{#if (eq @root.current_layer 'LL')}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 {{#with security_privilege}}
 
 {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}

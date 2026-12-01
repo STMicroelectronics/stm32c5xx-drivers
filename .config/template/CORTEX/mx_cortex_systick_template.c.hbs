@@ -91,9 +91,11 @@ system_status_t mx_cortex_systick_init(void)
     status = SYSTEM_PERIPHERAL_ERROR;
   }
 
-  {{#if (not (and system.nvic.enable_interruption (eq system.nvic.enable_interruption true)))}}
-  /* Systick interruption is enabled during HAL_CORTEX_SYSTICK_SetFreq */
-  HAL_CORTEX_SYSTICK_Suspend();
+
+  {{#if (and system.nvic.enable_interruption (eq system.nvic.enable_interruption true))}}
+  HAL_CORTEX_SYSTICK_Enable_IT();
+  {{else}}
+  HAL_CORTEX_SYSTICK_Enable();
   {{/if}}
 
   return status;
@@ -101,10 +103,7 @@ system_status_t mx_cortex_systick_init(void)
 
 void mx_cortex_systick_deinit(void)
 {
-  {{#if (and system.nvic.enable_interruption (eq system.nvic.enable_interruption true))}}
-  HAL_CORTEX_SYSTICK_Suspend();
-  {{/if}}
-  SysTick_Disable();
+  HAL_CORTEX_SYSTICK_Disable();
 }
 
     {{else}}
@@ -166,9 +165,7 @@ system_status_t mx_cortex_systick_init(void)
 
 void mx_cortex_systick_deinit(void)
 {
-  {{#if (and system.nvic.enable_interruption (eq system.nvic.enable_interruption true))}}
   SysTick_DisableIT();
-  {{/if}}
   SysTick_Disable();
 }
 

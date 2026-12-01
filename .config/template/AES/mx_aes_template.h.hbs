@@ -41,16 +41,16 @@ extern "C" {
 {{assign 'aes_cxt' config~}}
 {{assign 'current_resource' current_resource~}}
 {{assign 'current_layer' @root.aes_cxt.info.layer~}}
-{{#with @root.aes_cxt.security_privilege}}
 {{#unless @root.include_mx_def}}
-{{~assign 'include_mx_def' true~}}
+{{#if (gt @root.codegen_ctxt.init_model 0)}}
 #include "mx_def.h"
+{{/if}}
 {{/unless}}
-{{/with}}
 #include "stm32_hal.h"
 
 /* Exported types ------------------------------------------------------------*/
 /* Exported constants --------------------------------------------------------*/
+{{helper_dma_generate_channel_aliases @root.current_resource @root.DmaAPI @root.SWConfigurationAPI~}}
 /* Exported macros -----------------------------------------------------------*/
 /* Exported variables --------------------------------------------------------*/
 /* Exported functions ------------------------------------------------------- */
@@ -80,21 +80,10 @@ void {{@root.fct_name}}_deinit(void);
 hal_aes_handle_t *{{@root.fct_name}}_gethandle(void);
 
 {{/if~}}
-{{#with @root.aes_cxt.security_privilege}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-{{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
+{{#if @root.aes_cxt.system.dma.enable_dma}}
+{{> DMA_HAL fct='init_independently' needs=@root.aes_cxt.system.dma.dma_config_out.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{> DMA_HAL fct='init_independently' needs=@root.aes_cxt.system.dma.dma_config_in.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
 {{/if}}
-{{/with}}
 {{/each}}
 
 {{> CORTEX fct='generate_irqhandler' type='prototype' component='AES'}}
@@ -105,3 +94,4 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void);
 
 #endif /* MX_{{@root.file_name}}_H */
 {{/helper_common_beautifier}}
+

@@ -14,6 +14,19 @@
 
 
 const SHARED_EXCEPTION_LINES = ['NMI', 'HardFault', 'BusFault'];
+const SYSTEM_IRQ_LINES = new Set([
+  'NMI',
+  'HardFault',
+  'MemManage',
+  'MemoryManagement',
+  'BusFault',
+  'UsageFault',
+  'SVC',
+  'SVCall',
+  'DebugMonitor',
+  'PendSV',
+  'SysTick'
+]);
 
 /**
  * @brief Retrieve the full list of IRQ lines needed for a SW instance (include PPP + DMA + EXTI)
@@ -194,47 +207,95 @@ function helper_cortex_nvic_concatenate_irq_context(
 }
 
 /**
- * @brief Convert priority grouping from NVIC getter to value to be used by NVIC CMSIS driver
+ * @brief Convert priority grouping from NVIC getter to value to be used by HAL or LL driver
  *
  * @param {integer} prio_grouping priority grouping returned by NVIC getter
- * @returns {integer} value to set in NVIC CMSIS driver
+ * @param {string} layer driver layer to use ('HAL' or 'LL')
+ * @returns {string} value to set in selected driver layer
  */
-function helper_cortex_nvic_retrieve_ll_priority_grouping(prio_grouping) {
+function helper_cortex_nvic_retrieve_priority_grouping(prio_grouping, layer) {
   try {
-    const map_ll_prio_grouping = {
-      0: 3,
-      1: 4,
-      2: 5,
-      3: 6,
-      4: 7,
+    const map_prio_grouping = {
+      HAL: {
+        0: "HAL_CORTEX_NVIC_PRIORITY_GROUP_4",
+        1: "HAL_CORTEX_NVIC_PRIORITY_GROUP_3",
+        2: "HAL_CORTEX_NVIC_PRIORITY_GROUP_2",
+        3: "HAL_CORTEX_NVIC_PRIORITY_GROUP_1",
+        4: "HAL_CORTEX_NVIC_PRIORITY_GROUP_0",
+      },
+      LL: {
+        0: "3",
+        1: "4",
+        2: "5",
+        3: "6",
+        4: "7",
+      }
     };
-    return map_ll_prio_grouping[prio_grouping];
+    return map_prio_grouping[layer]?.[prio_grouping];
   } catch (e) {
-    console.error(`helper_cortex_nvic_retrieve_ll_priority_grouping: ${e}`);
+    console.error(`helper_cortex_nvic_retrieve_priority_grouping: ${e}`);
   }
   return {};
 }
 
 /**
- * @brief Convert priority grouping from NVIC getter to value to be used by HAL driver
- *
- * @param {integer} prio_grouping priority grouping returned by NVIC getter
- * @returns {integer} value to set in HAL driver
+ *  Prepare the timebase context used in the CORTEX NVIC panel
+ * @param {object} env_api Getters of 'Environment Variable'
+ * @param {object} nvic_api Access to NVIC getters
+ * @returns {object} Timebase context like
+ *             {
+ *               hw_instance: 'SysTick' or 'TIMx' or 'RTCx',
+ *               priority_group: 4,
+ *               priority: 0,
+ *               sub_priority: 0,
+ *               irq_line: 'TIMx' or 'TIMx_UPD' or 'RTC' or 'SysTick'
+ *             }
  */
-function helper_cortex_nvic_retrieve_hal_priority_grouping(prio_grouping) {
+function helper_cortex_nvic_get_timebase_context(env_api, nvic_api) {
+  let result = {
+    hw_instance: '',
+    priority_group: 0,
+    priority: 0,
+    sub_priority: 0,
+    irq_line: ''
+  };
   try {
-    const map_hal_prio_grouping = {
-      0: 4,
-      1: 3,
-      2: 2,
-      3: 1,
-      4: 0,
-    };
-    return map_hal_prio_grouping[prio_grouping];
+    let timebase = env_api.getVariableValue('CORE_PROJECT_TIMEBASE');
+    if (timebase === 'SYSTICK') {
+      result.hw_instance = 'SysTick';
+      let irq_info = nvic_api.getSystemLines();
+
+      /* Retrieve the "id" from the NVIC API when "name" is equal to 'SysTick' */
+      let systick_irq = irq_info.find(irq => irq.name.trim() === 'SysTick');
+      result.priority = systick_irq.priority;
+      result.sub_priority = systick_irq.subpriority;
+      result.irq_line = systick_irq.name;
+    } else {
+       if (timebase === 'TIM') {
+        result.hw_instance = env_api.getVariableValue('CORE_TIM_TIMEBASE');
+      } else if ((timebase === 'RTC_ALARM') || (timebase === 'RTC_WAKEUP')) {
+        result.hw_instance =  env_api.getVariableValue(timebase === 'RTC_ALARM' ? 'CORE_RTC_ALARM_TIMEBASE' : 'CORE_RTC_WAKEUP_TIMEBASE');
+      }
+      let irq_info = nvic_api.getAllocatedResourceNeedsByHwInstance(result.hw_instance);
+
+      try {
+        /* Retrieve the "id" from the NVIC API when "owner" is equal to the allocated hw instance */
+        let timebase_irq = irq_info.find(irq => irq.owner === result.hw_instance);
+        let need_id_value = nvic_api.getNeedById(timebase_irq.needId);
+        result.priority = need_id_value.priority;
+        result.sub_priority = need_id_value.subpriority;
+        result.irq_line = need_id_value.name;
+      } catch (e) {
+        console.error(`helper_cortex_nvic_get_timebase_context: No IRQ found for the timebase ${result.hw_instance} in the NVIC API, default priority and subpriority values will be used`);
+      }
+    }
+
+    result.priority_group = nvic_api.getPriorityGrouping();
+
   } catch (e) {
-    console.error(`helper_cortex_nvic_retrieve_hal_priority_grouping: ${e}`);
+    console.error(`helper_cortex_nvic_get_timebase_context: ${e}`);
   }
-  return {};
+  return result;
 }
 
 /**
@@ -269,8 +330,13 @@ function helper_cortex_nvic_convert_system_lines(systemLines, targetLine) {
       focusLines = [targetLine];
     }
 
-    // Filter only the system lines on focus and that are used
-    const filteredLines = systemLines.filter(line => focusLines.includes(line.name) && line.used);
+    // Filter only used focus system lines and de-duplicate by line.name
+    const seenLineNames = new Set();
+    const filteredLines = systemLines.filter(line => {
+      if (!focusLines.includes(line.name) || !line.used || seenLineNames.has(line.name)) return false;
+      seenLineNames.add(line.name);
+      return true;
+    });
 
     const result = filteredLines.map(line => {
       let alias = "";
@@ -295,9 +361,102 @@ function helper_cortex_nvic_convert_system_lines(systemLines, targetLine) {
 }
 
 /**
+ * @brief Replace the EXTI lines listed in the "shared_with" of an NVIC line by the peripherals owning them.
+ *
+ * Some NVIC lines are shared by several peripherals whose interrupt is routed through EXTI lines
+ * (ex: COMP12 shared by COMP1/EXTI34 and COMP2/EXTI36). The NVIC store reports the EXTI lines
+ * (EXTI34, EXTI36) whereas the IRQ handlers are named after the peripherals (COMP1_IRQHandler, COMP2_IRQHandler).
+ * The owner of each EXTI line is retrieved with the NVIC getters (getAllocatedResourceNeedsByHwInstance gives the
+ * SW instance of the NVIC need owned by the EXTI line) and the EXTI getters (getLineNeeds gives the owner of the
+ * EXTI line need of this SW instance).
+ *
+ * @param {object} nvic_api NvicAPI getters
+ * @param {object} exti_api ExtiAPI getters (optional, if undefined the "shared_with" is returned unchanged)
+ * @param {object} irq_line IRQ line as returned by NvicAPI.getUsedLines (name, description, shared_with)
+ * @returns {Array<string>} "shared_with" where the EXTI lines are replaced by their peripheral (ex: ["COMP1", "COMP2"])
+ */
+function resolve_exti_owners(nvic_api, exti_api, irq_line) {
+  const shared_with = Array.isArray(irq_line?.shared_with) ? irq_line.shared_with : [];
+  try {
+    const is_exti = (ip) => /^EXTI\d+$/.test(String(ip).split('.').pop());
+    if (!shared_with.some(is_exti)) {
+      return shared_with;
+    }
+
+    /* Candidate owners: from the description ("COMP1 interrupt/COMP2 interrupt") and from the line name ("COMP12") */
+    const candidates = [];
+    const add_candidate = (name) => {
+      if (name && !candidates.includes(name)) {
+        candidates.push(name);
+      }
+    };
+    String(irq_line.description || '').split('/').forEach((segment) => {
+      const first_word = segment.trim().split(/\s+/)[0];
+      if (/^[A-Za-z][A-Za-z0-9_]*\d$/.test(first_word)) {
+        add_candidate(first_word);
+      }
+    });
+    const name_match = String(irq_line.name || '').trim().match(/^([A-Za-z_]+)(\d)(\d)$/);
+    if (name_match) {
+      add_candidate(name_match[1] + name_match[2]);
+      add_candidate(name_match[1] + name_match[3]);
+    }
+
+    const owner_of = {};
+    const used_owners = new Set();
+    const exti_list = shared_with.filter(is_exti).map((ip) => String(ip).split('.').pop());
+
+    /* 1st strategy: the NVIC need of an EXTI line is owned by the EXTI line (ex: EXTI34) and carries the
+       SW instance of the peripheral (ex: COMP1) that requested the EXTI line. The EXTI getter gives the
+       owner of the EXTI line need for this SW instance. */
+    if (exti_api && typeof exti_api.getLineNeeds === 'function') {
+      exti_list.forEach((exti_line) => {
+        try {
+          const nvic_needs = nvic_api.getAllocatedResourceNeedsByHwInstance(exti_line) || [];
+          nvic_needs.forEach((nvic_need) => {
+            const instance_id = nvic_need.componentInstanceId || nvic_need.swInstanceId;
+            const exti_needs = exti_api.getLineNeeds(instance_id) || [];
+            const exti_need = exti_needs.find((need) => need.resourceId === exti_line && need.owner);
+            if (exti_need && !(exti_line in owner_of)) {
+              owner_of[exti_line] = exti_need.owner;
+              used_owners.add(exti_need.owner);
+            }
+          });
+        } catch (e) {
+          console.info(`resolve_exti_owners: owner of ${exti_line} not found: ${e}`);
+        }
+      });
+    }
+
+    /* Fallback: all the peripherals sharing the line are used, the order does not matter */
+    const still_remaining = exti_list.filter((exti_line) => !(exti_line in owner_of));
+    const free_owners = candidates.filter((candidate) => !used_owners.has(candidate));
+    if (still_remaining.length > 0 && still_remaining.length === free_owners.length) {
+      still_remaining.forEach((exti_line, index) => {
+        owner_of[exti_line] = free_owners[index];
+      });
+    }
+
+    const result = [];
+    shared_with.forEach((ip) => {
+      const owner = is_exti(ip) ? (owner_of[String(ip).split('.').pop()] || ip) : ip;
+      if (!result.includes(owner)) {
+        result.push(owner);
+      }
+    });
+    console.info(`resolve_exti_owners: ${irq_line.name}: ${JSON.stringify(shared_with)} => ${JSON.stringify(result)}`);
+    return result;
+  } catch (e) {
+    console.error(`resolve_exti_owners: ${e}`);
+    return shared_with;
+  }
+}
+
+/**
  * @brief Extract shared IRQ lines and their associated IPs, descriptions, and return info from the given IRQ list.
  *
  * @param {object} nvic_api NvicAPI.getNeedById
+ * @param {object} exti_api ExtiAPI getters (optional), used to name the peripherals sharing an IRQ line through EXTI
  *
  * @returns {Array} Array of objects each containing:
  *                  - name: {string} IRQ line name
@@ -315,16 +474,16 @@ function helper_cortex_nvic_convert_system_lines(systemLines, targetLine) {
  *    }
  *  ]
  */
-function helper_cortex_nvic_get_shared_irq_lines(nvic_api) {
+function helper_cortex_nvic_get_shared_irq_lines(nvic_api, exti_api) {
   try {
     // Retrieve the full IRQ list from NVIC API
     const irq_list = nvic_api.getUsedLines();
 
-    console.info(`helper_cortex_nvic_get_shared_irq_lines: ${JSON.stringify(irq_list)}`);
+    console.info(`helper_cortex_nvic_get_shared_irq_lines ###: ${JSON.stringify(irq_list)}`);
 
     // Filter to keep IRQs that are either shared or part of the shared exception list
     // irq_exclude_list cases are temporary workarounds
-    const irq_exclude_list = ["USB", "RAMCFG", "OTG_HS", "OTG_FS"];
+    const irq_exclude_list = ["USB", "RAMCFG", "OTG_HS", "OTG_FS", "FDCAN_CAL"];
     const filteredIrqs = irq_list.filter(irq => {
       return (irq.shared === true || SHARED_EXCEPTION_LINES.includes(irq.name)) &&
         !irq_exclude_list.includes(irq.name);
@@ -333,7 +492,9 @@ function helper_cortex_nvic_get_shared_irq_lines(nvic_api) {
     // Map each filtered IRQ to a simplified object with cleaned shared_with names, description, and return info
     const simplifiedIrqs = filteredIrqs.map(irq => {
       // Defensive: ensure shared_with is an array, else use empty array
-      const sharedWithArray = Array.isArray(irq.shared_with) ? irq.shared_with : [];
+      const rawSharedWith = Array.isArray(irq.shared_with) ? irq.shared_with : [];
+      const hasExtiOwners = rawSharedWith.some(ip => /^EXTI\d+$/.test(String(ip).split('.').pop()));
+      const sharedWithArray = resolve_exti_owners(nvic_api, exti_api, irq);
 
       // Simplify each shared_with entry by extracting suffix after '.' if present,
       // then drop CORTEX core names such as CM7/CM33 because they are not SW IP users.
@@ -348,13 +509,18 @@ function helper_cortex_nvic_get_shared_irq_lines(nvic_api) {
 
       const isInterrupt = !SHARED_EXCEPTION_LINES.includes(irq.name);
 
+      if (isInterrupt && hasExtiOwners && simplifiedSharedWith.length === 1) {
+        console.info(`helper_cortex_nvic_get_shared_irq_lines: suppressing ${irq.name} CORTEX dispatcher; EXTI owners resolve to one peripheral ${simplifiedSharedWith[0]}`);
+        return null;
+      }
+
       return {
         name: irq.name,
         description: irq.description || "",
         shared_with: simplifiedSharedWith,
         isInterrupt: isInterrupt
       };
-    }).filter(irq => irq.shared_with.length > 0);
+    }).filter(irq => irq && irq.shared_with.length > 0);
 
     console.info(`helper_cortex_nvic_get_shared_irq_lines: result=${JSON.stringify(simplifiedIrqs)}`);
 
@@ -366,9 +532,65 @@ function helper_cortex_nvic_get_shared_irq_lines(nvic_api) {
 }
 
 /**
+ * @brief Retrieve the NVIC need IDs for all used non-system IRQ lines.
+ *
+ * The helper uses the first component listed in each IRQ line's `shared_with`
+ * field to retrieve its allocated NVIC needs. System exception lines are
+ * excluded because they are configured separately through the system-line
+ * partial.
+ *
+ * @param {object} nvic_api NVIC API instance
+ * @returns {Array<{id: string}>} Unique NVIC need references. Each returned
+ *          object contains one `id` that can be passed to `NvicAPI.getNeedById`
+ *          by the CORTEX init partial to generate the priority and enable
+ *          configuration for that interrupt.
+ */
+function helper_cortex_nvic_get_all_irq_lines(nvic_api) {
+  try {
+    const used_irq_lines = nvic_api.getUsedLines();
+    console.info(`helper_cortex_nvic_get_all_irq_lines: used_irq_lines=${JSON.stringify(used_irq_lines)}`);
+
+    const need_list = [];
+    const processed_need_ids = new Set();
+
+    used_irq_lines.forEach((irq_line) => {
+      if (SYSTEM_IRQ_LINES.has(irq_line.name.trim())) {
+        console.info(`helper_cortex_nvic_get_all_irq_lines: ignoring system IRQ line=${irq_line.name}`);
+        return;
+      }
+
+      const component = irq_line.shared_with[0].replace(/\d+$/, '');
+      console.info(`helper_cortex_nvic_get_all_irq_lines: processing IRQ line=${irq_line.name}, component=${component}`);
+      const allocated_needs = nvic_api.getAllocatedResourceNeedsByComponent(component);
+      if (Object.keys(allocated_needs).length === 0) {
+        console.info(`helper_cortex_nvic_get_all_irq_lines: no allocated needs for component=${component}`);
+        return;
+      }
+
+      allocated_needs.forEach((allocated_need) => {
+        const need_id = allocated_need && (allocated_need.needId || allocated_need.id);
+        if (processed_need_ids.has(need_id)) {
+          return;
+        }
+
+        processed_need_ids.add(need_id);
+        need_list.push({ id: need_id });
+      });
+    });
+
+    console.info(`helper_cortex_nvic_get_all_irq_lines: ${JSON.stringify(need_list)}`);
+    return need_list;
+  } catch (error) {
+    console.error(`[ERROR] helper_cortex_nvic_get_all_irq_lines: ${error.message}`);
+    return [];
+  }
+}
+
+/**
  * @brief Generate a formatted comment block for IRQ handler description.
  * @param {string} description Description of the IRQ handler
  * @param {boolean} generate_handler Flag indicating if the handler is generated
+ * @param {boolean} is_default_exception Flag indicating if the IRQ default exception is available.
  * @returns {string} Formatted comment block
  * @note
  * - If `generate_handler` is true, the comment block contains only the description.
@@ -376,7 +598,7 @@ function helper_cortex_nvic_get_shared_irq_lines(nvic_api) {
  *   managed directly in user code.
  * - The comment block is formatted with asterisks and centered text for better readability.
  */
-function helper_cortex_nvic_generate_comment_block(description, generate_handler) {
+function helper_cortex_nvic_generate_comment_block(description, generate_handler, is_default_exception) {
   // Helper function to center a text within a given width with padding spaces
   function centerText(text, width) {
     const totalPadding = width - text.length;
@@ -390,8 +612,12 @@ function helper_cortex_nvic_generate_comment_block(description, generate_handler
   const minTotalWidth = minStarWidth + 2; // +2 for slashes
 
   // Phrase for the second line when generate_handler is false and too long
-  const managedText = "is managed directly in user code.";
-
+  let managedText = "";
+  if (is_default_exception === true && !generate_handler) {
+    managedText = "has been generated in mx_system.c file.";
+  }else {
+    managedText = "is managed directly in user code.";
+  }
   // Compose the full line for generate_handler == false single line case
   const singleLineTextFalse = description + " " + managedText;
 
@@ -437,18 +663,49 @@ function helper_cortex_nvic_generate_comment_block(description, generate_handler
   return middleLines.join('\n');
 }
 
+/**
+  * @brief Check whether an exception uses a default handler generated in mx_system.c
+  *
+  * @param {object} SWConfigurationAPI SW configuration API
+  * @param {string} exception          Exception name (e.g., "PendSV", "SVC", "BusFault")
+  * @returns {boolean} true if the exception is PendSV, DebugMonitor, SVC, UsageFault, BusFault or MemManage
+  *                    and `code_generation.default_exception_irq` is enabled in the SYSTEM configuration,
+  *                    false otherwise (including on any error)
+  */
+function helper_cortex_nvic_is_default_handler_exception(SWConfigurationAPI, exception){
+  try {
+    const defaut_exception = ["PendSV", "DebugMonitor", "SVC", "UsageFault", "CORTEX_SCB_BusFault", "BusFault", "MemManage"];
+    let json = '{"cgroup": "STM32CubeMX2 Config", "csub": "SYSTEM"}';
+    let json_obj = JSON.parse(json);
+    let configuration = SWConfigurationAPI.getSwInstancesConfiguration(json_obj);
+    let default_exception_irq = configuration[0].code_generation.default_exception_irq;
+
+    console.info(`helper_cortex_nvic_is_default_handler_exception: default_exception_irq = ${default_exception_irq},
+                  exception = ${exception}`);
+    return defaut_exception.includes(exception) && default_exception_irq === true;
+  } catch (error) {
+    console.error(`helper_cortex_nvic_is_default_handler_exception: ${error}`);
+    return false;
+  }
+}
+
 module.exports = {
   helper_cortex_nvic_get_irqline_info_list,
 
   helper_cortex_nvic_concatenate_irq_context,
 
-  helper_cortex_nvic_retrieve_ll_priority_grouping,
+  helper_cortex_nvic_retrieve_priority_grouping,
 
-  helper_cortex_nvic_retrieve_hal_priority_grouping,
+  helper_cortex_nvic_get_timebase_context,
 
   helper_cortex_nvic_convert_system_lines,
 
   helper_cortex_nvic_get_shared_irq_lines,
 
-  helper_cortex_nvic_generate_comment_block
+  helper_cortex_nvic_get_all_irq_lines,
+
+  helper_cortex_nvic_generate_comment_block,
+
+  helper_cortex_nvic_is_default_handler_exception,
+
 };

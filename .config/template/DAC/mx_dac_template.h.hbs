@@ -55,6 +55,11 @@ extern "C" {
     {{/unless}}
   {{/with}}
 {{/each}}
+{{#unless @root.include_mx_def}}
+  {{#if (gt @root.codegen_ctxt.init_model 0)}}
+#include "mx_def.h"
+  {{/if}}
+{{/unless}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
 {{else}}
@@ -94,6 +99,8 @@ extern "C" {
 {{/with}}{{! dac_cxt }}
 
 {{helper_gpio_generate_aliases @root.pinoutAPI @root.current_resource @root.current_layer~}}
+{{helper_dma_generate_channel_aliases (concat @root.dma_resource '_CH1') @root.DmaAPI @root.SWConfigurationAPI~}}
+{{helper_dma_generate_channel_aliases (concat @root.dma_resource '_CH2') @root.DmaAPI @root.SWConfigurationAPI~}}
 {{/each}}
 
 /* Exported macros -----------------------------------------------------------*/
@@ -127,6 +134,34 @@ DAC_TypeDef *{{@root.fct_name}}_init(void);
   * @brief  De-initialize {{lowercase @root.current_resource}} instance and return it.
   */
 void {{@root.fct_name}}_deinit(void);
+
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{#with @root.dac_cxt.system.dma}}
+{{#if dma_need_ch1}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{#if dma_need_ch2}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{#if dma_need_dual}}
+{{> DMA_HAL fct='init_independently' needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{/with}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{#with @root.dac_cxt.system.dma}}
+{{#if dma_need_ch1}}
+{{> DMA_LL fct='init_independently' needs=dma_need_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{#if dma_need_ch2}}
+{{> DMA_LL fct='init_independently' needs=dma_need_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{#if dma_need_dual}}
+{{> DMA_LL fct='init_independently' needs=dma_need_dual.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+{{/with}}
+{{/if}}
 
 {{#with @root.dac_cxt.security_privilege}}
 {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}

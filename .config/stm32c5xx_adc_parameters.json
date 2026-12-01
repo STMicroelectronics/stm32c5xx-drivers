@@ -89,7 +89,14 @@
                   "description": "Initialization code is not generated."
                 }
               ],
-              "default": "called"
+              "default": "called",
+              "actions": [
+                {
+                  "type": "error",
+                  "condition": "$common.helper_adc_mm_is_slave($basic.multimode.instance_role) && ($basic.multimode.mode != 'INDEPENDENT') && ($info.init_type != 'enabled')",
+                  "message": "ADC multimode: ADC slave instance must be in initialization mode ''Generated'' (called by ADC master instance)."
+                }
+              ]
             }
           }
         },
@@ -303,6 +310,294 @@
                 }
               }
             },
+            "multimode": {
+              "type": "object",
+              "title": "Multimode",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$resource.entityType == 'peripheralBlock'"
+                },
+                {
+                  "type": "info",
+                  "condition": "$basic.multimode.mode != 'INDEPENDENT'",
+                  "message": "Multimode configuration must be coherent on both linked ADC instances. The generated HAL multimode configuration should be emitted by the master instance only."
+                },
+                {
+                  "type": "info",
+                  "condition": "$common.helper_adc_mm_is_slave($basic.multimode.instance_role) && $basic.multimode.mode != 'INDEPENDENT'",
+                  "message": "In multimode, the slave ADC configuration is defined by the master ADC instance, while the instance role remains specific to each ADC instance."
+                }
+              ],
+              "properties": {
+                "mode": {
+                  "title": "Multimode",
+                  "description": "Combine 2 ADC instances for synchronized conversions. In multimode, both linked ADC instances must use the same software layer and a compatible multimode configuration.",
+                  "type": "string",
+                  "default": "INDEPENDENT",
+                  "oneOf": [
+                    {
+                      "title": "Independent",
+                      "const": "INDEPENDENT",
+                      "description": "ADC instance works independently."
+                    },
+                    {
+                      "title": "Dual regular simultaneous",
+                      "const": "DUAL_REG_SIMULT"
+                    },
+                    {
+                      "title": "Dual regular interleaved",
+                      "const": "DUAL_REG_INTERL"
+                    },
+                    {
+                      "title": "Dual injected simultaneous",
+                      "const": "DUAL_INJ_SIMULT"
+                    },
+                    {
+                      "title": "Dual injected alternate trigger",
+                      "const": "DUAL_INJ_ALTERN"
+                    },
+                    {
+                      "title": "Dual regular simultaneous + injected simultaneous",
+                      "const": "DUAL_REG_SIM_INJ_SIM"
+                    },
+                    {
+                      "title": "Dual regular simultaneous + injected alternate",
+                      "const": "DUAL_REG_SIM_INJ_ALT"
+                    },
+                    {
+                      "title": "Dual regular interleaved + injected simultaneous",
+                      "const": "DUAL_REG_INT_INJ_SIM"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$common.helper_adc_mm_is_slave($basic.multimode.instance_role) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/mode')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/mode')[0].value != null",
+                      "computed": {
+                        "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/mode')[0].value"
+                      }
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$common.helper_adc_mm_is_slave($basic.multimode.instance_role)",
+                      "message": "This value is defined by the ADC instance master."
+                    },
+                    {
+                      "type": "error",
+                      "condition": "$basic.multimode.mode != 'INDEPENDENT' && !$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/resolution')[0]",
+                      "message": "Multimode requires both ADC instances to be bound, please perform bind in the other ADC instance."
+                    },
+                    {
+                      "type": "error",
+                      "condition": "$basic.multimode.mode != 'INDEPENDENT' && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'info/layer')[0] && ($info.layer != $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'info/layer')[0].value)",
+                      "message": "Multimode requires both ADC instances with the same software layer."
+                    }
+                  ]
+                },
+                "instance_role": {
+                  "title": "Instance role",
+                  "description": "Only the master ADC instance shall generate the multimode configuration call.",
+                  "type": "string",
+                  "default": "MASTER",
+                  "readOnly": true,
+                  "oneOf": [
+                    {
+                      "title": "Master",
+                      "const": "MASTER"
+                    },
+                    {
+                      "title": "Slave",
+                      "const": "SLAVE"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$resource.features.is_master == true",
+                      "attributes": {
+                        "const": "MASTER"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "$resource.features.is_master != true",
+                      "attributes": {
+                        "const": "SLAVE"
+                      }
+                    }
+                  ]
+                },
+                "reg_data_format": {
+                  "title": "Regular data format",
+                  "description": "ADC multimode group regular data format: in each ADC instance data register or in ADC common instance data register with packing and range constraints.",
+                  "type": "string",
+                  "default": "EACH_ADC",
+                  "oneOf": [
+                    {
+                      "title": "Each ADC data kept separate",
+                      "const": "EACH_ADC",
+                      "description": "ADC multimode group regular data format: full range, no data packing. Intended for cases: multimode without DMA transfer, multimode with DMA transfer in two different buffers, high data width (can exceed ADC resolution in case of oversampling or post-processing: offset, ...) over data packing constraints. No DMA transfer requests generated."
+                    },
+                    {
+                      "title": "Packed on 32 bits",
+                      "const": "PACK_32_BITS",
+                      "description": "ADC multimode group regular data format: full range (no packing) or 2 data concatenation (packing) on 32 bits (selection with parameter 'packing'), DMA transfer request generated. Intended for cases: multimode with DMA transfer in a single buffer, high data width (can exceed ADC resolution in case of oversampling or post-processing: offset, ...) over data packing constraints."
+                    },
+                    {
+                      "title": "Packed on 16 bits",
+                      "const": "PACK_16_BITS",
+                      "description": "ADC multimode group regular data format: full range (no packing) or 2 data concatenation (packing) on 16 bits (selection with parameter 'packing'), DMA transfer request generated. Intended for cases: multimode with DMA transfer in a single buffer with elements 16 bits."
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$common.helper_adc_mm_is_slave($basic.multimode.instance_role) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/reg_data_format')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/reg_data_format')[0].value != null",
+                      "computed": {
+                        "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/reg_data_format')[0].value"
+                      }
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                      "message": "This value is defined by the master ADC instance."
+                    },
+                    {
+                      "type": "enable",
+                      "condition": "$common.helper_adc_mm_is_regular_mode($basic.multimode.mode)",
+                      "message": "Available when multimode regular conversions are enabled."
+                    }
+                  ]
+                },
+                "reg_data_transfer_packing": {
+                  "title": "Regular data transfer packing",
+                  "description": "ADC multimode group regular data transfer by DMA with packing: data transfer request configuration.",
+                  "type": "string",
+                  "default": "PACK",
+                  "oneOf": [
+                    {
+                      "title": "Pack",
+                      "const": "PACK",
+                      "description": "ADC multimode group regular data transfer by DMA with packing: data transfer is performed every 2 conversions of ADC instances part of multimode."
+                    },
+                    {
+                      "title": "Unpack",
+                      "const": "UNPACK",
+                      "description": "ADC multimode group regular data transfer by DMA without packing: data transfer is performed for each conversion of ADC instances part of multimode."
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$common.helper_adc_mm_is_slave($basic.multimode.instance_role) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/reg_data_transfer_packing')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/reg_data_transfer_packing')[0].value != null",
+                      "computed": {
+                        "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/reg_data_transfer_packing')[0].value"
+                      }
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $basic.multimode.reg_data_format != 'EACH_ADC'",
+                      "message": "This value is defined by the master ADC instance."
+                    },
+                    {
+                      "type": "enable",
+                      "condition": "$common.helper_adc_mm_is_regular_mode($basic.multimode.mode) && $basic.multimode.reg_data_format != 'EACH_ADC'",
+                      "message": "Available when multimode regular data format uses packing."
+                    },
+                    {
+                      "type": "warning",
+                      "condition": "!$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $basic.multimode.reg_data_format != 'EACH_ADC' && ($basic.multimode.reg_data_transfer_packing == 'UNPACK') && !$system.dma.dma_enable",
+                      "message": "Conversion data unpacked is relevant with data transfer by DMA: to be activated in DMA panel."
+                    }
+                  ]
+                },
+                "interl_delay": {
+                  "title": "Interleaved delay",
+                  "description": "Delay between 2 sampling phases in interleaved multimode.",
+                  "type": "string",
+                  "default": "1",
+                  "oneOf": [
+                    {
+                      "title": "1 cycle",
+                      "const": "1"
+                    },
+                    {
+                      "title": "2 cycles",
+                      "const": "2"
+                    },
+                    {
+                      "title": "3 cycles",
+                      "const": "3"
+                    },
+                    {
+                      "title": "4 cycles",
+                      "const": "4"
+                    },
+                    {
+                      "title": "5 cycles",
+                      "const": "5"
+                    },
+                    {
+                      "title": "6 cycles",
+                      "const": "6"
+                    },
+                    {
+                      "title": "7 cycles",
+                      "const": "7"
+                    },
+                    {
+                      "title": "8 cycles",
+                      "const": "8"
+                    },
+                    {
+                      "title": "9 cycles",
+                      "const": "9"
+                    },
+                    {
+                      "title": "10 cycles",
+                      "const": "10"
+                    },
+                    {
+                      "title": "11 cycles",
+                      "const": "11"
+                    },
+                    {
+                      "title": "12 cycles",
+                      "const": "12"
+                    },
+                    {
+                      "title": "13 cycles",
+                      "const": "13"
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$common.helper_adc_mm_is_slave($basic.multimode.instance_role) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/interl_delay')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/interl_delay')[0].value != null",
+                      "computed": {
+                        "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/multimode/interl_delay')[0].value"
+                      }
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$common.helper_adc_mm_is_slave_interleaved_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                      "message": "This value is defined by the master ADC instance."
+                    },
+                    {
+                      "type": "enable",
+                      "condition": "$common.helper_adc_mm_is_interleaved_mode($basic.multimode.mode)",
+                      "message": "Available when interleaved multimode is selected."
+                    },
+                    {
+                      "type": "error",
+                      "condition": "$common.helper_adc_interl_delay_assert($basic.multimode.interl_delay, $basic.resolution) === 0",
+                      "message": "Multimode interleaved delay maximum value limited by resolution, refer to reference manual."
+                    }
+                  ]
+                }
+              }
+            },
             "group_panel": {
               "type": "object",
               "title": "Groups conversions",
@@ -310,11 +605,32 @@
                 "reg_config_t": {
                   "type": "object",
                   "title": "Regular",
+                  "actions": [
+                    {
+                      "type": "info",
+                      "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                      "message": "In regular multimode, the master ADC instance defines the shared slave configuration, while the slave sequencer remains configurable."
+                    }
+                  ],
                   "properties": {
                     "grp_reg_sel": {
                       "type": "boolean",
                       "default": true,
-                      "title": "Use group"
+                      "title": "Use group",
+                      "actions": [
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/grp_reg_sel')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/grp_reg_sel')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/grp_reg_sel')[0].value"
+                          }
+                        },
+                        {
+                          "type": "disable",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "This value is defined by the master ADC instance."
+                        }
+                      ]
                     },
                     "trigger_src": {
                       "title": "Trigger type",
@@ -333,9 +649,16 @@
                       "default": true,
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.reg_config_t.grp_reg_sel == true",
-                          "message": "Available when regular group is selected."
+                          "type": "disable",
+                          "condition": "($basic.group_panel.reg_config_t.grp_reg_sel == false) || $common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when the regular group is disabled or its trigger type is imposed by another ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_src')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_src')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_src')[0].value"
+                          }
                         }
                       ]
                     },
@@ -344,12 +667,16 @@
                       "objectType": "query",
                       "query": {
                         "entity": "peripheral.interconnect.external input trigger for regular channel",
-                        "parent": "$resource.entityType === 'peripheralBlock' ? 'ADC12' : $resource.name",
+                        "parent": "$resource.entityType === 'peripheralBlock' ? $common.helper_adc_get_query_parent($resource) : $resource.name",
                         "title": "{{source.toUpperCase()}}",
                         "where": "$entity.ip_signal && !/^adc_rtrg_s\\[/i.test($entity.ip_signal)"
                       },
                       "title": "Trigger source",
                       "actions": [
+                        {
+                          "type": "exclude",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)"
+                        },
                         {
                           "type": "disable",
                           "condition": "($basic.group_panel.reg_config_t.trigger_src == true) || ($basic.group_panel.reg_config_t.grp_reg_sel == false)",
@@ -359,6 +686,30 @@
                         "type": "info",
                         "condition": "true",
                         "message": "The selected interconnect must be configured manually."
+                        }
+                      ]
+                    },
+                    "trigger_src_query_other_inst": {
+                      "type": "string",
+                      "title": "Trigger source",
+                      "description": "Regular multimode slave trigger source is defined by the master ADC instance.",
+                      "default": "x",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)"
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_src_query')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_src_query')[0].value",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_src_query')[0].value.source.toUpperCase()"
+                          }
+                        },
+                        {
+                          "type": "disable",
+                          "condition": "true",
+                          "message": "This value is defined by the master ADC instance."
                         }
                       ]
                     },
@@ -383,8 +734,15 @@
                       "actions": [
                         {
                           "type": "disable",
-                          "condition": "($basic.group_panel.reg_config_t.trigger_src == true) || ($basic.group_panel.reg_config_t.grp_reg_sel == false)",
-                          "message": "Available when external trigger is selected as trigger source and regular group is selected."
+                          "condition": "($basic.group_panel.reg_config_t.trigger_src == true) || ($basic.group_panel.reg_config_t.grp_reg_sel == false) || $common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when software start is selected, the regular group is disabled, or the value is imposed by the master ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_edge')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_edge')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/trigger_edge')[0].value"
+                          }
                         }
                       ]
                     },
@@ -412,9 +770,16 @@
                       "title": "Continuous mode",
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.reg_config_t.grp_reg_sel == true",
-                          "message": "Available when regular group is selected."
+                          "type": "disable",
+                          "condition": "($basic.group_panel.reg_config_t.grp_reg_sel == false) || $common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when the regular group is disabled or the value is imposed by the master ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/continuous')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/continuous')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/continuous')[0].value"
+                          }
                         },
                         {
                           "type": "error",
@@ -468,9 +833,16 @@
                       ],
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.reg_config_t.grp_reg_sel == true",
-                          "message": "Available when regular group is selected."
+                          "type": "disable",
+                          "condition": "($basic.group_panel.reg_config_t.grp_reg_sel == false) || $common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when the regular group is disabled or the value is imposed by the master ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/sequencer_discontinuous')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/sequencer_discontinuous')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/sequencer_discontinuous')[0].value"
+                          }
                         }
                       ]
                     },
@@ -491,9 +863,16 @@
                       "title": "Overrun",
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.reg_config_t.grp_reg_sel == true",
-                          "message": "Available when regular group is selected."
+                          "type": "disable",
+                          "condition": "($basic.group_panel.reg_config_t.grp_reg_sel == false) || $common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when the regular group is disabled or the value is imposed by the master ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_regular_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/overrun')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/overrun')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/reg_config_t/overrun')[0].value"
+                          }
                         }
                       ]
                     },
@@ -506,8 +885,8 @@
                       "strictMaxItems": true,
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.reg_config_t.grp_reg_sel == true",
+                          "type": "disable",
+                          "condition": "$basic.group_panel.reg_config_t.grp_reg_sel == false",
                           "message": "Available when regular group is selected."
                         }
                       ],
@@ -539,12 +918,31 @@
                 "inj_config_t": {
                   "type": "object",
                   "title": "Injected",
+                  "actions": [
+                    {
+                      "type": "info",
+                      "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                      "message": "In injected multimode, the master ADC instance defines the shared slave configuration, while the slave sequencer remains configurable."
+                    }
+                  ],
                   "properties": {
                     "grp_inj_sel": {
                       "type": "boolean",
                       "default": false,
                       "title": "Use group",
                       "actions": [
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/grp_inj_sel')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/grp_inj_sel')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/grp_inj_sel')[0].value"
+                          }
+                        },
+                        {
+                          "type": "disable",
+                          "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "This value is defined by the master ADC instance."
+                        },
                         {
                           "type": "error",
                           "condition": "$basic.sampling_mode != 'NORMAL' && $basic.group_panel.inj_config_t.grp_inj_sel == true",
@@ -573,9 +971,16 @@
                       "default": "SOFTWARE",
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.inj_config_t.grp_inj_sel == true" ,
-                          "message": "Available when injected group is selected."
+                          "type": "disable",
+                          "condition": "($basic.group_panel.inj_config_t.grp_inj_sel == false) || $common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when the injected group is disabled or its trigger type is imposed by another ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_src')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_src')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_src')[0].value"
+                          }
                         }
                       ]
                     },
@@ -584,12 +989,16 @@
                       "objectType": "query",
                       "query": {
                         "entity": "peripheral.interconnect.external input trigger for injected channel",
-                        "parent": "$resource.entityType === 'peripheralBlock' ? 'ADC12' : $resource.name",
+                        "parent": "$resource.entityType === 'peripheralBlock' ? $common.helper_adc_get_query_parent($resource) : $resource.name",
                         "title": "{{source.toUpperCase()}}",
                         "where": "$entity.ip_signal && !/^adc_itrg_s\\[/i.test($entity.ip_signal)"
                       },
                       "title": "Trigger source",
                       "actions": [
+                        {
+                          "type": "exclude",
+                          "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode)"
+                        },
                         {
                           "type": "disable",
                           "condition": "($basic.group_panel.inj_config_t.grp_inj_sel == false) || ($basic.group_panel.inj_config_t.trigger_src != 'EXTERNAL')",
@@ -599,6 +1008,30 @@
                           "type": "info",
                           "condition": "true",
                           "message": "The selected interconnect must be configured manually."
+                        }
+                      ]
+                    },
+                    "trigger_src_query_other_inst": {
+                      "type": "string",
+                      "title": "Trigger source",
+                      "description": "Injected multimode slave trigger source is defined by the master ADC instance.",
+                      "default": "x",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode)"
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_src_query')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_src_query')[0].value",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_src_query')[0].value.source.toUpperCase()"
+                          }
+                        },
+                        {
+                          "type": "disable",
+                          "condition": "true",
+                          "message": "This value is defined by the master ADC instance."
                         }
                       ]
                     },
@@ -623,8 +1056,15 @@
                       "actions": [
                         {
                           "type": "disable",
-                          "condition": "($basic.group_panel.inj_config_t.grp_inj_sel == false) || ($basic.group_panel.inj_config_t.trigger_src != 'EXTERNAL')",
-                          "message": "Available when injected group is selected and trigger source is external."
+                          "condition": "($basic.group_panel.inj_config_t.grp_inj_sel == false) || ($basic.group_panel.inj_config_t.trigger_src != 'EXTERNAL') || $common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when an external injected trigger is not selected, the injected group is disabled, or the value is imposed by the master ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_edge')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_edge')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/trigger_edge')[0].value"
+                          }
                         }
                       ]
                     },
@@ -645,9 +1085,16 @@
                       ],
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.inj_config_t.grp_inj_sel == true",
-                          "message": "Available when injected group is selected."
+                          "type": "disable",
+                          "condition": "($basic.group_panel.inj_config_t.grp_inj_sel == false) || $common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode)",
+                          "message": "Unavailable when the injected group is disabled or the value is imposed by the master ADC instance."
+                        },
+                        {
+                          "type": "set",
+                          "condition": "$common.helper_adc_mm_is_slave_injected_mode($basic.multimode.instance_role, $basic.multimode.mode) && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/sequencer_discontinuous')[0] && $get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/sequencer_discontinuous')[0].value != null",
+                          "computed": {
+                            "const": "$get('sw-config.sibling-blocks-parameter-values', $resource.id, 'basic/group_panel/inj_config_t/sequencer_discontinuous')[0].value"
+                          }
                         }
                       ]
                     },
@@ -660,8 +1107,8 @@
                       "strictMaxItems": true,
                       "actions": [
                         {
-                          "type": "enable",
-                          "condition": "$basic.group_panel.inj_config_t.grp_inj_sel == true",
+                          "type": "disable",
+                          "condition": "$basic.group_panel.inj_config_t.grp_inj_sel == false",
                           "message": "Available when injected group is selected."
                         }
                       ],
@@ -811,7 +1258,7 @@
               ],
               "properties": {
                 "lp_auto_wait": {
-                  "description": " ADC starts a new conversion only after the previous conversion data is read.",
+                  "description": "Dynamic low power mode, ADC conversions are performed only when necessary(when previous ADC conversion data is read). In the meantime, ADC remains idle: does not perform any other conversion.",
                   "title": "Auto wait",
                   "type": "boolean",
                   "default": true
@@ -886,6 +1333,11 @@
                     {
                       "type": "exclude",
                       "condition": "$additional.awd1_panel.awd_channel_mode === 'MULTIPLE'"
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "Only channels available on this ADC instance are listed."
                     }
                   ]
                 },
@@ -1106,6 +1558,11 @@
                     {
                       "type": "exclude",
                       "condition": "$additional.awd2_panel.awd_channel_mode === 'MULTIPLE'"
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "Only channels available on this ADC instance are listed."
                     }
                   ]
                 },
@@ -1298,7 +1755,8 @@
                   "actions": [
                     {
                       "type": "enable",
-                      "condition": "$additional.awd3_panel.awd3_sel === true"
+                      "condition": "$additional.awd3_panel.awd3_sel === true",
+                      "message": "Available when AWD3 is enabled."
                     }
                   ]
                 },
@@ -1326,6 +1784,11 @@
                     {
                       "type": "exclude",
                       "condition": "$additional.awd3_panel.awd_channel_mode === 'MULTIPLE'"
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "Only channels available on this ADC instance are listed."
                     }
                   ]
                 },
@@ -1595,7 +2058,7 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "($additional.ovs_panel.shift_keep_res === true) || ($additional.ovs_panel.scope === DISABLE)",
+                      "condition": "($additional.ovs_panel.shift_keep_res === true) || ($additional.ovs_panel.scope === 'DISABLE')",
                       "message": "Conditionned to oversampling scope or shift value computed automatically to keep ADC resolution."
                     }
                   ]
@@ -1642,6 +2105,11 @@
                       "type": "enable",
                       "condition": "$additional.offset_1_panel.offset_1_sel === true",
                       "message": "Available when Offset 1 instance is enabled."
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "Only channels available on this ADC instance are listed."
                     }
                   ]
                 },
@@ -1649,7 +2117,7 @@
                   "type": "integer",
                   "description": "ADC offset level to be subtracted or added to the raw ADC converted data.\n Value is signed and can exceed ADC resolution with post-processing computation (offset, oversampling, data shift, ...).",
                   "maximum": 4194303,
-                  "minimum": -4194303,
+                  "minimum": 0,
                   "default": 4194303,
                   "title": "Level",
                   "actions": [
@@ -1725,6 +2193,11 @@
                       "type": "enable",
                       "condition": "$additional.offset_2_panel.offset_2_sel === true",
                       "message": "Available when Offset 2 instance is enabled."
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "Only channels available on this ADC instance are listed."
                     }
                   ]
                 },
@@ -1732,7 +2205,7 @@
                   "type": "integer",
                   "description": "ADC offset level to be subtracted or added to the raw ADC converted data.\n Value is signed and can exceed ADC resolution with post-processing computation (offset, oversampling, data shift, ...).",
                   "maximum": 4194303,
-                  "minimum": -4194303,
+                  "minimum": 0,
                   "default": 4194303,
                   "title": "Level",
                   "actions": [
@@ -1808,6 +2281,11 @@
                       "type": "enable",
                       "condition": "$additional.offset_3_panel.offset_3_sel === true",
                       "message": "Available when Offset 3 instance is enabled."
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "Only channels available on this ADC instance are listed."
                     }
                   ]
                 },
@@ -1815,7 +2293,7 @@
                   "type": "integer",
                   "description": "ADC offset level to be subtracted or added to the raw ADC converted data.\n Value is signed and can exceed ADC resolution with post-processing computation (offset, oversampling, data shift, ...).",
                   "maximum": 4194303,
-                  "minimum": -4194303,
+                  "minimum": 0,
                   "default": 4194303,
                   "title": "Level",
                   "actions": [
@@ -1890,6 +2368,11 @@
                       "type": "enable",
                       "condition": "$additional.offset_4_panel.offset_4_sel === true",
                       "message": "Available when Offset 4 instance is enabled."
+                    },
+                    {
+                      "type": "info",
+                      "condition": "true",
+                      "message": "Only channels available on this ADC instance are listed."
                     }
                   ]
                 },
@@ -1897,7 +2380,7 @@
                   "type": "integer",
                   "description": "ADC offset level to be subtracted or added to the raw ADC converted data.\n Value is signed and can exceed ADC resolution with post-processing computation (offset, oversampling, data shift, ...).",
                   "maximum": 4194303,
-                  "minimum": -4194303,
+                  "minimum": 0,
                   "default": 4194303,
                   "title": "Level",
                   "actions": [
@@ -2077,6 +2560,12 @@
             "gpio": {
               "type": "object",
               "title": "GPIO",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$common.helper_adc_get_enabled_channel_sources($basic.channels).length > 0"
+                }
+              ],
               "properties": {
                 "gpio_adc_ch0": {
                   "type": "object",
@@ -3114,7 +3603,7 @@
                 },
                 "irq_handler_generation": {
                   "type": "boolean",
-                  "title": "IRQ Handler generation",
+                  "title": "IRQ handler generation",
                   "default": true,
                   "actions": [
                     {

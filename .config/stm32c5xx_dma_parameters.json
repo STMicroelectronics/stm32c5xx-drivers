@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema",
   "version": "0.0.1",
   "componentid": "::Device:STM32CubeMX2 Config:DMA",
-  "grammarVersion": "3.8",
+  "grammarVersion": "3.8.0",
   "type": "object",
   "functions": [
     {
@@ -144,6 +144,11 @@
                 {
                   "type": "include",
                   "condition": "$isNeed"
+                  },
+                  {
+                    "type": "info",
+                    "condition": "true",
+                    "message": "The available peripheral requests are provided by the DMA channel interconnect selection."
                 }
               ],
               "objectType": "query",
@@ -434,7 +439,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.access_ports_xfer.configuration==false"
+                      "condition": "$config.additional.access_ports_xfer.configuration==false",
+                      "message": "Enable Set access port to edit Source."
                     }
                   ],
                   "default": 0
@@ -456,7 +462,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.access_ports_xfer.configuration==false"
+                      "condition": "$config.additional.access_ports_xfer.configuration==false",
+                      "message": "Enable Set access port to edit Destination."
                     }
                   ],
                   "default": 0
@@ -476,7 +483,7 @@
               "properties": {
                 "configuration": {
                   "title": "Set burst",
-				  "description": "Enable burst length selection.",
+                  "description": "Enable burst length selection.",
                   "type": "boolean",
                   "default": false
                 },
@@ -490,7 +497,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.burst_xfer.configuration==false"
+                      "condition": "$config.additional.burst_xfer.configuration==false",
+                      "message": "Enable Set burst to edit Source."
                     }
                   ],
                   "default": 1
@@ -505,7 +513,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.burst_xfer.configuration==false"
+                      "condition": "$config.additional.burst_xfer.configuration==false",
+                      "message": "Enable Set burst to edit Destination."
                     }
                   ],
                   "default": 1
@@ -519,7 +528,7 @@
               "properties": {
                 "configuration": {
                   "title": "Set trigger",
-				  "description": "Enable trigger source and mode options.",
+                  "description": "Enable trigger source and mode options.",
                   "type": "boolean",
                   "default": false
                 },
@@ -528,10 +537,16 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.trigger_xfer.configuration==false"
+                      "condition": "$config.additional.trigger_xfer.configuration==false",
+                      "message": "Enable Set trigger to edit Source."
+                    },
+                    {
+                      "type": "include",
+                      "condition": "true"
                     },
                     {
                       "type": "info",
+                      "condition": "true",
                       "message": "The selected interconnect must be configured manually."
                     }
                   ],
@@ -558,7 +573,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.trigger_xfer.configuration==false"
+                      "condition": "$config.additional.trigger_xfer.configuration==false",
+                      "message": "Enable Set trigger to edit Polarity."
                     }
                   ],
                   "default": "RISING"
@@ -615,7 +631,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.trigger_xfer.configuration==false"
+                      "condition": "$config.additional.trigger_xfer.configuration==false",
+                      "message": "Enable Set trigger to edit Trigger event mode."
                     }
                   ],
                   "default": "SINGLE_BURST_TRANSFER"
@@ -643,7 +660,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "$config.additional.data_handling_xfer.configuration==false"
+                      "condition": "$config.additional.data_handling_xfer.configuration==false",
+                      "message": "Enable Set data handling to edit Source byte exchange."
                     }
                   ],
                   "oneOf": [
@@ -678,7 +696,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "$config.additional.data_handling_xfer.configuration==false"
+                      "condition": "$config.additional.data_handling_xfer.configuration==false",
+                      "message": "Enable Set data handling to edit Destination byte exchange."
                     }
                   ],
                   "default": "PRESERVED"
@@ -703,7 +722,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "$config.additional.data_handling_xfer.configuration==false"
+                      "condition": "$config.additional.data_handling_xfer.configuration==false",
+                      "message": "Enable Set data handling to edit Destination half-word exchange."
                     }
                   ],
                   "default": "PRESERVED"
@@ -728,7 +748,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "$config.additional.data_handling_xfer.configuration==false"
+                      "condition": "$config.additional.data_handling_xfer.configuration==false",
+                      "message": "Enable Set data handling to edit Destination word exchange."
                     }
                   ],
                   "default": "PRESERVED"
@@ -749,7 +770,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.data_handling_xfer.configuration==false"
+                      "condition": "$config.additional.data_handling_xfer.configuration==false",
+                      "message": "Enable Set data handling to edit Truncation and padding."
                     }
                   ],
                   "default": "LEFT_PADD_ZERO"
@@ -774,7 +796,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "$config.additional.data_handling_xfer.configuration==false"
+                      "condition": "$config.additional.data_handling_xfer.configuration==false",
+                      "message": "Enable Set data handling to edit Packing."
                     }
                   ],
                   "default": "PRESERVED"
@@ -806,7 +829,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Block repeat counter."
                     }
                   ],
                   "default": 1
@@ -828,7 +852,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Source single address incrementing."
                     },
                     {
                       "type": "set",
@@ -851,7 +876,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Source address offset increment."
                     },
                     {
                       "type": "set",
@@ -881,7 +907,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Destination single address incrementing."
                     },
                     {
                       "type": "set",
@@ -904,7 +931,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Destination address offset increment."
                     },
                     {
                       "type": "set",
@@ -934,7 +962,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Source block address incrementing."
                     }
                   ],
                   "default": "INCREMENTED"
@@ -949,7 +978,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Source block address offset."
                     }
                   ],
                   "default": 0
@@ -971,7 +1001,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Destination block address incrementing."
                     }
                   ],
                   "default": "INCREMENTED"
@@ -986,7 +1017,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Destination block address offset."
                     }
                   ],
                   "default": 0
@@ -1010,7 +1042,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$config.additional.repeated_block_xfer.configuration==false"
+                      "condition": "$config.additional.repeated_block_xfer.configuration==false",
+                      "message": "Enable Set repeated block to edit Event mode generation."
                     }
                   ],
                   "default": "BLOCK"
@@ -1122,6 +1155,15 @@
                 "channel_priv": {
                   "type": "string",
                   "title": "Channel privilege attribute",
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$isNeed",
+                      "computed": {
+                        "const": "$getRootParameter('privilege')"
+                      }
+                    }
+                  ],
                   "oneOf": [
                     {
                       "title": "Privileged",
@@ -1149,6 +1191,15 @@
                 "channel_lock": {
                   "type": "boolean",
                   "title": "Channel lock attribute",
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$isNeed",
+                      "computed": {
+                        "const": "$getRootParameter('lock')"
+                      }
+                    }
+                  ],
                   "default": false
                 }
               }
@@ -1165,6 +1216,13 @@
                   "type": "disable",
                   "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
                   "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
+                },
+                {
+                  "type": "set",
+                  "condition": "$isNeed",
+                  "computed": {
+                    "const": "$getRootParameter('illegal_access')"
+                  }
                 }
               ],
               "default": false,
@@ -1212,7 +1270,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "$isNeed"
+                      "condition": "$isNeed",
+                      "message": "Interrupt is mandatory when the DMA channel is used with a peripheral."
                     }
                   ]
                 },

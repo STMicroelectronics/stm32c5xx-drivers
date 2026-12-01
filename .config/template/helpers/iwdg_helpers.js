@@ -320,6 +320,26 @@ function helper_iwdg_get_irq_handler(nvic_api, exti_api, resource, config) {
   return result;
 }
 
+/**
+ * This function generate LL IWDG prescaler parameter.
+ * @param {integer} prescaler prescaler value
+ * @returns {string} LL prescaler parameter
+ */
+function helper_iwdg_generate_ll_prescaler(prescaler) {
+  let ll_prescaler = 0;
+
+  try {
+    console.info(`helper_iwdg_generate_ll_prescaler, prescaler=${JSON.stringify(Number(prescaler))}`);
+
+    ll_prescaler = 'LL_IWDG_PRESCALER_' + (4 * Math.pow(2, Number(prescaler)));
+
+  } catch (e) {
+    console.error(`helper_iwdg_generate_ll_prescaler: ${e}`);
+  }
+
+  return ll_prescaler;
+}
+
 module.exports = {
   helper_iwdg_get_min_allowed_time,
   helper_iwdg_get_max_allowed_time,
@@ -329,4 +349,5 @@ module.exports = {
   helper_iwdg_compute_param,
   helper_iwdg_adjust_time,
   helper_iwdg_get_irq_handler,
+  helper_iwdg_generate_ll_prescaler
 };

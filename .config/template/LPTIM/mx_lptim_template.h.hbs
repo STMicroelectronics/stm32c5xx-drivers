@@ -40,7 +40,6 @@ extern "C" {
 /* Includes ------------------------------------------------------------------*/
 {{assign 'only_ll' true~}}
 {{assign "_define_" "#define"~}}
-{{assign 'include_mx_def' false~}}
 {{#each @root.instances~}}
 {{assign 'lptim_cxt' config~}}
 {{assign 'current_resource' current_resource~}}
@@ -48,13 +47,10 @@ extern "C" {
 {{#if (eq @root.current_layer 'HAL')}}
 {{assign 'only_ll' false~}}
 {{/if}}
-{{#with @root.lptim_cxt.security_privilege}}
-  {{#unless @root.include_mx_def}}
-      {{~assign 'include_mx_def' true~}}
-#include "mx_def.h"
-    {{/unless}}
-  {{/with}}
 {{/each}}
+{{#if (gt @root.codegen_ctxt.init_model 0)}}
+#include "mx_def.h"
+{{/if}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
 {{else}}
@@ -106,22 +102,8 @@ extern "C" {
         {{/each}}
       {{/with}}
     {{/each}}
-
 {{helper_gpio_generate_aliases @root.pinoutAPI @root.current_resource @root.current_layer~}}
-
-    {{~assign 'labels' (arrayify '')~}}
-    {{#if (and info.labels (gt (length info.labels) 0))}}
-      {{~assign 'labels' info.labels~}}
-      {{~assign 'found_irq' false~}}
-      {{~assign 'lptim_needs' 'undefined'~}}
-    {{/if}}
-    {{~assign 'labels' (helper_common_concatenate_elt_in_array name @root.labels)~}}
-    {{#with system.nvic}}
-      {{#if enable_interruption_global}}
-        {{~assign 'lptim_needs' (helper_common_concatenate_needs nvic_config_global.needs @root.lptim_needs)~}}
-      {{/if}}
-{{> CORTEX fct='cortex_create_aliases' hw_resource=@root.current_resource labels=@root.labels needs=@root.lptim_needs}}
-    {{/with}}
+{{helper_dma_generate_channel_aliases @root.current_resource @root.DmaAPI @root.SWConfigurationAPI~}}
   {{/with}}
 {{/each}}
 /* Exported macros -----------------------------------------------------------*/
@@ -156,22 +138,6 @@ LPTIM_TypeDef *{{@root.fct_name}}_init(void);
   */
 void {{@root.fct_name}}_deinit(void);
 
-{{#with @root.lptim_cxt.security_privilege}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-  {{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
-  {{/if}}
-{{/with}}
-
 {{#if (eq @root.current_layer 'HAL')}}
 {{#if (eq @root.hal_handle_lptim_exist 0)}}
 {{assign 'fct_name' (helper_common_get_generated_function_name @root.current_resource @root.current_layer undefined)~}}
@@ -181,12 +147,46 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void);
   */
 hal_lptim_handle_t *{{@root.fct_name}}_gethandle(void);
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='prototype'}}
+
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{#with @root.lptim_cxt.system.dma}}
+{{#if enable_dma_ch1}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{/if}}
+{{#if enable_dma_ch2}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{/if}}
+{{#if enable_dma_update}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_update.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{/if}}
+{{/with}}{{! dma ~}}
 {{assign 'hal_handle_lptim_exist' 1~}}
 {{/if}}
 {{/if}}
 {{#if (eq @root.current_layer 'LL')}}
 
 {{> DMA_LL fct='get_dma_lli_reg' resource=@root.dma_resource strategy=@root.strategy type='prototype'}}
+
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{#with @root.lptim_cxt.system.dma}}
+{{#if enable_dma_ch1}}
+{{> DMA_LL fct='init_independently' needs=dma_config_ch1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{/if}}
+{{#if enable_dma_ch2}}
+{{> DMA_LL fct='init_independently' needs=dma_config_ch2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{/if}}
+{{#if enable_dma_update}}
+{{> DMA_LL fct='init_independently' needs=dma_config_update.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+
+{{/if}}
+{{/with}}{{! dma ~}}
 {{/if}}
 {{/each}}
 {{> CORTEX fct='generate_irqhandler' type='prototype' component='LPTIM'}}

@@ -19,7 +19,7 @@
           "type": "object",
           "properties": {
             "systick_not_configurable": {
-              "title": "Systick not configurable",
+              "title": "Systick is managed elsewhere",
               "type": "string",
               "actions": [
                 {
@@ -127,7 +127,7 @@
                 {
                   "type": "disable",
                   "condition": "$get('swproject.hasRTOSenabled') || ($get('envVar.value','CORE_PROJECT_TIMEBASE') == 'SYSTICK')",
-                  "message": "Can't be changed when SysTick is managed by FreeRTOS or HAL timebase."
+                  "message": "Cannot be changed while FreeRTOS or the HAL timebase manages SysTick. Change the timebase or disable FreeRTOS first."
                 },
                 {
                   "type": "set",
@@ -173,7 +173,7 @@
                     {
                       "type": "warning",
                       "condition": "!$get('peripheral.isBound', 'RCC')",
-                      "message": "RCC is not bound, external SysTick clock is not configured."
+                      "message": "Bind the RCC peripheral before selecting the external SysTick clock."
                     }
                   ]
                 },
@@ -247,7 +247,7 @@
                   "default": true
                 },
                 "irq_handler_generation": {
-                  "title": "IRQ Handler generation",
+                  "title": "IRQ handler generation",
                   "type": "boolean",
                   "actions": [
                     {

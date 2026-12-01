@@ -25,12 +25,44 @@ let Sub_Instances = undefined; // Save the current Sub instances
   Handle (return system_status_t)
   */
 const ComponentWithNoHandle = ["gpio_default", "GPIO", "HSEM", "PWR", "RTC", "TAMP", "CORTEX MPU", "CORTEX NVIC", "CORTEX SCB",
-  "CORTEX SYSTICK", "CORTEX DEBUG", "RCC", "SBS", "SYSCFG", "XSPIM", "FMC", "RAMCFG"];
+  "CORTEX SYSTICK", "CORTEX DEBUG", "RCC", "SBS", "SYSCFG", "XSPIM", "FMC", "RAMCFG", "VREFBUF", "AXIM"];
+
+/*
+  Variable to define the list of component which does not support SW configuration
+  */
+const ComponentInHWModeOnly = ["PCD", "HCD", "NOR", "SRAM", "NAND", "SDRAM"];
 
 /**
  * List of components not ranked at startup
  */
-const ListComponentsNotRanked = ["CORTEX MPU", "RIF", "CORTEX NVIC", "ICACHE", "RCC", "PWR"];
+// Hard coded inside mx_system_init
+const ListComponentsNotRankedAndCoded = [
+  "CORTEX MPU",
+  "CORTEX NVIC",
+  "ICACHE",
+  "RCC",
+  "PWR"
+];
+// Full list of peripherals not ranked at startup, including those not coded yet
+const ListComponentsNotRanked = [...ListComponentsNotRankedAndCoded, "XSPIM"];
+
+/**
+ * List of CORTEX peripheral
+ */
+const ListCortexLUT = [
+  "MPU",
+  "NVIC",
+  "SCB",
+  "Systick",
+  "DEBUG"
+];
+const ListCortexHAL = [
+  "Cortex_MPU",
+  "Cortex_NVIC",
+  "Cortex_SCB",
+  "Cortex_Systick",
+  "Cortex_DEBUG"
+];
 
 const LL_OPTIM_LUT_ACCESSOR = {
   RCC: { file: './rcc_ll_optim_helpers.js', func: 'helper_rcc_get_lut_table', lut: undefined },
@@ -39,12 +71,15 @@ const LL_OPTIM_LUT_ACCESSOR = {
   EXTI: { file: './exti_ll_optim_helpers.js', func: 'helper_exti_get_lut_table', lut: undefined },
   GPIO: { file: './gpio_ll_optim_helpers.js', func: 'helper_gpio_get_lut_table', lut: undefined},
   DMA:  { file: './dma_ll_optim_helpers.js',  func: 'helper_dma_get_lut_table',  lut: undefined },
+  TAMP:  { file: './tamp_ll_optim_helpers.js',  func: 'helper_tamp_get_lut_table',  lut: undefined },
+  RTC:  { file: './rtc_ll_optim_helpers.js',  func: 'helper_rtc_get_lut_table',  lut: undefined },
 };
 
 const IRQ_HANDLER_GETTER = {
   ADC: { file: './adc_helpers.js', func: 'helper_adc_get_irq_handler', dma_need_support: true, gpio_need_support: false },
   AES: { file: './aes_helpers.js', func: 'helper_aes_get_irq_handler', dma_need_support: true, gpio_need_support: false },
   COMP: { file: './comp_helpers.js', func: 'helper_comp_get_irq_handler', dma_need_support: false, gpio_need_support: true },
+  CORDIC: { file: './cordic_ll_optim_helpers.js', func: 'helper_cordic_get_irq_handler', dma_need_support: true, gpio_need_support: false },
   "CORTEX DEBUG": { file: undefined, func: undefined, dma_need_support: false, gpio_need_support: true },
   CRS: { file: './crs_helpers.js', func: 'helper_crs_get_irq_handler', dma_need_support: false, gpio_need_support: true },
   DAC: { file: './dac_helpers.js', func: 'helper_dac_get_irq_handler', dma_need_support: true, gpio_need_support: false },
@@ -63,6 +98,7 @@ const IRQ_HANDLER_GETTER = {
   LPTIM: { file: './lptim_helpers.js', func: 'helper_lptim_get_irq_handler', dma_need_support: true, gpio_need_support: true },
   PCD: { file: './usb_helpers.js', func: 'helper_usb_get_irq_handler', dma_need_support: false, gpio_need_support: true },
   PKA: { file: './pka_helpers.js', func: 'helper_pka_get_irq_handler', dma_need_support: false, gpio_need_support: false },
+  PLAY: { file: './play_helpers.js', func: 'helper_play_get_irq_handler', dma_need_support: false, gpio_need_support: true },
   PWR: { file: './pwr_helpers.js', func: 'helper_pwr_get_irq_handler', dma_need_support: false, gpio_need_support: true },
   RAMCFG: { file: './ramcfg_helpers.js', func: 'helper_ramcfg_get_irq_handler', dma_need_support: false, gpio_need_support: false },
   RCC: { file: './rcc_helpers.js', func: 'helper_rcc_get_irq_handler', dma_need_support: false, gpio_need_support: true },
@@ -78,7 +114,6 @@ const IRQ_HANDLER_GETTER = {
   XSPI: { file: './xspi_helpers.js', func: 'helper_xspi_get_irq_handler', dma_need_support: true, gpio_need_support: true },
   WWDG: { file: './wwdg_helpers.js', func: 'helper_wwdg_get_irq_handler', dma_need_support: false, gpio_need_support: false },
 };
-
 
 /**
  * Add string if present in lowercase
@@ -155,8 +190,7 @@ function common_get_resource_name(resource, current_component) {
     new_parent = parent_child[0];
     new_resource = parent_child[1];
   }
-  if ((resource === 'MPU') || (resource === 'NVIC') || (resource === 'IDAU/SAU')
-    || (resource === 'DEBUG') || (resource === 'SCB') || (resource === 'Systick')) {
+  if (ListCortexLUT.includes(resource)) {
     new_resource = 'Cortex_' + new_resource;
   }
   else {
@@ -164,9 +198,7 @@ function common_get_resource_name(resource, current_component) {
       /* Change the name of resource for RAMCFG */
       new_resource = 'RAMCFG_' + new_resource;
     }
-    else if ( (current_component === "PCD" || current_component === "HCD"
-      || current_component === "NOR" || current_component === "SRAM"
-      || current_component === "NAND" || current_component === "SDRAM")) {
+    else if ( ComponentInHWModeOnly.includes(current_component) ) {
       /* Change the name of resource for USB and FMC*/
       new_resource = new_parent + '_' + new_resource;
     }
@@ -264,11 +296,13 @@ function common_get_periph_labels(
   }
   labels.forEach((label) => {
     let fct_name_alias;
-    fct_name_alias =
-      label.toLowerCase().replace("-", "_").replace(" ", "_") +
-      addConfigLC(cfg_name);
-    fct_name_aliases.push(fct_name_alias);
-    fct_name_alias = label.toLowerCase().replace("-", "_").replace(" ", "_");
+    if (label !== null && label !== undefined) {
+      fct_name_alias =
+        label.toLowerCase().replace("-", "_").replace(" ", "_") +
+        addConfigLC(cfg_name);
+      fct_name_aliases.push(fct_name_alias);
+      fct_name_alias = label.toLowerCase().replace("-", "_").replace(" ", "_");
+    }
   });
   let periph = {
     resource: resource,
@@ -420,8 +454,8 @@ function helper_common_inc_index(resource) {
 function helper_common_get_function_return_type(current_component, layer) {
   let fct_return = "";
   /* Check if initialization function return system_status_t or hal_ppp_handle_t */
-  /** RAMCFG is excluded from NoHandle as it returns for HAL a hal_ramcfg_t */
-  if (current_component === 'RAMCFG') {
+  /** RAMCFG, VREFBUF and RAMECC are excluded from NoHandle as they return for HAL a hal_ramcfg_t, hal_vrefbuf_t or hal_ramecc_controller_t */
+  if (current_component === 'RAMCFG' || current_component === 'VREFBUF' || current_component === 'RAMECC') {
     /* Depending on the layer, the return is different */
     if (layer === 'HAL') {
       fct_return = " == 0UL";
@@ -504,7 +538,11 @@ function helper_common_get_generated_function_calls(sw_config_object) {
     /*
       Retrieve only the components linked to HAL configurable components which can be ranking
      */
-    const list_components_ranked = ["STM32CubeMX2 Config:System", "STM32CubeMX2 Config:CORE", ...ListComponentsNotRanked];
+    const list_components_ranked = [
+      "Device:STM32CubeMX2 Config:System",
+      "Device:STM32CubeMX2 Config:CORE",
+      ...ListComponentsNotRanked.map((component) => `Device:STM32CubeMX2 Config:${component}`)
+    ];
     list_functions = sw_config_object
       .filter((ins) => ins.componentId.includes("Device:STM32CubeMX2 Config:"))
       .filter(
@@ -873,6 +911,7 @@ function helper_common_get_sw_config_ctxt(
     cfg_index: {},
     save_hal_handle: {},
     instanceIndex: 0,
+    periph_not_ranked: [],
   };
   try {
     let cfg_index = {};
@@ -883,6 +922,9 @@ function helper_common_get_sw_config_ctxt(
     console.info(`        components=${JSON.stringify(components)}`);
     let system_config = sw_config_api.getSwInstancesConfiguration({ cgroup: 'STM32CubeMX2 Config', csub: 'System' });
     result["system_cxt"] = system_config[0];
+
+    /* Save the ListComponentsNotRanked in result["periph_not_ranked"] in excluding ListComponentsNotRankedAndCoded */
+    result["periph_not_ranked"] = ListComponentsNotRanked.filter((component) => !ListComponentsNotRankedAndCoded.includes(component));
 
     components.forEach((component) => {
       current_component = component.csub;
@@ -948,7 +990,8 @@ function helper_common_get_sw_config_ctxt(
             /* save the list of labels used for this SW instance */
             if (config.info.labels !== undefined && config.info.labels.length != 0) {
               config.info.labels.forEach((label) => {
-                labels.push(label.replace("-", "_"));
+                if (label !== null && label !== undefined)
+                  labels.push(label.replace("-", "_"));
               });
             }
             // index of the config depends on the current HW resource and current component
@@ -1018,15 +1061,7 @@ function helper_common_get_sw_config_ctxt(
               result[current_resource] = true;
             }
 
-            if (periph["component"] == "XSPIM") {
-              if ((result["periphs"].length == 0) || (result["periphs"][0].component == "XSPI")) {
-                result["periphs"].splice(0, 0, periph);
-              } else {
-                result["periphs"].splice(1, 0, periph);
-              }
-            } else {
-              result["periphs"].push(periph);
-            }
+            result["periphs"].push(periph);
           } else {
             /* There are no blocks information */
             console.info(`[WARNING] helper_common_get_sw_config_ctxt: no blocks or info block`);
@@ -1095,9 +1130,7 @@ function helper_common_get_irq_handler(
               resource = resource.split('.', 2)[1];
             }
           }
-          if ((resource === 'MPU') || (resource === 'NVIC') || (resource === 'IDAU/SAU')
-            || (resource === 'IDAU/SAU') || (resource === 'DEBUG') || (resource === 'SCB')
-            || (resource === 'Systick')) {
+          if (ListCortexLUT.includes(resource)) {
             resource = 'CM33';
           }
           /* For dummy parameters, there are no layer inside info block */
@@ -1118,7 +1151,19 @@ function helper_common_get_irq_handler(
               if (helper.dma_need_support) {
                 all_functions = require('./dma_helpers.js');
                 if (typeof all_functions['helper_dma_need_get_irq_handler'] === "function") {
-                  result = result.concat(all_functions['helper_dma_need_get_irq_handler'](nvic_api, dma_api, resource));
+                  if (resource.includes('DAC')) {
+                    // Workaround for DAC, DMA helper is waiting for DACx_CH1 and DACx_CH2 instead of DACx
+                    const baseResource = resource;
+
+                    resource = baseResource.replace(/^DAC(\d+)$/, 'DAC$1_CH1');
+                    result = result.concat(all_functions['helper_dma_need_get_irq_handler'](nvic_api, dma_api, resource));
+
+                    resource = baseResource.replace(/^DAC(\d+)$/, 'DAC$1_CH2');
+                    result = result.concat(all_functions['helper_dma_need_get_irq_handler'](nvic_api, dma_api, resource));
+                  }
+                  else {
+                    result = result.concat(all_functions['helper_dma_need_get_irq_handler'](nvic_api, dma_api, resource));
+                  }
                 }
               }
 
@@ -1451,30 +1496,27 @@ function helper_common_find_include_files(sw_project_api, dma_api, sw_config_api
           if (!can_be_added) {
             return;
           }
+
+          const normalized_component = current_component.toLowerCase().replace(/\s+/g, '_');
+
           /* Save the includes to generate */
-          if (strategy === 'SW') {
-            if (current_component === "RIF") {
-              includes.push("tee");
-            } else {
-              if (!includes.includes(current_component)) {
-                includes.push(current_component);
-              }
+          /* Exception forcomponents which do not support the SW strategy, only the HW strategy */
+          if (!ComponentInHWModeOnly.includes(current_component) && strategy === 'SW') {
+            if (!includes.includes(normalized_component)) {
+              includes.push(normalized_component);
             }
           }
           else {
-            if (current_component === "RIF") {
-              includes.push("tee");
-            } else {
-              /** Check that current component is not a complex IP (exception for ADC & COMP) */
-              if (current_component !== "ADC" && current_component !== "COMP" && parent !== undefined) {
-                if (!includes.includes(parent)) {
-                  includes.push(parent);
-                }
+            /* HW strategy */
+            /** Check that current component is not a complex IP (exception for ADC & COMP) */
+            if (current_component !== "ADC" && current_component !== "COMP" && parent !== undefined) {
+              if (!includes.includes(parent)) {
+                includes.push(parent);
               }
-              else {
-                if (!includes.includes(current_resource)) {
-                  includes.push(current_resource);
-                }
+            }
+            else {
+              if (!includes.includes(current_resource)) {
+                includes.push(current_resource);
               }
             }
           }
@@ -1505,7 +1547,8 @@ function helper_common_find_include_files(sw_project_api, dma_api, sw_config_api
  *                    instances: [
  *                    { current_resource: 'I2C1', config: [Object] },
  *                      { current_resource: 'I2C2', config: [Object] }
- *                    ]
+ *                    ],
+ *                   init_model: 0
  *                  }
  */
 function helper_common_get_codegen_context(component, context, env_api, periph_sw_api, sw_config_api) {
@@ -1515,34 +1558,99 @@ function helper_common_get_codegen_context(component, context, env_api, periph_s
     parent_resource: '',
     current_resource: '',
     dma_resource: '',
-    instances: []
+    instances: [],
+    init_model: 0
   };
   try {
     result.strategy = env_api.getVariableValue('SYSTEM_PROJECT_CODEGEN_STRATEGY');
+    result.init_model = env_api.getVariableValue('SYSTEM_PROJECT_MODEL_STRATEGY');
     result.component = context.component;
     if (result.strategy === 'SW') {
       result.dma_resource = result.component;
       result.current_resource = component;
       let instance_ids = sw_config_api.getInstances(result.component);
       instance_ids.forEach((instance_id) => {
+        let current_resource = periph_sw_api.getPeripheralBoundToSoftwareInstance(instance_id);
+        let periph_resource = current_resource;
+        let parent_resource = '';
+        if (periph_resource.includes('.')) {
+          // Split at the first dot and return the part after it
+          let parent_child = periph_resource.split('.', 2);
+          parent_resource = parent_child[0];
+          periph_resource = parent_child[1];
+        }
+        if (ListCortexLUT.includes(periph_resource)) {
+          periph_resource = 'CM33';
+        }
+        let ip_version = 'UNKNOWN';
+        try {
+          let resource_dfp = periph_resource;
+          if (component === 'USB') {
+            const old_resource = { "USB_OTG_FS": "OTG_FS", "USB_OTG_HS": "OTG_HS", "USB_DRD_FS": "USB" };
+            resource_dfp = old_resource[current_resource];
+          }
+          ip_version = periph_sw_api.getHardwareIpDescription(resource_dfp).peripheralVersionNum.toString().replace(/\./g, '_');
+        } catch (err) {
+          console.error(`helper_common_get_codegen_context: getHardwareIpDescription failed for ${periph_resource}: ${err}`);
+        }
         let config_instance = {
-          current_resource: periph_sw_api.getPeripheralBoundToSoftwareInstance(instance_id),
-          config: sw_config_api.getSwInstanceConfiguration(instance_id)
+          /* if component includes CORTEX, use component for current_resource */
+          current_resource: component.includes('CORTEX') ? component : (component === 'RAMCFG' ? 'RAMCFG_' + periph_resource.replace('RAMCFG.', '') : periph_resource),
+          config: sw_config_api.getSwInstanceConfiguration(instance_id),
+          ip_version: ip_version,
+          parent_resource: parent_resource
         };
         result.instances.push(config_instance);
       });
     } else {
       result.parent_resource = context.resource;
-      result.current_resource = context.hw_resource;
-      result.dma_resource = context.hw_resource;
-      let instance_ids = periph_sw_api.getSoftwareInstancesBoundToPeripheral(context.resource);
-      instance_ids.forEach((instance_id) => {
-        let config_instance = {
-          current_resource: result.current_resource,
-          config: sw_config_api.getSwInstanceConfiguration(instance_id)
-        };
-        result.instances.push(config_instance);
-      });
+      if ((component === 'RAMCFG') || (component === 'SAI')) {
+        for (const resource of context.context) {
+          result.current_resource = context.resource;
+          let instance_ids = periph_sw_api.getSoftwareInstancesBoundToPeripheral(resource);
+          instance_ids.forEach((instance_id) => {
+            let periph_resource = resource;
+            let ip_version = 'UNKNOWN';
+            let dfp_resource = component === 'RAMCFG' ? periph_resource.replace('.', '_') : resource.split('.', 2)[1];
+            let parent_resource = component === 'RAMCFG' ? '' : resource.split('.', 2)[0];
+
+            try {
+              ip_version = periph_sw_api.getHardwareIpDescription(dfp_resource).peripheralVersionNum.toString().replace(/\./g, '_');
+            } catch (err) {
+              console.error(`helper_common_get_codegen_context: getHardwareIpDescription failed for ${periph_resource}: ${err}`);
+            }
+            let config_instance = {
+              current_resource: dfp_resource,
+              config: sw_config_api.getSwInstanceConfiguration(instance_id),
+              ip_version: ip_version,
+              parent_resource: parent_resource
+            };
+            result.instances.push(config_instance);
+          });
+        }
+      } else {
+        result.current_resource = context.hw_resource;
+        result.dma_resource = context.hw_resource;
+        let instance_ids = periph_sw_api.getSoftwareInstancesBoundToPeripheral(context.resource);
+        instance_ids.forEach((instance_id) => {
+          let periph_resource = result.current_resource;
+          if (ListCortexHAL.includes(periph_resource)) {
+            periph_resource = 'CM33';
+          }
+          let ip_version = 'UNKNOWN';
+          try {
+            ip_version = periph_sw_api.getHardwareIpDescription(periph_resource).peripheralVersionNum.toString().replace(/\./g, '_');
+          } catch (err) {
+            console.error(`helper_common_get_codegen_context: getHardwareIpDescription failed for ${periph_resource}: ${err}`);
+          }
+          let config_instance = {
+            current_resource: result.current_resource,
+            config: sw_config_api.getSwInstanceConfiguration(instance_id),
+            ip_version: ip_version
+          };
+          result.instances.push(config_instance);
+        });
+      }
     }
   } catch (e) {
     console.error(`helper_common_get_codegen_context: ${e}`);
@@ -1628,14 +1736,17 @@ function helper_common_get_codegen_context_gpio(component, context, env_api, per
     if (result.strategy === 'SW') {
       result.dma_resource = result.component;
       result.current_resource = component;
-      let instance_ids = gpio_api.getGpioGroupSoftwareConfigurations("default_gpio_group_id", context.component);
-      instance_ids.forEach((instance_id) => {
-        let config_instance = {
-          current_resource: result.current_resource,
-          config: instance_id.settings.parameters
-        };
-        result.instances.push(config_instance);
-      });
+      let group_identifiers = gpio_api.getGpioGroupsIdentifiers(context.component);
+      for (const group_id of group_identifiers) {
+        let instance_ids = gpio_api.getGpioGroupSoftwareConfigurations(group_id.id, context.component);
+        instance_ids.forEach((instance_id) => {
+          let config_instance = {
+            current_resource: group_id.name,
+            config: instance_id.settings.parameters
+          };
+          result.instances.push(config_instance);
+        });
+      }
     } else {
       result.parent_resource = context.resource;
       result.current_resource = context.hw_resource;
@@ -1655,6 +1766,154 @@ function helper_common_get_codegen_context_gpio(component, context, env_api, per
   return result;
 }
 
+/**
+ *  Check if the security initialization sequence is respected
+ * @param {boolean} ccb_present Indicates if the CCB is present on the current device. If true, the initialization sequence must be respected for security reasons.
+ * @param {Array} initialization_sequence Array of objects representing the initialization sequence. Each object should have a '_foreignKey' or 'hw_instance' property indicating the peripheral name.
+ * @returns {boolean} True if the security initialization sequence is respected, false otherwise.
+ */
+function  helper_common_check_security_sequence(ccb_present, initialization_sequence) {
+  let result = true;
+  try {
+    if (Array.isArray(ccb_present) && initialization_sequence === undefined) {
+      initialization_sequence = ccb_present;
+      ccb_present = true;
+    }
+
+    ccb_present = Boolean(ccb_present);
+
+    console.info(`helper_common_check_security_sequence: ccb_present=${ccb_present}, initialization_sequence=${JSON.stringify(initialization_sequence)}`);
+    /*
+      If ccb_present is true, the initialization sequence must be respected for security reasons.
+      initialization_sequence can take the following values:
+      [
+        {"_foreignKey":"RNG","_rank":0,"callable":true,"generated":true,"hw_instance":"RNG","layer":"HAL","mode":"","name":"mx_rng_init","peripheral":"RNG"},
+        {"_foreignKey":"I2C1","_rank":1,"callable":true,"generated":true,"hw_instance":"I2C1","layer":"HAL","mode":"","name":"mx_i2c_init","peripheral":"I2C"},
+        {"_foreignKey":"PKA","_rank":2,"callable":true,"generated":true,"hw_instance":"PKA","layer":"HAL","mode":"","name":"mx_pka_init","peripheral":"PKA"},
+        {"_foreignKey":"SAES","_rank":3,"callable":true,"generated":true,"hw_instance":"SAES","layer":"HAL","mode":"","name":"mx_saes_init","peripheral":"AES"}
+      ]
+      The correct order is RNG, SAES, PKA. If the order is not respected, return false
+    */
+    if (!ccb_present) {
+      return result;
+    }
+
+    const expectedOrder = ["RNG", "SAES", "PKA"];
+
+    if (!Array.isArray(initialization_sequence)) {
+      return result;
+    }
+
+    const getPeripheralKey = (entry) => {
+      const candidate = entry?._foreignKey || entry?.hw_instance;
+      if (typeof candidate !== "string") {
+        return undefined;
+      }
+
+      const normalizedCandidate = candidate.toUpperCase();
+      if (expectedOrder.includes(normalizedCandidate)) {
+        return normalizedCandidate;
+      }
+
+      return undefined;
+    };
+
+    const sequenceOrder = initialization_sequence
+      .map((entry, index) => ({
+        key: getPeripheralKey(entry),
+        rank: typeof entry?._rank === "number" ? entry._rank : Number.MAX_SAFE_INTEGER,
+        index: index,
+      }))
+      .filter((entry) => entry.key !== undefined)
+      .sort((left, right) => {
+        if (left.rank !== right.rank) {
+          return left.rank - right.rank;
+        }
+        return left.index - right.index;
+      })
+      .map((entry) => entry.key);
+
+    let lastOrderIndex = -1;
+    for (const key of sequenceOrder) {
+      const currentOrderIndex = expectedOrder.indexOf(key);
+      if (currentOrderIndex < lastOrderIndex) {
+        result = false;
+        break;
+      }
+      lastOrderIndex = currentOrderIndex;
+    }
+  } catch (e) {
+    console.error(`helper_common_check_security_sequence: ${e}`);
+  }
+  return result;
+}
+
+/**
+ * Check whether the HAL NVIC template generates NMI_Handler.
+ * @param {object} nvic_api Access to NVIC used lines
+ * @returns {boolean} True when mx_cortex_nvic.c provides NMI_Handler
+ */
+function helper_common_is_nmi_handler_generated_by_nvic(nvic_api) {
+  try {
+    const nmi_irqs = nvic_api.getUsedLines().filter(irq => irq.name === 'NMI');
+    return nmi_irqs.some(irq => {
+      const sharedWithArray = Array.isArray(irq.shared_with) ? irq.shared_with : [];
+      const simplifiedSharedWith = sharedWithArray.map(ip => {
+        const parts = ip.split('.');
+        if (parts.length > 1) {
+          return parts[0] === 'RAMCFG' ? ('RAMCFG_' + parts[1]) : parts[1];
+        }
+        return ip;
+      }).filter(ip => !/^CM\d+$/i.test(ip));
+
+      return simplifiedSharedWith.length > 0;
+    });
+  } catch (error) {
+    console.error(`helper_common_is_nmi_handler_generated_by_nvic: ${error}`);
+    return false;
+  }
+}
+
+/**
+ * Get a feature description from its schema key.
+ * @param {string} descriptionKey Feature key ending in `.description`.
+ * @returns {string} The description text.
+ */
+function helper_common_get_description(descriptionKey) {
+  try {
+    const [feature, field, property] = typeof descriptionKey === "string"
+      ? descriptionKey.split(".")
+      : [];
+    if (!feature || !field || property !== "description") {
+      throw new TypeError("Expected a feature.field.description key");
+    }
+
+    const schemaPath = __dirname.endsWith("helpers")
+      ? "../../stm32c5xx_hal_core_parameters.json"
+      : "./hal_core_parameters.json";
+    const schema = require(schemaPath);
+    const description = schema.properties.parameters.properties[feature].properties[field].description;
+    if (typeof description !== "string") {
+      throw new Error(`No description found for ${feature}.${field}`);
+    }
+
+    return ` ${description
+      .replace(/\*\//g, "* /")
+      .replace(/[\r\n]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()} `;
+  } catch (error) {
+    if (error instanceof Error) {
+      error.message = `helper_common_get_description: ${error.message}`;
+      console.error(error.message);
+      return ` ${error.message} `;
+    } 
+    else {
+      console.error(error);
+      return "  ";
+    }
+  }
+}
 
 module.exports = {
   helper_common_initialize_index,
@@ -1711,6 +1970,12 @@ module.exports = {
 
   helper_common_get_codegen_context_dma,
 
-  helper_common_get_codegen_context_gpio
+  helper_common_get_codegen_context_gpio,
+
+  helper_common_check_security_sequence,
+
+  helper_common_is_nmi_handler_generated_by_nvic,
+
+  helper_common_get_description
 
 };

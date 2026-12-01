@@ -49,6 +49,41 @@ function helper_ramcfg_is_global_it_enabled(config){
 }
 
 /**
+ * Check if the global RAMCFG PE interrupt is enabled or not
+ * @param {object} config, The RAMCFG instance config
+ * @returns {boolean} True or False
+ */
+function helper_ramcfg_is_pe_it_enabled(config){
+  let ret = false;
+  if (config.hasOwnProperty('additional'))
+  {
+    if (config.additional.enable_pe)
+    {
+      ret = config.additional.enable_pe_interrupt && (config.additional.pe_interrupt_line === 'RAMCFG interrupt');
+    }
+  }
+  return ret;
+}
+
+/**
+ * Check if the PE NMI interrupt is enabled or not
+ * @param {object} config, The RAMCFG instance config
+ * @returns {boolean} True or False
+ */
+function helper_ramcfg_is_pe_nmi_enabled(config){
+  let ret = false;
+  if (config.hasOwnProperty('additional'))
+  {
+    if (config.additional.enable_pe)
+    {
+      if (config.additional.enable_pe_interrupt)
+          ret = (config.additional.pe_interrupt_line === 'NMI (Non-Maskable Interrupt)');
+    }
+  }
+  return ret;
+}
+
+/**
  * Check if the ECC NMI interrupt is enabled or not
  * @param {object} config, The RAMCFG instance config
  * @returns {boolean} True or False
@@ -66,6 +101,12 @@ function helper_ramcfg_is_ecc_nmi_enabled(config){
   return ret;
 }
 
+/**
+ * Check whether the ECC interrupt is enabled or not
+ * @param {string} layer SW layer (ex: 'HAL')
+ * @param {object} config The RAMCFG instance config
+ * @returns {string} The IT enumeration
+ */
 function helper_ramcfg_get_it_enum(layer, config){
   let it_enum = '';
   try {
@@ -104,12 +145,30 @@ function helper_ramcfg_get_it_enum(layer, config){
 }
 
 /**
+ * Return the PE interrupt enum for the selected software layer
+ * @param {string} layer HAL or LL
+ * @param {object} config The RAMCFG instance config
+ * @returns {string} PE interrupt enum
+ */
+function helper_ramcfg_get_pe_it_enum(layer, config){
+  let it_enum = '';
+  if (config?.additional?.enable_pe && config.additional.enable_pe_interrupt)
+  {
+    if (layer == 'HAL')
+      it_enum = config.additional.pe_interrupt_line === 'RAMCFG interrupt' ? 'HAL_RAMCFG_IT_PE' : 'HAL_RAMCFG_IT_PE_NMI';
+    else
+      it_enum = config.additional.pe_interrupt_line === 'RAMCFG interrupt' ? 'LL_RAMCFG_IT_PE' : 'LL_RAMCFG_IT_PE_NMI';
+  }
+  return it_enum;
+}
+
+/**
   * Retrieve all the interruptions set by RAMCFG but not generated
   * @param {object} nvic_api Getter on NVIC api
   * @param {object} exti_api Getter on EXTI api
   * @param {object} resource Current resource
   * @param {object} config   Current configuration of the RAMCFG
-  * @returns {object}
+  * @returns {object} The list of interruptions set by RAMCFG but not generated
   */
 function helper_ramcfg_get_irq_handler(nvic_api, exti_api, resource, config) {
   let result = [];
@@ -183,9 +242,8 @@ function helper_ramcfg_parse_nvic_context(arr) {
 
 /**
  * Returns the LUT table used in LL code optimization common helpers.
- *
- * @param {String} ip_version - Version of IP must be 'V1".
- * @returns {Tab}
+ * @param {String} ip_version - Version of IP must be 'V1'.
+ * @returns {Array} The LUT table
  */
 function helper_ramcfg_get_lut_table(ip_version) {
   if (ip_version == 'V1'){
@@ -200,8 +258,11 @@ function helper_ramcfg_get_lut_table(ip_version) {
 module.exports = {
   helper_ramcfg_breakpoint,
   helper_ramcfg_is_global_it_enabled,
+  helper_ramcfg_is_pe_it_enabled,
   helper_ramcfg_is_ecc_nmi_enabled,
+  helper_ramcfg_is_pe_nmi_enabled,
   helper_ramcfg_get_it_enum,
+  helper_ramcfg_get_pe_it_enum,
   helper_ramcfg_get_irq_handler,
   helper_ramcfg_parse_nvic_context,
   helper_ramcfg_get_lut_table,

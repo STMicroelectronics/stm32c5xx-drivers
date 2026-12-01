@@ -111,6 +111,11 @@
                       "message": "FreeRTOS must be enabled before selecting 'HAL OS FreeRTOS'."
                     }
                   ]
+                },
+                {
+                  "title": "HAL OS template",
+                  "const": "HAL OS template",
+                  "description": "Use the HAL OS template. Files are copied in the user application and can be modified."
                 }
               ],
               "variables": [
@@ -244,7 +249,7 @@
           "type": "boolean",
           "title": "Used only",
           "description": "Display only the components configured in the project.",
-          "default": true
+          "default": false
         },
         "adc_feature": {
           "actions": [
@@ -1192,12 +1197,12 @@
               "actions": [
                 {
                   "type": "disable",
-                  "condition": "$get('envVar.value', 'FLASH_USE_ECC') == true",
+                  "condition": "$get('envVar.value', 'FLASH_USE_ECC') >= 1",
                   "message": "FLASH ECC is enabled in a FLASH SW instance"
                 },
                 {
                   "type": "set",
-                  "condition": "$get('envVar.value', 'FLASH_USE_ECC') == true",
+                  "condition": "$get('envVar.value', 'FLASH_USE_ECC') >= 1",
                   "attributes": {
                     "const": true
                   }
@@ -1218,12 +1223,12 @@
               "actions": [
                 {
                   "type": "disable",
-                  "condition": "$get('envVar.value', 'FLASH_USE_PROGRAM_BY_ADDR') == true",
+                  "condition": "$get('envVar.value', 'FLASH_USE_PROGRAM_BY_ADDR') >= 1",
                   "message": "FLASH programming by address is enabled in a FLASH SW instance"
                 },
                 {
                   "type": "set",
-                  "condition": "$get('envVar.value', 'FLASH_USE_PROGRAM_BY_ADDR') == true",
+                  "condition": "$get('envVar.value', 'FLASH_USE_PROGRAM_BY_ADDR') >= 1",
                   "attributes": {
                     "const": true
                   }
@@ -1632,6 +1637,15 @@
                   "const": "HAL_IWDG_TIME_UNIT_S"
                 }
               ],
+              "actions": [
+                {
+                  "type": "set",
+                  "condition": "$get('envVar.value', 'IWDG_TIME_UNIT') !== null",
+                  "computed": {
+                    "const": "$get('envVar.value', 'IWDG_TIME_UNIT')== 'microseconds' ? 'HAL_IWDG_TIME_UNIT_US' : ($get('envVar.value', 'IWDG_TIME_UNIT')== 'milliseconds' ? 'HAL_IWDG_TIME_UNIT_MS' : 'HAL_IWDG_TIME_UNIT_S')"
+                  }
+                }
+              ],
               "default": "HAL_IWDG_TIME_UNIT_MS",
               "title": "Use HAL IWDG time unit"
             },
@@ -1863,6 +1877,46 @@
             }
           }
         },
+        "play_feature": {
+          "actions": [
+            {
+              "type": "include",
+              "condition": "!$used_components || $get('swproject.hasComponent', 'STMicroelectronics::Device:STM32CubeMX2 Config:PLAY') == true"
+            }
+          ],
+          "title": "HAL PLAY",
+          "type": "object",
+          "properties": {
+            "use_register_callback": {
+              "type": "boolean",
+              "description": "Enable register callback in the HAL PLAY.",
+              "default": false,
+              "title": "Use register callback"
+            },
+            "user_data": {
+              "type": "boolean",
+              "description": "Enable the user data function in the HAL PLAY.",
+              "default": false,
+              "title": "User data"
+            },
+            "clk_enable_model": {
+              "type": "string",
+              "description": "Enable the gating of the peripheral clock in the HAL_PLAY_Init.",
+              "oneOf": [
+                {
+                  "title": "HAL_CLK_ENABLE_NO",
+                  "const": "HAL_CLK_ENABLE_NO"
+                },
+                {
+                  "title": "HAL_CLK_ENABLE_PERIPH_ONLY",
+                  "const": "HAL_CLK_ENABLE_PERIPH_ONLY"
+                }
+              ],
+              "default": "HAL_CLK_ENABLE_NO",
+              "title": "Clock enable model"
+            }
+          }
+        },
         "rcc_feature": {
           "actions": [
             {
@@ -2024,6 +2078,21 @@
           "title": "HAL SMBUS",
           "type": "object",
           "properties": {
+            "use_hal_smbus_dma": {
+              "type": "boolean",
+              "title": "DMA code in HAL SMBUS",
+              "description": "Enable/Disable DMA code in HAL SMBUS (USE_HAL_SMBUS_DMA).",
+              "actions": [
+                {
+                  "type": "set",
+                  "condition": "$get('dma.isAnyDmaResourceAllocated', 'STMicroelectronics::Device:STM32CubeMX2 Config:SMBUS') == true",
+                  "attributes": {
+                    "const": true
+                  }
+                }
+              ],
+              "default": false
+            },
             "use_register_callback": {
               "type": "boolean",
               "description": "Enable register callback in the HAL SMBUS.",
@@ -2035,6 +2104,12 @@
               "description": "Enable the user data function in the HAL SMBUS.",
               "default": false,
               "title": "User data"
+            },
+            "use_master_alert_callback": {
+              "type": "boolean",
+              "description": "Enable the master alert callback in the HAL SMBUS.",
+              "default": false,
+              "title": "Master alert callback"
             },
             "clk_enable_model": {
               "type": "string",
@@ -2399,6 +2474,15 @@
                   "const": "HAL_WWDG_TIME_UNIT_S"
                 }
               ],
+              "actions": [
+                {
+                  "type": "set",
+                  "condition": "$get('envVar.value', 'WWDG_TIME_UNIT') !== null",
+                  "computed": {
+                    "const": "$get('envVar.value', 'WWDG_TIME_UNIT')== 'microseconds' ? 'HAL_WWDG_TIME_UNIT_US' : ($get('envVar.value', 'WWDG_TIME_UNIT')== 'milliseconds' ? 'HAL_WWDG_TIME_UNIT_MS' : 'HAL_WWDG_TIME_UNIT_S')"
+                  }
+                }
+              ],
               "default": "HAL_WWDG_TIME_UNIT_MS",
               "title": "Use HAL WWDG time unit"
             },
@@ -2482,7 +2566,7 @@
             "use_hal_xspi_hyperbus": {
               "type": "boolean",
               "title": "Use HYPERBUS protocol",
-              "description": "Hyperbus for XSPI peripheral configuration, this parameter is automatically synchronized with XSPI (USE_HAL_XSPI_HYPERBUS).",
+              "description": "Hyperbus parameter for XSPI peripheral configuration, auto-synchronized with XSPI.",
               "default": false,
               "actions": [
                 {

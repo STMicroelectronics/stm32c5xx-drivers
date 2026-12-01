@@ -15,6 +15,8 @@
   ******************************************************************************
   ~--}}
 {{#helper_common_beautifier}}
+{{assign "codegen_ctxt" (helper_common_get_codegen_context 'USB' (get '') @root.EnvVarAPI @root.peripheralsResourceManagerAPI @root.SWConfigurationAPI)~}}
+{{log "USB template codegen_ctxt:" @root.codegen_ctxt~}}
 {{#if (eq @root.strategy "HW")}}
   {{~assign "strategy" 'HW'~}}
   {{~assign 'parent_resource' (get 'peripheral')~}}
@@ -72,6 +74,11 @@ extern "C" {
   {{#each @root.sw_instance_ids}}
     {{~assign 'usb_ctxt' (@root.SWConfigurationAPI.getSwInstanceConfiguration this)~}}
     {{~assign 'usb_mode' @root.usb_ctxt.info.usb_mode~}}
+    {{#if (eq @root.usb_mode 'PCD')}}
+      {{~assign "child_name" 'DEVICE'~}}
+    {{else if (eq @root.usb_mode 'HCD')}}
+      {{~assign "child_name" 'HOST'~}}
+    {{/if}}
     {{~assign 'mode' (lowercase @root.current_resource)~}}
     {{~assign 'fct_name' (helper_common_get_generated_function_name @root.parent_resource  'HAL' undefined @root.mode)~}}    
 /******************************************************************************/
@@ -95,7 +102,11 @@ void {{@root.fct_name}}_deinit(void);
   */
 hal_{{lowercase @root.usb_mode}}_handle_t *{{@root.fct_name}}_gethandle(void);
 
-{{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.old_resource_name type='prototype'}} 
+{{#if @root.usb_ctxt.basic.sof_state}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype'}}
+{{/if}}
+
+{{> GPIO_HAL fct='gpio_exti_gethandle' resource=(concat @root.parent_resource '.' @root.child_name) type='prototype'}} 
 
 {{/each}}
 {{/each}}

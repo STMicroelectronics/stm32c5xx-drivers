@@ -21,36 +21,44 @@
   * - generate_backup_domain_reset
 ~}}
 
-
 {{~#if (eq fct 'include_rcc')}}
-{{!     Generate the mx_rcc.h include inside mx_pppi.h ~}}
+{{!     Generate the mx_rcc.h include inside mx_pppi.h                  ~}}
+{{!     Code is only generated in the controlled by peripheral mode AND ~}}
+{{!     if the current resource has a clock configuration to do         ~}}
 {{!> RCC fct='include_rcc'~}}
   {{~assign 'rcc_ctx' (helper_rcc_get_rcc_context) ~}}
-  {{#if (helper_rcc_has_kernel_clock_mux hw_resource)}}
+  {{#if (helper_rcc_is_clock_config_needed @root.current_resource)}}
     {{#if (helper_rcc_is_controlled_by_periph @root.rcc_ctx)}}
 #include "mx_rcc.h"
     {{/if}}
   {{/if~}}
 
 {{~else if (eq fct 'generate_kernel_clock')}}
-{{!     Generate the set kernel clock source function for a given peripheral, in all modes~}}
+{{!     Partial called from PPP to generate clock configuration in all modes                                        ~}}
+{{!     Generate the set kernel clock source function for a given peripheral, in all modes                          ~}}
+{{!     - In controlled by peripheral mode, the mx_rcc_ppp_config function is generated if a clock configuration is ~}}
+{{!     needed (clock activation, kernel clock source setting and related clock settings)                           ~}}
+{{!     - In other modes, the kernel clock source configuration and related clock settings code is generated        ~}}
 {{!> RCC fct='generate_kernel_clock' hw_resource=@root.current_resource~}}
   {{~assign 'rcc_ctx' (helper_rcc_get_rcc_context) ~}}
   {{#if (helper_rcc_is_controlled_by_periph @root.rcc_ctx)}}
+    {{#if (helper_rcc_is_clock_config_needed hw_resource)}}
   if (mx_rcc_{{lowercase hw_resource}}_clock_config() != SYSTEM_OK)
   {
-    {{#if (helper_rcc_is_instantiable_periph hw_resource)}}
+      {{#if (helper_rcc_is_instantiable_periph hw_resource)}}
     return NULL;
-    {{else}}
+      {{else}}
     return SYSTEM_PERIPHERAL_ERROR;
-    {{/if}}
+      {{/if}}
   }
+    {{/if}}
   {{else}}
 {{>RCC fct='generate_kernel_clock_with_return'}}
   {{/if~}}
 
 {{~else if (eq fct 'generate_kernel_clock_with_return')}}
-{{!     Generate the code to set kernel clock source function for a given peripheral . A special return can be specified ~}}
+{{!     Generate the code to set kernel clock source and related clock settings for a given peripheral .      ~}}
+{{!     The return value can be specified                                                                     ~}}
 {{!> RCC fct='generate_kernel_clock_controlled' hw_resource=@root.current_resource return='SYSTEM_CLOCK_ERROR'~}}
   {{~log "RCC_partial generate_kernel_clock_with_return: hw_resource =" hw_resource ", return =" return~}}
   {{#if (helper_rcc_has_kernel_clock_mux hw_resource)}}
@@ -78,13 +86,31 @@
     {{/if}}
   {{/if~}}
 
-  {{! DACSH generation if needed ~}}
+  {{! For Crypto resources, generate RNG clock source setting generation ~}}
+  {{#if (or (eq hw_resource 'SAES') (eq hw_resource 'PKA') (eq hw_resource 'CCB'))}}
+{{>RCC fct='generate_kernel_clock_with_return' hw_resource='RNG'}}
+  {{/if~}}
+
+  {{! Extra clock configuration is required for some specific PPP ~}}
+{{>RCC fct='generate_extra_clock_configuration' hw_resource=hw_resource return=return~}}
+
+{{~else if (eq fct 'generate_extra_clock_configuration')}}
+{{!     Generate the code to set extra clock configuration for specific  peripheral .                           ~}}
+{{!     The return value can be specified                                                                       ~}}
+{{!> RCC fct='generate_extra_clock_configuration' hw_resource=@root.current_resource return='SYSTEM_CLOCK_ERROR'~}}
+
+  {{! DAC : DACSH generation ~}}
   {{#if (helper_rcc_is_dacsh_needed hw_resource)}}
     {{~assign 'dac_sh_clock' (helper_rcc_get_dac_sh_clock hw_resource)~}}
+    {{~assign 'c5_feature_group' (helper_rcc_detect_feature_group)~}}
 
     {{#unless (eq @root.dac_sh_clock '')}}
       {{#if (eq @root.current_layer 'HAL')}}
+        {{#if (eq @root.c5_feature_group "GROUP1")}}
   if (HAL_RCC_{{hw_resource}}_SetSampleHoldClkSource(HAL_RCC_{{hw_resource}}_SH_CLK_SRC_{{@root.dac_sh_clock}}) != HAL_OK)
+        {{else}}
+  if (HAL_RCC_DAC12_SetSampleHoldClkSource(HAL_RCC_DAC12_SH_CLK_SRC_{{@root.dac_sh_clock}}) != HAL_OK)
+        {{/if}}
   {
         {{#if return}}
     return {{return}};
@@ -94,8 +120,11 @@
   }
 
       {{else}}
+        {{#if (eq @root.c5_feature_group "GROUP1")}}
   {{helper_common_gen_ll_code 'LL_RCC_SetDACSHClockSource' (concat 'LL_RCC_DAC1SH_CLKSOURCE_' @root.dac_sh_clock)}}
-
+        {{else}}
+  {{helper_common_gen_ll_code 'LL_RCC_SetDACSHClockSource' (concat 'LL_RCC_DAC12SH_CLKSOURCE_' @root.dac_sh_clock)}}
+        {{/if}}
       {{/if}}
     {{/unless}}
   {{/if}}
@@ -129,11 +158,11 @@
         {{#if (eq @root.current_layer 'HAL')}}
   if (HAL_RCC_ETH1PTP_SetKernelClkSource(HAL_RCC_ETH1PTP_CLK_SRC_{{@root.eth1_ptp_clock}}) != HAL_OK)
   {
-        {{#if return}}
+          {{#if return}}
     return {{return}};
-        {{else}}
+          {{else}}
     return NULL;
-        {{/if}}
+          {{/if}}
   }
 
         {{else}}
@@ -144,22 +173,18 @@
     {{/if}}
   {{/if~}}
 
-  {{! If resource is SAES or PKA, RNG clock source setting generation ~}}
-  {{#if (or (eq hw_resource 'SAES') (eq hw_resource 'PKA') (eq hw_resource 'CCB'))}}
-{{>RCC fct='generate_kernel_clock_with_return' hw_resource='RNG'}}
-  {{/if~}}
-
-
 {{~else if (eq fct 'kernel_clock_deinit')}}
 {{!     Generate the kernel clock deinit for a resource ~}}
 {{!> RCC fct='kernel_clock_deinit' hw_resource=@root.current_resource~}}
 
   {{~log "RCC_partial kernel_clock_deinit: hw_resource=" hw_resource~}}
-    {{~assign 'rcc_ctx' (helper_rcc_get_rcc_context) ~}}
-    {{#if (helper_rcc_is_controlled_by_periph @root.rcc_ctx)}}
+  {{~assign 'rcc_ctx' (helper_rcc_get_rcc_context) ~}}
+  {{#if (helper_rcc_is_controlled_by_periph @root.rcc_ctx)}}
+    {{#if (helper_rcc_is_clock_config_needed @root.current_resource)}}
   (void)mx_rcc_{{lowercase hw_resource}}_clock_deactivate();
 
     {{/if}}
+  {{/if}}
 
 {{~else if (eq fct 'generate_peripheral_clock_activation')}}
 {{!     Generate the bus clock activation function for a given peripheral~}}
@@ -259,7 +284,7 @@
   LL_APB2_GRP1_ForceReset(LL_APB2_GRP1_PERIPH_PLAY1GLOBAL);
   LL_APB2_GRP1_ReleaseReset(LL_APB2_GRP1_PERIPH_PLAY1GLOBAL);
       {{else}}
-      {{~assign "periph_bus" (helper_rcc_get_bus_group hw_resource)}}
+        {{~assign "periph_bus" (helper_rcc_get_bus_group hw_resource)}}
   LL_{{@root.periph_bus}}_ForceReset(LL_{{@root.periph_bus}}_PERIPH_{{helper_rcc_remap_hw_resource hw_resource}});
   LL_{{@root.periph_bus}}_ReleaseReset(LL_{{@root.periph_bus}}_PERIPH_{{helper_rcc_remap_hw_resource hw_resource}});
       {{/if}}
@@ -290,11 +315,12 @@
 #warning "Configure a LSE source in CubeMx RCC panel"
 
   {{else}}
+    {{~assign 'IT' (includes @root.system_config.interrupts 'lse')}}
     {{~#if (eq @root.current_layer 'HAL')}}
       {{~#if wp_disable}}
 {{>PWR_HAL fct='generate_write_protection_disable'}}
       {{/if}}
-  if (HAL_RCC_LSE_Enable(HAL_RCC_LSE_{{@root.rcc_ctx.basic.lse.state}}, HAL_RCC_LSE_DRIVE_{{@root.rcc_ctx.basic.lse.drive_capability}}) != HAL_OK)
+  if (HAL_RCC_LSE_Enable{{#if @root.IT}}_IT{{/if}}(HAL_RCC_LSE_{{@root.rcc_ctx.basic.lse.state}}, HAL_RCC_LSE_DRIVE_{{@root.rcc_ctx.basic.lse.drive_capability}}) != HAL_OK)
   {
   {{>PWR_HAL fct='generate_write_protection_enable'}}
     return SYSTEM_CLOCK_ERROR;
@@ -308,6 +334,9 @@
       {{/if}}
 
     {{~else}}
+      {{#if @root.IT}}
+  LL_RCC_EnableIT(LL_RCC_IT_LSERDY);
+      {{/if}}
       {{~#if wp_disable}}
 {{>PWR_LL fct='generate_write_protection_disable'}}
       {{/if}}
@@ -318,9 +347,11 @@
       {{/if}}
   {{helper_common_gen_ll_code "LL_RCC_LSE_SetDriveCapability" (concat 'LL_RCC_LSEDRIVE_' @root.rcc_ctx.basic.lse.drive_capability)}}
   LL_RCC_LSE_Enable();
-  while(LL_RCC_LSE_IsReady() != 1U)
-  {
-  }
+      {{#if (not @root.IT)}}
+{{> SYSTEM fct='system_timeout_loop' timing='LSE_STARTUP_TIMEOUT' return_if_failed='SYSTEM_CLOCK_ERROR'}}
+  while(LL_RCC_LSE_IsReady() != 1U);
+
+      {{/if}}
       {{#if css}}
   LL_RCC_LSE_EnableCSS();
       {{/if}}
@@ -377,7 +408,7 @@
       {{~assign 'hclk_needed' true ~}}
     {{~/if~}}
   {{~else~}}
-      {{~assign 'hclk_needed' true ~}}
+    {{~assign 'hclk_needed' true ~}}
   {{~/if~}}
 
   {{~#if @root.hclk_needed~}}
@@ -389,7 +420,7 @@
     {{~else if @root.system_config.clock_source.HSIDIV4~}}
       {{~assign 'freq_value' "(HSI_VALUE / 4U)" ~}}
     {{~else if @root.system_config.clock_source.HSE~}}
-    {{~assign 'freq_value' "HSE_VALUE" ~}}
+      {{~assign 'freq_value' "HSE_VALUE" ~}}
     {{~else if @root.system_config.clock_source.PSIS~}}
       {{~#if (eq @root.system_config.psi_config.source_to_enable 'LSE')~}}
         {{~#if (eq @root.system_config.psi_config.fy '100MHZ')~}}

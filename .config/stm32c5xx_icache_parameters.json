@@ -18,17 +18,17 @@
               "description": "Labels allow to create aliases inside mx_hal_def.h file like '<label>_init', '<label>_deinit' and '<label>_gethandle'. These aliases can be used on application side.",
               "items": {
                 "type": "string",
+                "minLength": 0,
+                "maxLength": 32,
+                "unique": "project",
+                "default": "",
                 "actions": [
                   {
                     "type": "error",
                     "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
                     "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
                   }
-                ],
-                "minLength": 0,
-                "maxLength": 32,
-                "unique": "project",
-                "default": ""
+                ]
               }
             },
             "layer": {
@@ -62,7 +62,7 @@
                 {
                   "type": "warning",
                   "condition": "$info.init_type != 'called'",
-                  "message": "ICACHE is not called automatically at startup"
+                  "message": "The tool will not call ICACHE initialization automatically at startup. Call the generated initialization function from your application."
                 }
               ],
               "oneOf": [
@@ -100,15 +100,17 @@
             "associativity_mode": {
               "title": "Associativity mode",
               "type": "string",
-              "description": "The associativity mode is a compromise solution in which the cache lines are divided into sets, and the middle bits of its address determine which set a block will be stored in: within each set the cache remains fully associative.\nThe associativity mode can be set to 1-way for applications needing very-low-power consumption profile.",
+              "description": "Choose whether each cache line uses one or two storage paths, called ways. One way prioritizes lower power consumption; two ways prioritize cache performance.",
               "oneOf": [
                 {
                   "title": "1-way",
-                  "const": "1WAY"
+                  "const": "1WAY",
+                  "description": "Use one storage path to reduce power consumption."
                 },
                 {
-                  "title": "2-ways",
-                  "const": "2WAYS"
+                  "title": "2-way",
+                  "const": "2WAYS",
+                  "description": "Use two storage paths to improve cache performance."
                 }
               ],
               "default": "2WAYS"
@@ -120,7 +122,8 @@
           "type": "object",
           "properties": {
             "remap_regions": {
-              "title": "Memory address remap",
+              "title": "Memory address remapping",
+              "description": "Map a code alias address range to a destination external physical address.",
               "type": "array",
               "source": "Array.from({ length: ($resource.features.Region)}, (_, i) => ({ id: ('REGION_' + i ) }))",
               "itemId": "id",
@@ -134,59 +137,59 @@
                     "default": false
                   },
                   "size": {
-                    "title": "Size",
+                    "title": "Size in megabytes",
                     "type": "integer",
-                    "description": "Value of the memory region size.",
+                    "description": "Choose the region size from 2 to 128 megabytes. The size must be a power-of-two multiple of 2 megabytes.",
                     "actions": [
                       {
                         "type": "enable",
                         "condition": "$item.use_region",
-                        "message": "Enable remap region."
+                        "message": "Enable this region before setting its size."
                       }
                     ],
                     "oneOf": [
                       {
-                        "title": "2 MB",
+                        "title": "2",
                         "const": 2
                       },
                       {
-                        "title": "4 MB",
+                        "title": "4",
                         "const": 4
                       },
                       {
-                        "title": "8 MB",
+                        "title": "8",
                         "const": 8
                       },
                       {
-                        "title": "16 MB",
+                        "title": "16",
                         "const": 16
                       },
                       {
-                        "title": "32 MB",
+                        "title": "32",
                         "const": 32
                       },
                       {
-                        "title": "64 MB",
+                        "title": "64",
                         "const": 64
                       },
                       {
-                        "title": "128 MB",
+                        "title": "128",
                         "const": 128
                       }
                     ],
                     "default": 2
                   },
                   "base_address": {
-                    "title": "Base address",
+                    "title": "Code alias base address",
                     "type": "integer",
                     "actions": [
                       {
                         "type": "enable",
                         "condition": "$item.use_region",
-                        "message": "Enable remap region."
+                        "message": "Enable this region before setting its code alias base address."
                       }
                     ],
-                    "description": "Base address must be between 0x0 and 0x1FE00000.",
+                    "description": "Set the code alias base address in hexadecimal, from 0x00000000 through 0x1FE00000. This address identifies the code region that ICACHE remaps.",
                     "minimum": 0,
                     "maximum": 534773760,
                     "display_format": [
@@ -195,16 +198,16 @@
                     "default": 0
                   },
                   "remap_address": {
-                    "title": "Remap address",
+                    "title": "External physical remap address",
                     "type": "integer",
                     "actions": [
                       {
                         "type": "enable",
                         "condition": "$item.use_region",
-                        "message": "Enable remap region."
+                        "message": "Enable this region before setting its external physical address."
                       }
                     ],
-                    "description": "Remap address must be between 0x0 and 0xFFE00000.",
+                    "description": "Set the external physical remap address in hexadecimal, from 0x00000000 through 0xFFE00000. ICACHE replaces the matching code alias address with this address when it remaps a request.",
                     "minimum": 0,
                     "maximum": 4292870144,
                     "display_format": [
@@ -214,35 +217,36 @@
                   },
                   "master_port": {
                     "title": "Master port",
+                    "description": "Select the path that carries cache requests between the cache and memory. Master 1 uses the primary bus. On devices with two ports, Master 2 uses the secondary bus.",
                     "type": "integer",
                     "actions": [
                       {
                         "type": "enable",
                         "condition": "$item.use_region && ($resource.features.SMaster !== 0)",
-                        "message": "Enable remap region; requires multiple master ports."
+                        "message": "Enable this region first. Master 2 is available only on devices that support two master ports."
                       },
                       {
                         "type": "set",
                         "condition": "$resource.features.SMaster === 0",
                         "attributes": {
-                          "description": "One AHB master port: master1 port (outputs to Fast bus of main AHB bus matrix)."
+                          "description": "This device supports only Master 1, which sends cache requests through the primary bus."
                         }
                       },
                       {
                         "type": "set",
                         "condition": "$resource.features.SMaster !== 0",
                         "attributes": {
-                          "description": "Two AHB Master ports: master1 and master2 ports (outputs to Fast and Slow buses of main AHB bus matrix, respectively)."
+                          "description": "This device supports two master ports. Master 1 uses the primary bus, and Master 2 uses the secondary bus."
                         }
                       }
                     ],
                     "oneOf": [
                       {
-                        "title": "Master1 port",
+                        "title": "Master 1 port",
                         "const": 1
                       },
                       {
-                        "title": "Master2 port",
+                        "title": "Master 2 port",
                         "const": 2,
                         "actions": [
                           {
@@ -255,24 +259,26 @@
                     "default": 1
                   },
                   "output_burst": {
-                    "title": "Output burst",
+                    "title": "Read burst type",
                     "type": "string",
+                    "description": "Choose how ICACHE reads consecutive data through the Advanced High-Performance Bus (AHB), which transfers data between the cache and memory. Increment continues at the next address after each transfer. Wrap returns to the beginning of the fixed-size cache line after reaching its end.",
                     "actions": [
                       {
                         "type": "enable",
                         "condition": "$item.use_region",
-                        "message": "Enable remap region."
+                        "message": "Enable this region before selecting a read burst type."
                       }
                     ],
-                    "description": "This is the output burst type for cache master port read accesses.\nPossibility to configure burst type of AHB memory transaction for remapped remap_regions: INCRw or WRAPw (size w aligned on cache line size).",
                     "oneOf": [
                       {
                         "title": "Wrap",
+                        "description": "Return to the beginning of the fixed-size cache line after reaching its end.",
                         "const": "WRAP"
                       },
                       {
-                        "title": "Incr",
-                        "const": "INCR"
+                        "title": "Increment",
+                        "const": "INCR",
+                        "description": "Continue at the next address after each data transfer."
                       }
                     ],
                     "default": "WRAP"
@@ -282,18 +288,19 @@
             },
             "monitors": {
               "title": "Monitors",
+              "description": "Count instruction-cache read requests that find the requested data and requests that do not.",
               "type": "object",
               "properties": {
                 "hit_monitor": {
-                  "title": "Hit monitor",
+                  "title": "Cache hit monitor",
                   "type": "boolean",
-                  "description": "The 32-bit hit monitor counts the cacheable AHB-transactions on the slave cache port that hit the ICACHE content.",
+                  "description": "Count Advanced High-Performance Bus (AHB) read requests whose data is found in the instruction cache (ICACHE).",
                   "default": false
                 },
                 "miss_monitor": {
-                  "title": "Miss monitor",
+                  "title": "Cache miss monitor",
                   "type": "boolean",
-                  "description": "The 16-bit miss monitor counts the cacheable AHB-transactions on the slave cache port that miss the ICACHE content.",
+                  "description": "Count Advanced High-Performance Bus (AHB) read requests whose data is not found in the instruction cache (ICACHE).",
                   "default": false
                 }
               }
@@ -310,11 +317,13 @@
               "properties": {
                 "enable_interruption": {
                   "title": "Interrupt",
+                  "description": "Allow the instruction cache (ICACHE) to send an interrupt request to the processor.",
                   "type": "boolean",
                   "default": false
                 },
                 "irq_handler_generation": {
-                  "title": "IRQ Handler generation",
+                  "title": "IRQ handler generation",
+                  "description": "Generate the code that runs when an instruction-cache interrupt request (IRQ) occurs.",
                   "type": "boolean",
                   "default": true,
                   "actions": [
@@ -325,20 +334,20 @@
                   ]
                 },
                 "chose_error_interrupt": {
-                  "title": "ICACHE interrupts enabled at startup",
+                  "title": "ICACHE interrupts at startup",
                   "type": "object",
-                  "description": "Select which ICACHE interrupts are enabled at startup.",
+                  "description": "Select the instruction cache (ICACHE) interrupts that the tool enables when the peripheral starts.",
                   "properties": {
                     "cache_error": {
                       "title": "Cache error",
                       "type": "boolean",
-                      "description": "Enable interrupt when a cache error occurs.",
+                      "description": "Notify the processor when the instruction cache (ICACHE) detects an error.",
                       "default": false,
                       "actions": [
                         {
                           "type": "enable",
                           "condition": "($system.nvic.enable_interruption)",
-                          "message": "Enable NVIC interrupt."
+                          "message": "Enable the ICACHE interrupt first."
                         },
                         {
                           "type": "set",
@@ -354,6 +363,7 @@
                 "irq_config1": {
                   "title": "IRQ line priority",
                   "type": "object",
+                  "description": "Choose which pending interrupt the Nested Vectored Interrupt Controller handles first.",
                   "objectType": "need.interrupt.lines",
                   "variables": [
                     {

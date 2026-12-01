@@ -37,6 +37,7 @@
 {{~assign 'lut_table'   (helper_rcc_get_lut_table)~}}
 {{~helper_common_initialize_ll_code @root.optim_enable @root.lut_table "undefined"~}}
 {{~assign 'MCU' @root.SWProjectAPI.getMCU ~}}
+{{~assign 'only_ll' (helper_common_check_if_only_ll @root.EnvVarAPI)~}}
 {{helper_breakpoint 10 @root}}
 /**
   ******************************************************************************
@@ -82,7 +83,9 @@ static mx_rcc_status_t RCC_Status;
 {{/unless~}}
 
 {{#if (eq @root.current_layer 'HAL')}}
-{{> GPIO_HAL fct='gpio_exti_get_variables' resource=@root.current_resource~}}
+{{>GPIO_HAL fct='gpio_exti_get_variables' resource=@root.current_resource~}}
+{{else}}
+{{>SYSTEM fct='system_timeout_variable'}}
 {{/if}}
 /* Private functions prototype------------------------------------------------*/
 
@@ -134,13 +137,14 @@ system_status_t {{@root.rcc_root_fct_name}}_init(void)
   {{/if~}}
 {{/with}}
 
-{{>RCC_LOCAL fct='generate_set_prescaler'}}
-{{>RCC_LOCAL fct='generate_set_system_clock_full'}}
+{{>RCC_LOCAL fct='generate_set_system_clock_sequence'}}
 {{>RCC_LOCAL fct='generate_init_systick'}}
 {{>RCC_LOCAL fct='generate_update_core_clock'}}
 {{>RCC_LOCAL fct='generate_config_clock_outputs'}}
 {{>RCC_LOCAL fct='generate_enable_css'}}
+{{>RCC_LOCAL fct='generate_configure_nvic'}}
 {{>RCC_LOCAL fct='generate_enable_in_stop_mode'}}
+{{>RCC_LOCAL fct='generate_low_power_features'}}
   return SYSTEM_OK;
 }
 
@@ -174,7 +178,7 @@ void {{@root.rcc_root_fct_name}}_deinit(void)
 
   LL_RCC_WRITE_REG(AHB1ENR, RCC_AHB1ENR_Rst);
   LL_RCC_WRITE_REG(AHB2ENR, RCC_AHB2ENR_Rst);
-    {{#if (includes bus_list "AHB4")}}
+    {{#if (includes @root.bus_list "AHB4")}}
   LL_RCC_WRITE_REG(AHB4ENR, RCC_AHB4ENR_Rst);
     {{/if}}
 
@@ -185,7 +189,7 @@ void {{@root.rcc_root_fct_name}}_deinit(void)
 
   LL_RCC_WRITE_REG(AHB1LPENR, RCC_AHB1LPENR_Rst);
   LL_RCC_WRITE_REG(AHB2LPENR, RCC_AHB2LPENR_Rst);
-    {{#if (includes bus_list "AHB4")}}
+    {{#if (includes @root.bus_list "AHB4")}}
   LL_RCC_WRITE_REG(AHB4LPENR, RCC_AHB4LPENR_Rst);
     {{/if}}
 
@@ -203,13 +207,13 @@ void {{@root.rcc_root_fct_name}}_deinit(void)
   {{/if}}
 
   /* Reset System clock */
-{{#if (eq @root.c5_feature_group "GROUP2")}}
-{{>RCC_LOCAL fct='generate_enable_hsidiv4'}}
-{{else}}
-{{>RCC_LOCAL fct='generate_enable_hsidiv3'}}
-{{/if}}
+  {{#if (eq @root.c5_feature_group "GROUP2")}}
+{{>RCC_LOCAL fct='generate_enable_hsidiv4' return=''}}
+  {{else}}
+{{>RCC_LOCAL fct='generate_enable_hsidiv3' return=''}}
+  {{/if}}
 
-{{>RCC_LOCAL fct='generate_set_system_clock' default=true }}
+{{>RCC_LOCAL fct='generate_set_system_clock' default=true return=''}}
 
   /* Reset all bus dividers */
   LL_RCC_ConfigBusClock((uint32_t)LL_RCC_HCLK_PRESCALER_1 | (uint32_t)LL_RCC_APB1_PRESCALER_1 |
@@ -247,15 +251,15 @@ void {{@root.rcc_root_fct_name}}_deinit(void)
   {{/if}}
 
   /* Clear RCC flags */
-{{#if (eq @root.c5_feature_group "GROUP2")}}
+  {{#if (eq @root.c5_feature_group "GROUP2")}}
   LL_RCC_ClearFlag(LL_RCC_IT_LSIRDY | LL_RCC_IT_LSERDY | LL_RCC_IT_HSIRDY | LL_RCC_IT_HSIDIV4RDY | \
                    LL_RCC_IT_HSIKRDY | LL_RCC_IT_PSIRDY | LL_RCC_IT_PSIDIV4RDY | LL_RCC_IT_PSIKRDY | \
                    LL_RCC_IT_HSERDY | LL_RCC_IT_HSECSS | LL_RCC_IT_LSECSS);
-{{else}}
+  {{else}}
   LL_RCC_ClearFlag(LL_RCC_IT_LSIRDY | LL_RCC_IT_LSERDY | LL_RCC_IT_HSIRDY | LL_RCC_IT_HSIDIV3RDY | \
                    LL_RCC_IT_HSIKRDY | LL_RCC_IT_PSIRDY | LL_RCC_IT_PSIDIV3RDY | LL_RCC_IT_PSIKRDY | \
                    LL_RCC_IT_HSERDY | LL_RCC_IT_HSECSS | LL_RCC_IT_LSECSS);
-{{/if}}
+  {{/if}}
 
   LL_RCC_ForceClearResetFlags();
   LL_RCC_ReleaseClearResetFlags();
@@ -263,22 +267,24 @@ void {{@root.rcc_root_fct_name}}_deinit(void)
   {{~assign 'do_rcc_ll_optim' @root.optim_enable~}}{{! LL optimization for RCC is restored ~}}
 {{/if~}}
 }
+
+{{#if (eq @root.current_layer 'HAL')}}
+{{>GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.rcc_root_fct_name type='implementation'}}
+{{else}}
+{{>GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.rcc_root_fct_name type='implementation'}}
+{{/if}}
+
 {{! **************************************************************************** }}
 {{! IRQ handler Generation                                                       }}
 {{! ****************************************************************************~}}
-{{~assign 'nvic_context' 'undefined'}}
-{{#if (eq @root.current_layer 'HAL')}}
-{{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context @root.rcc_ctx.system.nvic.css_interruption.needs @root.current_resource @root.rcc_ctx.system.nvic.irq_handler_generation)}}
-{{else}}
-{{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context @root.rcc_ctx.system.nvic.css_interruption.needs @root.current_resource false)}}
-{{/if}}
-{{> CORTEX fct='generate_irqhandler' type='implementation' component='RCC'}}
+{{>RCC_LOCAL fct='generate_enable_it_message'}}
+{{>CORTEX fct='generate_irqhandler' type='implementation' component='RCC'}}
 
 {{! **************************************************************************** }}
 {{! EXTI get handle Generation                                                   }}
 {{! ****************************************************************************~}}
 {{#if (eq @root.current_layer 'HAL')}}
-{{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
+{{>GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
 {{/if}}
 
 {{! **************************************************************************** }}
@@ -287,8 +293,9 @@ void {{@root.rcc_root_fct_name}}_deinit(void)
 {{~#if (helper_rcc_is_controlled_by_periph @root.rcc_ctx)~}}
 
   {{#each @root.all_resources}}
-    {{~assign "current_resource" this~}}
-    {{~assign "clock_config" (helper_rcc_get_one_perif_clock_config this)}}
+    {{#if (helper_rcc_is_clock_config_needed this)}}
+      {{~assign "current_resource" this~}}
+      {{~assign "clock_config" (helper_rcc_get_one_perif_clock_config this)}}
 /**
   * configure and enable clock for {{@root.current_resource}}
   */
@@ -308,6 +315,7 @@ system_status_t mx_rcc_{{lowercase @root.current_resource}}_clock_deactivate(voi
   return SYSTEM_OK;
 }
 
+    {{/if}}
   {{/each}}
 {{else}}
 
@@ -332,7 +340,7 @@ system_status_t mx_rcc_peripherals_clock_config(void)
 {{~#unless (helper_rcc_is_central @root.rcc_ctx)}}
 
   {{#each used_oscillators}}
-  {{~assign 'osc' (lowercase this)}}
+    {{~assign 'osc' (lowercase this)}}
 
 /**
   * configure and enable {{this}} oscillator
@@ -380,7 +388,7 @@ system_status_t mx_rcc_{{@root.osc}}_clock_deactivate(void)
 
   {{#if (gt (length psi_clock_outputs) 0)}}
 
-  {{! Generation of mx_rcc_psi_config and mx_rcc_psi_deactivate}}
+    {{! Generation of mx_rcc_psi_config and mx_rcc_psi_deactivate}}
 /**
   * Enable the PSI source reference and configure the PSI oscillator.
   */
@@ -423,4 +431,41 @@ system_status_t mx_rcc_psi_deactivate(void)
   {{/if}}
 
 {{/unless}}
+
+{{#if @root.rcc_ctx.runtime.crypto_reset}}
+
+/******************************************************************************/
+/* Runtime APIs                                                               */
+/******************************************************************************/
+
+  {{! Generate crypto reset function when at least one crypto IP (CCB/PKA/RNG/HASH/SAES) is active ~}}
+  {{~assign 'crypto_reset_info' (helper_rcc_get_active_crypto_ips @root.all_resources)~}}
+  {{#if @root.crypto_reset_info.has_crypto}}
+/**
+  * Disable then reset the active crypto peripherals
+  */
+void mx_rcc_crypto_reset(void)
+{
+    {{#each @root.crypto_reset_info.active_crypto_ips~}}
+      {{#if (eq @root.current_layer 'HAL')}}
+  HAL_RCC_{{helper_rcc_remap_hw_resource this}}_DisableClock();
+      {{else}}
+        {{~assign "periph_bus" (helper_rcc_get_bus_group this)}}
+  LL_{{@root.periph_bus}}_DisableClock(LL_{{@root.periph_bus}}_PERIPH_{{helper_rcc_remap_hw_resource this}});
+      {{/if}}
+    {{/each}}
+
+    {{#each @root.crypto_reset_info.active_crypto_ips~}}
+      {{#if (eq @root.current_layer 'HAL')}}
+  HAL_RCC_{{helper_rcc_remap_hw_resource this}}_Reset();
+      {{else}}
+        {{~assign "periph_bus" (helper_rcc_get_bus_group this)}}
+  LL_{{@root.periph_bus}}_ForceReset(LL_{{@root.periph_bus}}_PERIPH_{{helper_rcc_remap_hw_resource this}});
+  LL_{{@root.periph_bus}}_ReleaseReset(LL_{{@root.periph_bus}}_PERIPH_{{helper_rcc_remap_hw_resource this}});
+      {{/if}}
+    {{/each}}
+}
+
+  {{/if}}
+{{/if}}
 {{/helper_common_beautifier}}

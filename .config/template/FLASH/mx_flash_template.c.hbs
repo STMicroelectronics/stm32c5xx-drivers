@@ -65,7 +65,7 @@ Generation of initialization function used in HAL
 ~}}
   {{#with @root.flash_cxt}}
     {{#if (eq @root.current_layer 'HAL')}}
-hal_{{lowercase @root.current_resource}}_handle_t *{{@root.fct_name}}_init(void)
+hal_flash_handle_t *{{@root.fct_name}}_init(void)
 {
   if (HAL_FLASH_Init(&h{{@root.current_resource}}, HAL_{{uppercase @root.current_resource}}) != HAL_OK)
   {

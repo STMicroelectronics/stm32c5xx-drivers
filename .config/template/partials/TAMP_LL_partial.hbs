@@ -59,20 +59,30 @@ system_status_t {{@root.fct_name}}_init(void)
 {{#with tamper_global_config}}
 {{#with passive}}
 {{#if (eq @root.found_passive_tamper true)}}
-  LL_TAMP_SetConfig(LL_TAMP_PULL_UP_{{#if precharge}}ENABLE{{else}}DISABLE{{/if}},
-                    LL_TAMP_DURATION_{{#if precharge}}{{precharge_duration}}RTCCLK{{else}}1RTCCLK{{/if}},
-                    LL_TAMP_FILTER_{{#if passive_filter}}{{filter_type_activation}}SAMPLES{{else}}DISABLE{{/if}},
-                    LL_TAMP_SAMPLFREQDIV_{{sample_frequency_div}});
+{{#if precharge}}{{assign 'tamp_pull_up' 'LL_TAMP_PULL_UP_ENABLE'~}}{{else}}{{assign 'tamp_pull_up' 'LL_TAMP_PULL_UP_DISABLE'~}}{{/if}}
+{{#if precharge}}{{assign 'tamp_duration' (concat 'LL_TAMP_DURATION_' precharge_duration 'RTCCLK')~}}{{else}}{{assign 'tamp_duration' 'LL_TAMP_DURATION_1RTCCLK'~}}{{/if}}
+{{#if passive_filter}}{{assign 'tamp_filter' (concat 'LL_TAMP_FILTER_' filter_type_activation 'SAMPLES')~}}{{else}}{{assign 'tamp_filter' 'LL_TAMP_FILTER_DISABLE'}}{{/if}}
+{{assign 'tamp_sample_freq_div' (concat 'LL_TAMP_SAMPLFREQDIV_' sample_frequency_div)}}
+  {{helper_common_gen_ll_code 'LL_TAMP_SetConfig'
+                    @root.tamp_pull_up
+                    @root.tamp_duration
+                    @root.tamp_filter
+                    @root.tamp_sample_freq_div}}
 
 {{/if}}
 {{/with}}{{!passive~}}
 
 {{#with active}}
 {{#if (eq @root.found_active_tamper true)}}
-  LL_TAMP_ATAMP_SetConfig(LL_TAMP_ATAMP_FILTERING_{{#if active_filter}}ENABLE{{else}}DISABLE{{/if}},
-                          {{output_periode}},
-                          LL_TAMP_ATAMP_SHARING_{{#if output_shared}}ENABLE{{else}}DISABLE{{/if}},
-                          LL_TAMP_ATAMP_ASYNCPRES_RTCCLK{{#if (eq asynchronous_prescaler 1)}}{{else}}_{{asynchronous_prescaler}}{{/if}});
+{{#if active_filter}}{{assign 'atamp_filtering' 'LL_TAMP_ATAMP_FILTERING_ENABLE'~}}{{else}}{{assign 'atamp_filtering' 'LL_TAMP_ATAMP_FILTERING_DISABLE'~}}{{/if}}
+{{assign 'atamp_output_period' (concat output_periode 'U')~}}
+{{#if output_shared}}{{assign 'atamp_sharing' 'LL_TAMP_ATAMP_SHARING_ENABLE'~}}{{else}}{{assign 'atamp_sharing' 'LL_TAMP_ATAMP_SHARING_DISABLE'~}}{{/if}}
+{{#if (eq asynchronous_prescaler 1)}}{{assign 'atamp_async_pres' 'LL_TAMP_ATAMP_ASYNCPRES_RTCCLK'~}}{{else}}{{assign 'atamp_async_pres' (concat 'LL_TAMP_ATAMP_ASYNCPRES_RTCCLK_' asynchronous_prescaler)}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_TAMP_ATAMP_SetConfig'
+                          @root.atamp_filtering
+                          @root.atamp_output_period
+                          @root.atamp_sharing
+                          @root.atamp_async_pres}}
 
 {{/if}}
 {{/with}}{{!active~}}
@@ -89,7 +99,7 @@ system_status_t {{@root.fct_name}}_init(void)
 
 {{/if}}{{!Passive~}}
 {{#if (eq mode "Active")}}
-  LL_TAMP_SetConfigTampers({{#if tamper_label_name}}{{tamper_label_name}}{{else}}LL_{{helper_tamp_convert _foreignKey}}{{/if}}, 0, LL_TAMP_{{#if (eq erase 'ERASE')}}ERASE_ACTIVATE_ALL{{else}}NOERASE_TAMPER{{/if}}, 0);
+  LL_TAMP_SetConfigTampers({{#if tamper_label_name}}{{tamper_label_name}}{{else}}LL_{{helper_tamp_convert _foreignKey}}{{/if}}, 0U, LL_TAMP_{{#if (eq erase 'ERASE')}}ERASE_ACTIVATE_ALL{{else}}NOERASE_TAMPER{{/if}}, 0U);
 
 {{/if}}{{!Active~}}
 
@@ -144,7 +154,7 @@ system_status_t {{@root.fct_name}}_init(void)
 {{/with}}{{!additional~}}
 
 {{#if (and system.nvic.enable_interruption (eq system.nvic.enable_interruption true))}}
-  /* Enable the interruption for TAMP */
+  /* Enable the interrupt for TAMP */
 {{assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context system.nvic.irq_config.needs @root.current_resource false)~}}
 {{> CORTEX fct='init' layer=@root.current_layer needs=system.nvic.irq_config.needs}}
 
@@ -156,79 +166,10 @@ system_status_t {{@root.fct_name}}_init(void)
 void {{@root.fct_name}}_deinit(void)
 {
 {{#if (and system.nvic.enable_interruption (eq system.nvic.enable_interruption true))}}
-  /* Disable the interuption for TAMP */
+  /* Disable the interrupt for TAMP */
 {{> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.irq_config.needs}}
 {{/if}}
 }
-{{#with security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-   * Full access security path:
-   * Configure RTC resources security/privilege attributes
-   */
-
- {{> PWR_LL fct='generate_write_protection_disable'}}
-
- {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
- {{/RCC}}
-
-
-{{#with security}}
-{{assign "access_levels_all_states" (helper_tamp_attribute_all_states access_levels)}}
-{{#unless  @root.access_levels_all_states.allNegative}}
-{{#if @root.access_levels_all_states.allPositive}}
-  /* Configure security attributes for TAMP peripheral */
-  LL_TAMP_SetSecAttr(LL_TAMP_SEC_ITEM_TAMPSEC | LL_TAMP_SEC_ITEM_CNT1SEC, LL_TAMP_ATTR_SEC);
-{{else}}
-{{assign "security_items" (helper_tamp_get_attribute_items @root.current_layer 'SEC' access_levels)}}
-{{#unless (eq security_items '')}}
-  /* Configure security attributes for TAMP peripheral */
-  LL_TAMP_SetSecAttr({{@root.security_items}}, LL_TAMP_ATTR_SEC);
-{{else}}
-{{log "No specific security attributes require configuration for this TAMP instance."}}
-{{/unless}}
-{{/if}}
-{{else}}
-{{log "No security attributes (all) require configuration for this TAMP instance."}}
-{{/unless}}
-{{/with}}
-
-{{#with privilege}}
-{{assign "access_levels_all_states" (helper_tamp_attribute_all_states access_levels)}}
-{{#unless  @root.access_levels_all_states.allNegative}}
-{{#if @root.access_levels_all_states.allPositive}}
-  /* Configure privilege attributes for TAMP peripheral */
-  LL_TAMP_SetPrivAttr(LL_TAMP_PRIV_ITEM_TAMPPRIV | LL_TAMP_PRIV_ZONE_BKPRWPRIV | LL_TAMP_PRIV_ZONE_BKPWPRIV | LL_TAMP_PRIV_ITEM_CNT1PRIV, LL_TAMP_ATTR_PRIV);
-{{else}}
-{{assign "privilege_items" (helper_tamp_get_attribute_items @root.current_layer 'PRIV' access_levels)}}
-{{#unless (eq privilege_items '')}}
-  /* Configure privilege attributes for TAMP peripheral */
-  LL_TAMP_SetPrivAttr({{@root.privilege_items}}, LL_TAMP_ATTR_PRIV);
-{{else}}
-{{log "No specific privilege attributes require configuration for this TAMP instance."}}
-{{/unless}}
-{{/if}}
-{{else}}
-{{log "No privilege attributes (all) require configuration for this TAMP instance."}}
-{{/unless}}
-{{/with}}
-
-{{#> GPIO_LL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_LL}}
-
-{{#if illegal_access}}
-  /* Enable HSEM IAC interrupt */
-  LL_RIF_IAC_EnableIT(LL_RIF_TAMP);
-{{/if}}
-
-  return SYSTEM_OK;
-}
-{{/with}}
 {{else}}
 #warning "Function {{fct}} not present in partial TAMP_partial.hbs"
 {{/if}}

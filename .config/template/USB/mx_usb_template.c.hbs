@@ -15,13 +15,16 @@
   ******************************************************************************
   ~--}}
 {{#helper_common_beautifier}}
-{{assign "strategy" (@root.SWProjectAPI.getSelectedGenerationStrategy)~}}
+{{assign "codegen_ctxt" (helper_common_get_codegen_context 'USB' (get '') @root.EnvVarAPI @root.peripheralsResourceManagerAPI @root.SWConfigurationAPI)~}}
+{{log "USB template codegen_ctxt:" @root.codegen_ctxt~}}
+{{assign "strategy" "HW"~}}
 {{~assign 'usb_irq_enable' false~}}
 {{~assign 'usb_irq_handler_needed' 0~}}
 {{log "strategy" @root.strategy~}}
 {{#if (eq @root.strategy "HW")}}
   {{~assign "strategy" 'HW'~}}
   {{~assign 'parent_resource' (get 'peripheral')~}}
+  {{~assign 'current_resource' @root.codegen_ctxt.current_resource~}}
   {{~assign 'instances' (get 'context')~}}
   {{~log "PCD template mapping_context:" (get '')~}}
   {{#if (eq @root.parent_resource "USB_OTG_FS")}}
@@ -61,8 +64,13 @@
   {{~assign 'usb_ctxt' (@root.SWConfigurationAPI.getSwInstanceConfiguration this)~}}
   {{~log "USB template usb_ctxt:" (toJSON @root.usb_ctxt)~}}
   {{~assign 'usb_mode' @root.usb_ctxt.info.usb_mode~}}
+  {{#if (eq @root.usb_mode 'PCD')}}
+    {{~assign "child_name" 'DEVICE'~}}
+  {{else if (eq @root.usb_mode 'HCD')}}
+    {{~assign "child_name" 'HOST'~}}
+  {{/if}}
 static hal_{{lowercase @root.usb_mode}}_handle_t h{{@root.parent_resource}}_{{@root.usb_mode}};
-{{> GPIO_HAL fct='gpio_exti_get_variables' resource=@root.old_resource_name~}}
+{{> GPIO_HAL fct='gpio_exti_get_variables' resource=(concat @root.parent_resource '.' @root.child_name)~}}
 {{/each}}
 {{/each}}
 
@@ -76,6 +84,11 @@ static hal_{{lowercase @root.usb_mode}}_handle_t h{{@root.parent_resource}}_{{@r
     {{~assign 'nvic_generate_handler' true~}}
     {{~assign 'usb_mode' @root.usb_ctxt.info.usb_mode~}}
     {{~assign 'mode' (lowercase @root.current_resource)~}}
+    {{#if (eq @root.usb_mode 'PCD')}}
+      {{~assign "child_name" 'DEVICE'~}}
+    {{else if (eq @root.usb_mode 'HCD')}}
+      {{~assign "child_name" 'HOST'~}}
+    {{/if}}
     {{~assign 'current_layer' @root.usb_ctxt.info.layer~}}
     {{~assign 'fct_name' (helper_common_get_generated_function_name @root.parent_resource  'HAL' undefined @root.mode)~}}
 /******************************************************************************/
@@ -150,7 +163,10 @@ hal_{{lowercase @root.usb_mode}}_handle_t *{{@root.fct_name}}_init(void)
       {{~assign 'endpoint_address' number~}}
     {{/if}}
     {{!~assign 'type' buffer_type }}
-    {{#if (eq buffer_type 'single')}}
+    {{#if (eq number 0)}}
+      {{~assign 'endpoint_buff' 'HAL_PCD_SNG_BUF'~}}
+      {{~assign 'pack_address' (helper_usb_ep_calc_address ../../basic.pma_settings @index 0 true)~}}
+    {{else if (eq buffer_type 'single')}}
       {{~assign 'endpoint_buff' 'HAL_PCD_SNG_BUF'~}}
       {{~assign 'pack_address' (helper_usb_ep_calc_address ../../basic.pma_settings @index 0 true)~}}
     {{else}}
@@ -167,7 +183,9 @@ hal_{{lowercase @root.usb_mode}}_handle_t *{{@root.fct_name}}_init(void)
 {{#with system}}
 {{!==================== GPIO ====================}}
 {{#with gpio}}
-{{> GPIO_HAL fct='init_resource' resource=@root.old_resource_name return_if_failed='NULL'}}
+{{#if @root.usb_ctxt.basic.sof_state}}
+{{> GPIO_HAL fct='init_resource' resource=(concat @root.parent_resource '.' @root.child_name) return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
+{{/if}}
 {{/with}}{{! gpio}}
 {{/with}}{{! System }}
 
@@ -228,7 +246,9 @@ hal_{{lowercase @root.usb_mode}}_handle_t *{{@root.fct_name}}_init(void)
 {{#with system}}
 {{!==================== GPIO ====================}}
 {{#with gpio}}
-{{> GPIO_HAL fct='init_resource' resource=@root.old_resource_name return_if_failed='NULL'}}
+{{#if @root.usb_ctxt.basic.sof_state}}
+{{> GPIO_HAL fct='init_resource' resource=(concat @root.parent_resource '.' @root.child_name) return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
+{{/if}}
 {{/with}}{{! gpio}}
 
 {{/with}}{{! System }}
@@ -261,6 +281,8 @@ void {{@root.fct_name}}_deinit(void)
 
   /* Deinititialize h{{@root.parent_resource}}_{{@root.usb_mode}} */
   HAL_{{@root.usb_mode}}_DeInit(&h{{@root.parent_resource}}_{{@root.usb_mode}});
+
+{{> GPIO_HAL fct='deinit_resource' resource=(concat @root.parent_resource '.' @root.child_name)~}}
 }
 {{!
     Generation of getHandle functions used in HAL
@@ -276,7 +298,11 @@ hal_{{lowercase @root.usb_mode}}_handle_t *{{@root.fct_name}}_gethandle(void)
   return &h{{@root.parent_resource}}_{{@root.usb_mode}};
 }
 
-{{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.old_resource_name type='implementation'}}
+{{> GPIO_HAL fct='gpio_exti_gethandle' resource=(concat @root.parent_resource '.' @root.child_name) type='implementation'}}
+
+{{#if @root.usb_ctxt.basic.sof_state}}
+{{> GPIO_HAL fct='init_resource_independently' resource=(concat @root.parent_resource '.' @root.child_name) init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 
 {{/with}}{{! usb_ctxt }}
   {{/each}}

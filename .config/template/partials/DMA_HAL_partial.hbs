@@ -15,7 +15,8 @@
 {{#if (eq fct 'init')}}
   {{! }}
   {{! Generate the DMA code inside the PPPi init function}}
-  {{! > DMA_HAL fct='init' needs=dma_config_tx.needs}}
+  {{! > DMA_HAL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name independent_init_call=true}}
+  {{! independent_init_call is an optional parameter to indicate if the init code is generated in an independent function or not. If true, the clock activation code will be generated.}}
   {{! }}
   {{log "DMA_HAL fct='init': DMA Channel instance:" needs~}}
   {{#each needs}}
@@ -25,7 +26,14 @@
   {{!log "DMA_HAL fct='init' dma_config:" @root.dma_config~}}
   {{/each}}
   {{assign 'dma_channel_instance' @root.dma_config.resourceId~}}
+  {{assign 'dma_config_owner' @root.dma_config.owner~}}
+  {{assign 'dma_config_selector' @root.dma_config.selector~}}
   {{assign 'dma_config' @root.dma_config.configuration~}}
+  {{assign 'independent_init_call' independent_init_call~}}
+  {{assign 'init_model' init_model~}}
+  {{#if (eq @root.init_model undefined)}}
+    {{~assign 'init_model' 0~}}
+  {{/if}}
 
 {{else if (eq fct 'init_dma')}}
 
@@ -58,7 +66,9 @@
         {{#with @root.dma_config}}
           {{#with configuration.basic}}
 {{#if (eq dma_mode 2)}}
-{{assign 'dma_node' (helper_dma_get_node request.id @root.dma_config.owner @root.dma_config.selector)~}}
+{{assign 'dma_node' (helper_dma_get_node request.id @root.dma_config.owner @root.dma_config.selector)}}
+/* DMA nodes must be 4-byte aligned. */
+__attribute__((section("non_cacheable_area"), aligned(4U)))
 static hal_dma_node_t {{@root.dma_node~}};
 {{/if~}}
           {{/with~}}
@@ -66,7 +76,7 @@ static hal_dma_node_t {{@root.dma_node~}};
         {{!log "test_dma_partial dma_config:" (toJSON @root.dma_config)~}}
       {{/if}}
     {{/each}}
-    {{~log "DMA_HAL fct='get_dma_handles' a_dma_instances:" @root.a_dma_instances~}}
+    {{~log "DMA_HAL fct='get_dma_handles' a_dma_instances:" @root.a_dma_instances}}
 {{#if (not (eq @root.a_dma_instances 'undefined'))}}
 {{#each @root.a_dma_instances}}
 static hal_dma_handle_t h{{this}};
@@ -89,7 +99,7 @@ static hal_dma_handle_t h{{this}};
 {{#if system.nvic.nvic_config}}
   /* Disable the interruption for DMA */
 {{assign 'nvic_needs' (helper_common_concatenate_needs system.nvic.nvic_config.needs @root.nvic_needs)~}}
-{{assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context system.nvic.nvic_config.needs @root.dma_channel_instance system.irq_handler_generation)~}}
+{{assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context @root.nvic_context system.nvic.nvic_config.needs @root.dma_channel_instance system.nvic.irq_handler_generation)~}}
 {{#> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
 #warning "Partial HAL CORTEX is not present"
 {{/CORTEX}}
@@ -98,22 +108,21 @@ static hal_dma_handle_t h{{this}};
 
 {{else if (eq fct 'config_security')}}
 {{!
- Generate the DMA HAL code inside the DMAi_CHy
- > DMA_HAL fct='dma_config_security' resource=@root.current_resource
+ Generate the DMA HAL code inside the mx_dmax_chy_config_security_privilege function
+ > DMA_HAL fct='config_security' resource=@root.current_resource
 ~}}
   {{~assign 'dma_channel_instance' resource}}
   {{assign 'dma_parent' (helper_dma_get_parent @root.dma_channel_instance)}}
 
   /* Enable {{@root.dma_parent}} clock */
-  {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent}}
-  {{/RCC}}
+  HAL_RCC_{{@root.dma_parent}}_EnableClock();
 
   {{#with @root.dma_config.security_privilege}}
   {{#if (eq security.channel_sec 'SEC')}}
   /* Configure the DMA channel security access level attribute */
   if (HAL_DMA_SetSecAttr(HAL_{{uppercase @root.dma_channel_instance}}, HAL_DMA_SEC)!= HAL_OK)
   {
-      return SYSTEM_PERIPHERAL_ERROR;
+    return SYSTEM_PERIPHERAL_ERROR;
   }
   {{/if}}
 
@@ -138,7 +147,7 @@ static hal_dma_handle_t h{{this}};
   /* Configure the the DMA channel privileged access level attribute */
   if (HAL_DMA_SetPrivAttr(HAL_{{uppercase @root.dma_channel_instance}}, HAL_DMA_PRIV)!= HAL_OK)
   {
-      return SYSTEM_PERIPHERAL_ERROR;
+    return SYSTEM_PERIPHERAL_ERROR;
   }
   {{/if}}
 
@@ -146,7 +155,7 @@ static hal_dma_handle_t h{{this}};
   /* Lock the security and privileged access levels attributes for DMA channel */
   if (HAL_DMA_LockAttr(HAL_{{uppercase @root.dma_channel_instance}})!= HAL_OK)
   {
-      return SYSTEM_PERIPHERAL_ERROR;
+    return SYSTEM_PERIPHERAL_ERROR;
   }
   {{/if}}
 
@@ -157,36 +166,36 @@ static hal_dma_handle_t h{{this}};
 
   {{#if clock}}
   /* Disable {{@root.dma_parent}} clock */
-  {{#> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.dma_parent}}
-  {{/RCC}}
+  HAL_RCC_{{@root.dma_parent}}_DisableClock();
   {{/if}}
 
   {{/with}}
 
 {{else if (eq fct 'dma_config_security')}}
 {{!
- Generate the DMA HAL code inside the mx_pppi_config_security function
+ Generate the DMA HAL code inside the mx_pppi_config_security_privilege function
  > DMA_HAL fct='dma_config_security' resource=@root.current_resource
 ~}}
   {{~assign 'needs' (@root.DmaAPI.getAllocatedResourceNeedsByHwInstance resource)~}}
   {{log "DMA_HAL needs:" @root.needs~}}
   {{#each @root.needs}}
-  {{assign 'dma_channel_instance' resourceId~}}
-  {{assign 'dma_parent' (helper_dma_get_parent @root.dma_channel_instance)}}
+  {{~assign 'dma_channel_instance' resourceId~}}
+  {{assign 'dma_parent' (helper_dma_get_parent @root.dma_channel_instance)~}}
   {{assign 'dma_config' (@root.DmaAPI.getNeedById needId)~}}
-  {{log "DMA_HAL dma_channel_instance:" @root.dma_channel_instance~}}
-  {{log "DMA_HAL dma_config:" @root.dma_config~}}
+  {{assign 'dma_config_owner' @root.dma_config.owner~}}
+  {{assign 'do_enable_clock' (helper_dma_clock_should_enable @root.dma_parent @root.dma_config_owner 'security_cfg' @root.dma_config.configuration.security_privilege.clock)~}}
 
+  {{#if @root.do_enable_clock}}
   /* Enable {{@root.dma_parent}} clock */
-  {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent}}
-  {{/RCC}}
+  HAL_RCC_{{@root.dma_parent}}_EnableClock();
+  {{/if}}
 
   {{#with @root.dma_config.configuration.security_privilege}}
   {{#if (eq security.channel_sec 'SEC')}}
   /* Configure the DMA channel security access level attribute */
   if (HAL_DMA_SetSecAttr(HAL_{{uppercase @root.dma_channel_instance}}, HAL_DMA_SEC)!= HAL_OK)
   {
-      return SYSTEM_PERIPHERAL_ERROR;
+    return SYSTEM_PERIPHERAL_ERROR;
   }
   {{/if}}
 
@@ -210,7 +219,7 @@ static hal_dma_handle_t h{{this}};
   /* Configure the the DMA channel privileged access level attribute */
   if (HAL_DMA_SetPrivAttr(HAL_{{uppercase @root.dma_channel_instance}}, HAL_DMA_PRIV)!= HAL_OK)
   {
-      return SYSTEM_PERIPHERAL_ERROR;
+    return SYSTEM_PERIPHERAL_ERROR;
   }
   {{/if}}
 
@@ -218,29 +227,69 @@ static hal_dma_handle_t h{{this}};
   /* Lock the security and privileged access levels attributes for DMA channel */
   if (HAL_DMA_LockAttr(HAL_{{uppercase @root.dma_channel_instance}})!= HAL_OK)
   {
-      return SYSTEM_PERIPHERAL_ERROR;
+    return SYSTEM_PERIPHERAL_ERROR;
   }
   {{/if}}
 
   {{#if clock}}
   /* Disable {{@root.dma_parent}} clock */
-  {{#> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.dma_parent}}
-  {{/RCC}}
+  HAL_RCC_{{@root.dma_parent}}_DisableClock();
   {{/if}}
 
   {{/with}}
   {{/each}}
+{{else if (eq fct 'init_independently')}}
+  {{! }}
+  {{! Generate the DMA init code in independent function}}
+  {{! > DMA_HAL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype/implementation'}}
+  {{! }}
+{{#each needs}}
+{{assign 'dma_config' (@root.DmaAPI.getNeedById id)~}}
+{{/each}}
+{{assign 'dma_channel_instance' @root.dma_config.resourceId~}}
+{{~assign 'init_model' init_model~}}
+{{#if (eq @root.init_model undefined)}}
+  {{~assign 'init_model' 0~}}
+{{/if}}
+{{~assign 'fct_name' fct_name~}}
+{{~assign 'type' type~}}
+{{#if (or (eq @root.init_model 1) (eq @root.init_model 2))}}
+{{#if (eq @root.type 'prototype')}}
+/**
+  * @brief {{@root.fct_name}} DMA init function.
+  * This function configures the DMA channel associated with {{@root.dma_config.owner}} {{@root.dma_config.selector}}.
+  * @retval SYSTEM_OK.
+  */
+system_status_t {{lowercase @root.fct_name}}_{{lowercase @root.dma_channel_instance}}_init(void);
+{{else}}
+system_status_t {{lowercase @root.fct_name}}_{{lowercase @root.dma_channel_instance}}_init(void)
+{
+{{> DMA_HAL fct='init' needs=needs init_model=0 fct_name=@root.fct_name independent_init_call=true~}}
+
+  return SYSTEM_OK;
+}
+{{/if}}
+{{/if}}
 {{else}}
 #warning "{{fct}} not present in partial DMA_HAL_partial.hbs"
 {{/if}}
-{{#if (or (eq fct 'init') (eq fct 'init_dma'))}}
+{{#if (or (and (eq fct 'init') (eq @root.init_model 0)) (eq fct 'init_dma'))}}
 {{assign 'dma_parent' (helper_dma_get_parent @root.dma_channel_instance)}}
+{{#if (eq fct 'init')}}
+  /* Configure the {{@root.dma_channel_instance}} DMA channel for {{@root.dma_config_owner}}{{#unless (eq @root.dma_config_selector 'GLOBAL')}} {{@root.dma_config_selector}}{{/unless}} */
+{{/if}}
   if (HAL_DMA_Init(&h{{@root.dma_channel_instance}}, HAL_{{uppercase @root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
   }
 
+{{#if (eq @root.dma_usage 'init')}}
+  {{#if (or (helper_dma_clock_should_enable @root.dma_parent @root.dma_config_owner 'init' false) @root.independent_init_call)}}
 {{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent~}}
+  {{/if}}
+{{else}}
+{{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent~}}
+{{/if}}
 
 {{#with @root.dma_config}}
 {{! DMA channel direct mode basic xfer : }}
@@ -265,7 +314,7 @@ static hal_dma_handle_t h{{this}};
   hal_dma_direct_xfer_config_t {{@root.xfer_cfg}};
   {{else}}
     {{assign 'xfer_cfg' (append 'xfer_cfg_' request.id)}}
-    {{#if (not (eq @root.xfer_cfg @root.xfer_exist))}}
+    {{#if (or (not (eq @root.xfer_cfg @root.xfer_exist)) @root.independent_init_call)}}
     {{assign 'xfer_exist' @root.xfer_cfg}}
   hal_dma_direct_xfer_config_t {{@root.xfer_cfg}};
     {{/if}}
@@ -274,8 +323,9 @@ static hal_dma_handle_t h{{this}};
   {{@root.xfer_cfg}}.request         = {{@root.req}};
 {{else}}
   hal_dma_direct_xfer_config_t {{@root.xfer_cfg}};
-{{@root.xfer_cfg}}.request         = HAL_DMA_REQUEST_SW;
+  {{@root.xfer_cfg}}.request         = HAL_DMA_REQUEST_SW;
 {{/if}}
+{{assign 'independent_init_call' false~}}
 {{else}}
   {{@root.xfer_cfg}}.request         = HAL_DMA_REQUEST_SW;
 {{/if}}
@@ -302,6 +352,13 @@ static hal_dma_handle_t h{{this}};
     return NULL;
   }
 
+{{#if (helper_dma_is_hw_request_block request)}}
+  if (HAL_DMA_FillNodeHardwareRequestMode(&{{@root.dma_node}}, HAL_DMA_HARDWARE_REQUEST_BLOCK) != HAL_OK)
+  {
+    return NULL;
+  }
+
+{{/if}}
 {{#if (or (eq node_fetch_port 0) (eq node_fetch_port 1))}}
   if (HAL_DMA_SetLinkedListXferFetchNodePort(&h{{@root.dma_channel_instance}}, HAL_DMA_PORT{{node_fetch_port}}) != HAL_OK)
   {
@@ -314,8 +371,15 @@ static hal_dma_handle_t h{{this}};
   {
     return NULL;
   }
-{{/if}}
 
+{{#if (helper_dma_is_hw_request_block request)}}
+  if (HAL_DMA_SetConfigDirectXferHardwareRequestMode(&h{{@root.dma_channel_instance}}, HAL_DMA_HARDWARE_REQUEST_BLOCK) != HAL_OK)
+  {
+    return NULL;
+  }
+
+{{/if}}
+{{/if}}
 {{/if}}
 {{/with}}
 {{! DMA channel linked list mode xfer : }}
@@ -480,4 +544,12 @@ static hal_dma_handle_t h{{this}};
 {{/if}}
 
 {{/with}}
+{{else if (and (eq fct 'init') (eq @root.init_model 2))}}
+  {{~assign 'fct_name' fct_name}}
+  /* Configure the {{@root.dma_channel_instance}} DMA channel for {{@root.dma_config_owner}} {{@root.dma_config_selector}} */
+  if ({{lowercase @root.fct_name}}_{{lowercase @root.dma_channel_instance}}_init() != SYSTEM_OK)
+  {
+    return NULL;
+  }
+
 {{/if}}

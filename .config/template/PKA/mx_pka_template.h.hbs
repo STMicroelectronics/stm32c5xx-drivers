@@ -47,12 +47,6 @@ extern "C" {
 {{assign 'only_ll' false~}}
 {{/if}}
 {{/each}}
-{{#with @root.pka_cxt.security_privilege}}
-{{#unless @root.include_mx_def}}
-{{~assign 'include_mx_def' true~}}
-#include "mx_def.h"
-{{/unless}}
-{{/with}}
 {{#if @root.only_ll}}
 #include "stm32_ll.h"
 {{else}}
@@ -99,27 +93,6 @@ PKA_TypeDef *{{@root.fct_name}}_init(void);
   * @brief  De-initialize {{lowercase @root.current_resource}} instance and return it.
   */
 void {{@root.fct_name}}_deinit(void);
-{{#with security_privilege}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/******************************************************************************/
-/*                       Privilege attribute management                       */
-/******************************************************************************/
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-{{else}}
-/******************************************************************************/
-/*               Security and privilege attributes management                 */
-/******************************************************************************/
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
-{{/if}}
-{{/with}}
 {{#if (eq @root.current_layer 'HAL')}}
 {{assign 'fct_name' (helper_common_get_generated_function_name @root.current_resource @root.current_layer undefined)~}}
 /**

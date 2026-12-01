@@ -49,6 +49,59 @@ function helper_cordic_get_lut_table(ip_version) {
   return selectedTable;
 }
 
+/**
+  * Retrieve all the interruptions set by CORDIC but not generated
+  * @param {object} nvic_api Getter on NVIC api
+  * @param {object} exti_api Getter on EXTI api (unused: CORDIC interrupt is not routed through EXTI)
+  * @param {object} resource Current resource
+  * @param {object} config current configuration of the CORDIC
+  * @returns {object}
+  */
+function helper_cordic_get_irq_handler(nvic_api, exti_api, resource, config) {
+  let result = [];
+  try {
+    console.info(`helper_cordic_get_irq_handler: resource=${resource}, config=${JSON.stringify(config)}`
+    );
+
+    /** Check if the CORDIC global interrupt has been enabled */
+    const interruptionEnable = config?.system?.nvic?.interruption_global ?? false;
+    if (interruptionEnable) {
+      /** Check if IRQ handler generated is done on code generation or not */
+      const irqHandlerGeneration = config?.system?.nvic?.irq_handler_generation ?? false;
+      if (!irqHandlerGeneration) {
+        const labels = config.info?.labels || [];
+        const nvic_config = nvic_api.getNeedById(config?.system?.nvic?.nvic_config.needs[0].id);
+        /** Fill the object to be used for aliases in mx_hal_def.h */
+        if (labels.length) {
+          let first_label = true;
+          for (const label of labels) {
+            result.push({
+              resource,
+              labels,
+              first_label,
+              alias: label.toUpperCase(),
+              nvic_config,
+              generated: false
+            });
+            first_label = false;
+          }
+        } else {
+          result.push({
+            resource,
+            alias: "",
+            nvic_config,
+            generated: false
+          });
+        }
+      }
+    }
+  } catch (e) {
+    console.error(`helper_cordic_get_irq_handler: ${e}`);
+  }
+  return result;
+}
+
 module.exports = {
   helper_cordic_get_lut_table,
+  helper_cordic_get_irq_handler,
 };

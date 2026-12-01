@@ -13,12 +13,13 @@
   */
 
 /**
- * Retrieve the list of DMA channel instances used in the I2Cx instance
- * @param {object} uuid Configurations defined for the a SW instance
- * @param {object} dma_instances List all the dma channel found in different SW instance
- * @returns Concatenate in a array the list of the unique DMA channel instance
- *          ex: dma_instance [{ id: '<uuid-#4>' }, { id: '<uuid-#5>' }]
- */
+* Accumulate unique DMA channel resource IDs across multiple SW instances.
+* @param {object} uuids DMA need configuration object containing a resourceId field (e.g. from DmaAPI.getNeedById)
+* @param {Array|string} dma_instances Existing array of DMA channel resource IDs accumulated so far,
+*                                     or the string "undefined" when called for the first time
+* @returns {Array} Updated array containing all unique DMA channel resource IDs
+*                  ex: ['GPDMA1_CH4', 'GPDMA1_CH5']
+*/
 function helper_dma_get_dma_handle(uuids, dma_instances) {
   let result = [];
   try {
@@ -242,7 +243,7 @@ function helper_dma_get_node(request, instance, selector) {
   let result;
   try {
     console.info(`helper_dma_get_node: request=${request}, instance=${instance}, selector=${selector}`);
-    
+
     let req;
     req = request.split("_dma");
     req = req[0].toUpperCase();
@@ -277,9 +278,10 @@ function helper_dma_need_get_irq_handler(nvic_api, dma_api, resource) {
       /** Check the peripheral interruptions have been generated or not */
       const enableInterruption = dma_config.configuration.system?.nvic?.enable_interruption ?? false;
       if (enableInterruption) {
-        /** Check if IRQ handler generated is done on code generation or not */
+        /** Check if IRQ handler generation is done on code generation or not */
         const irqHandlerGeneration = dma_config.configuration.system?.nvic?.irq_handler_generation ?? false;
 
+        /* Retrieve the interruptions if irq_handler_generation is set to false or if LL layer is selected */
         if (!irqHandlerGeneration) {
           const labels = dma_config.configuration.info.labels || [];
           const nvic_config = nvic_api.getNeedById(dma_config.configuration.system?.nvic?.nvic_config?.needs[0].id);
@@ -333,8 +335,10 @@ function helper_dma_get_irq_handler(nvic_api, exti_api, resource, config) {
     const enableInterruption = config?.system?.nvic?.enable_interruption;
     if (!enableInterruption) return result;
 
+    /** Check if IRQ handler generation is done on code generation or not */
     const irqHandlerGeneration = config.system?.nvic?.irq_handler_generation ?? false;
 
+    /* Retrieve the interruptions if irq_handler_generation is set to false or if LL layer is selected */
     if (!irqHandlerGeneration) {
       const labels = config.info?.labels || [];
       const nvic_config = nvic_api.getNeedById(config.system?.nvic?.nvic_config?.needs[0].id);
@@ -364,6 +368,34 @@ function helper_dma_get_irq_handler(nvic_api, exti_api, resource, config) {
     console.error(`helper_dma_get_irq_handler: ${e}`);
   }
   return result;
+}
+
+/**
+ * Check whether a DMA request requires hardware request block mode.
+ * @param {string|object} request DMA request identifier (e.g. "lptim1_ue_dma") or an object containing an "id" field.
+ * @returns {boolean} true if the request is in the supported list, otherwise false.
+ */
+function helper_dma_is_hw_request_block(request) {
+  try {
+    const accepted_requests = new Set([
+      'fmc_txrx_dma',
+      'fmc_bch_dma'
+    ]);
+
+    let request_id = request;
+    if (request_id && typeof request_id === 'object') {
+      request_id = request_id.id;
+    }
+
+    if (typeof request_id !== 'string' || request_id.length === 0) {
+      return false;
+    }
+
+    return accepted_requests.has(request_id.toLowerCase());
+  } catch (e) {
+    console.error(`[ERROR] helper_dma_is_hw_request_block: ${e}`);
+    return false;
+  }
 }
 
 /**
@@ -480,7 +512,7 @@ function helper_dma_get_security_items(
       SEC: 1,
       NSEC: 0,
     };
-    
+
     let next_element = 0;
     for (const key in xfer_sec) {
       if (!Object.hasOwn(xfer_sec, key)) continue;
@@ -521,6 +553,208 @@ function helper_dma_get_ll_channel(dma_instance) {
   return result;
 }
 
+/**
+ * Track DMA clock enables to avoid re-generating repeated RCC enable calls.
+ * Keyed by (instance, dma_user, context) for the current JS runtime.
+ *
+ * @param {string} instance DMA parent instance (e.g. "GPDMA1")
+ * @param {string} dma_user DMA user / owner (e.g. "I2C1")
+ * @param {string} context Call context (e.g. "init", "security_cfg")
+ * @returns {boolean} true if the clock enable should be generated (first time), false otherwise.
+ */
+const __dma_enabled_clocks = [];
+const __dma_enabled_clock_keys = new Set();
+
+// Track whether the last generated sequence for a given key disables the clock at end.
+// key := `${context}::${dma_user}::${instance}`
+const __dma_enabled_clock_state = new Map();
+
+function helper_dma_clock_should_enable(instance, dma_user, context, clock_deactivated_at_end) {
+  try {
+    const norm = (v) => {
+      if (v === null || typeof v === 'undefined') return '';
+      return String(v).trim();
+    };
+
+    const norm_instance = norm(instance).toUpperCase();
+    const norm_user = norm(dma_user).toUpperCase();
+    const norm_context = norm(context).toLowerCase();
+
+    // For init context, the clock_deactivated_at_end flag is irrelevant.
+    const norm_clock_deactivated_at_end =
+      norm_context === 'security_cfg' ? !!clock_deactivated_at_end : false;
+
+    if (!norm_instance || !norm_context) {
+      return true;
+    }
+
+    const key = `${norm_context}::${norm_user}::${norm_instance}`;
+
+    // Fast path: first time for this key.
+    if (!__dma_enabled_clock_keys.has(key)) {
+      __dma_enabled_clock_keys.add(key);
+      __dma_enabled_clock_state.set(key, {
+        lastClockDeactivatedAtEnd: norm_clock_deactivated_at_end,
+      });
+
+      __dma_enabled_clocks.push({
+        instance: norm_instance,
+        dma_user: norm_user,
+        context: norm_context,
+        clock_deactivated_at_end: norm_clock_deactivated_at_end,
+      });
+      return true;
+    }
+
+    // For security_cfg, we may need to re-enable if the previous sequence disabled the clock.
+    if (norm_context === 'security_cfg') {
+      const state = __dma_enabled_clock_state.get(key) || {
+        lastClockDeactivatedAtEnd: false,
+      };
+
+      // Re-enable only when the previous matching sequence disabled the clock at end.
+      // The current call's clock_deactivated_at_end only affects subsequent calls.
+      const should_reenable = !!state.lastClockDeactivatedAtEnd;
+      state.lastClockDeactivatedAtEnd = norm_clock_deactivated_at_end;
+      __dma_enabled_clock_state.set(key, state);
+
+      if (should_reenable) {
+        return true;
+      }
+    }
+
+    return false;
+  } catch (e) {
+    console.error(`[ERROR] helper_dma_clock_should_enable: ${e}`);
+    return true;
+  }
+}
+
+/**
+ * Optional reset hook (useful if the generator reuses the same Node process).
+ */
+function helper_dma_clock_reset() {
+  __dma_enabled_clocks.length = 0;
+  __dma_enabled_clock_keys.clear();
+  __dma_enabled_clock_state.clear();
+  return true;
+}
+
+/**
+  * Generate C preprocessor aliases for DMA channels used as "needs" for a given resource.
+  *
+  * Output example:
+  *   #define <LABEL>_CH  <LAYER>_<CHANNEL>
+  *
+  * @param {string} resource Resource owner to filter on (e.g. "I2C1").
+  *                          Pass an empty string to generate aliases for all owners.
+  * @param {object} dma_api DMA API (e.g. `@root.DmaAPI`)
+  * @param {object} sw_config_api SWConfiguration API (e.g. `@root.SWConfigurationAPI`)
+  * @returns {string} C code snippet containing comment banners and `#define` macros.
+  */
+function helper_dma_generate_channel_aliases(resource, dma_api, sw_config_api) {
+  let result = "";
+  try {
+    console.info(`helper_dma_generate_channel_aliases`);
+
+    let resource_filter = resource;
+    if (resource_filter !== undefined && resource_filter !== null) {
+      resource_filter = resource_filter.toString();
+    }
+
+    if (!dma_api || !sw_config_api) {
+      return result;
+    }
+
+    const allocated_needs = dma_api.getAllAllocatedResourceNeeds?.() ?? [];
+    if (!Array.isArray(allocated_needs) || allocated_needs.length === 0) {
+      return result;
+    }
+
+    const list_dma_needs = [];
+    for (const need of allocated_needs) {
+      const owner = need?.owner ?? "";
+      if (resource_filter && owner !== resource_filter) {
+        continue;
+      }
+
+      const selector = need?.selector;
+      const selector_str = selector !== undefined && selector !== null ? selector.toString() : "";
+
+      const sw_instance_id = need?.swInstanceId;
+      const sw_config = sw_instance_id
+        ? sw_config_api.getSwInstanceConfiguration?.(sw_instance_id)
+        : undefined;
+      const layer = sw_config?.info?.layer ?? "";
+
+      const need_id = need?.needId;
+      const need_config = need_id ? dma_api.getNeedById?.(need_id) : undefined;
+      const labels = need_config?.configuration?.info?.labels ?? [];
+
+      list_dma_needs.push({
+        resource: owner,
+        selector: selector_str,
+        channel: need?.resourceId ?? "",
+        layer,
+        alias: Array.isArray(labels) ? labels.slice() : [],
+      });
+    }
+
+    // If there is no meaningful data, keep output empty.
+    const has_any_entry = list_dma_needs.some((n) => (n?.resource || n?.channel));
+    if (!has_any_entry) {
+      return result;
+    }
+
+    // Only print the banner once per resource.
+    let display_resource = undefined;
+
+    for (const need of list_dma_needs) {
+      const resource = need?.resource ?? "";
+      const selector = need?.selector ?? "";
+      const channel = need?.channel ?? "";
+      const layer = need?.layer ?? "";
+      const aliases = Array.isArray(need?.alias) ? need.alias : [];
+
+      if (aliases.length) {
+        const selector_uc = selector.toString().toUpperCase();
+        const resource_display = (selector && selector_uc !== "GLOBAL")
+          ? `${resource} ${selector_uc}`
+          : resource;
+
+        result += `\n/* ${resource_display} / ${channel} DMA channel aliases */\n`;
+
+        for (const alias of aliases) {
+          const alias_uc = (alias ?? "").toString().toUpperCase();
+          if (!alias_uc) continue;
+          const macro = helper_dma_add_pad_right(`${alias_uc}_CH`, 37);
+          result += `#define ${macro} ${layer}_${channel}\n`;
+        }
+        result += "\n";
+      }
+    }
+
+  } catch (e) {
+    console.error(`helper_dma_generate_channel_aliases: ${e}`);
+  }
+
+  return result;
+}
+
+/**
+ * Right-pad a string with spaces up to a fixed length.
+ * @param {string} str Input value to pad (will be stringified).
+ * @param {number} length Target total length.
+ * @returns {string} Padded string (or the original string if already long enough).
+ */
+function helper_dma_add_pad_right(str, length) {
+  str = String(str);
+  while (str.length < length) {
+    str = str + " ";
+  }
+  return str;
+}
+
 module.exports = {
 
   helper_dma_get_dma_handle,
@@ -545,10 +779,20 @@ module.exports = {
 
   helper_dma_get_security_items,
 
+  helper_dma_clock_should_enable,
+
+  helper_dma_clock_reset,
+
   helper_dma_get_ll_channel,
 
   helper_dma_get_irq_handler,
 
-  helper_dma_generate_lli_reg_aliases
+  helper_dma_generate_lli_reg_aliases,
+
+  helper_dma_is_hw_request_block,
+
+  helper_dma_generate_channel_aliases,
+
+  helper_dma_add_pad_right
 
 };

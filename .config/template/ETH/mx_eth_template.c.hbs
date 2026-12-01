@@ -40,7 +40,7 @@
 static hal_eth_handle_t h{{@root.current_resource}};
 {{> GPIO_HAL fct='gpio_exti_get_variables' resource=@root.current_resource~}}
   {{/if}}
-{{/each}}
+{{/each}}{{! root.instances ~}}
 
 {{~assign 'eth_exti_needs' 'undefined'}}
 {{~assign 'found_exti' false}}
@@ -50,7 +50,7 @@ static hal_eth_handle_t h{{@root.current_resource}};
     {{~assign 'eth_exti_needs' (helper_common_concatenate_needs wakeup_exti_config.needs @root.eth_exti_needs)~}}
   {{/if}}
 {{/with}}{{! system.exti ~}}
-{{/each}}
+{{/each}}{{! root.instances ~}}
 {{#if (not (eq @root.eth_exti_needs 'undefined'))}}
 {{#> EXTI fct='exti_get_variables' layer=@root.current_layer needs=@root.eth_exti_needs~}}{{/EXTI}}
 {{/if}}
@@ -62,6 +62,7 @@ static void {{lowercase @root.current_resource}}_set_mac_address(uint8_t *pMacAd
 {{assign 'hal_handle_exist' false~}}
 {{assign 'nvic_needs' 'undefined'~}}
 {{assign 'nvic_generate_handler' true~}}
+{{assign 'nvic_context' 'undefined'~}}
 {{#each @root.instances}}
   {{~assign 'current_resource' current_resource~}}
   {{~assign 'current_layer' config.info.layer~}}
@@ -125,8 +126,8 @@ static void {{lowercase @root.current_resource}}_set_mac_address(uint8_t *pMacAd
 {{#if use_channel}}
 {{log "ETH Tx Channel Configuration:" this~}}
 {{~assign 'use_tx_channels' true~}}
-{{/if}}
-{{/unless}}
+{{/if}}{{! use_channel ~}}
+{{/unless}}{{! use_tx_channels ~}}
 {{/each~}}{{! eth_tx_channels ~}}
 {{assign 'use_rx_channels' false~}}
 {{#each eth_rx_channels}}
@@ -134,8 +135,8 @@ static void {{lowercase @root.current_resource}}_set_mac_address(uint8_t *pMacAd
 {{#if use_channel}}
 {{log "ETH Rx Channel Configuration:" this~}}
 {{~assign 'use_rx_channels' true~}}
-{{/if}}
-{{/unless}}
+{{/if}}{{! use_channel ~}}
+{{/unless}}{{! use_rx_channels ~}}
 {{/each}}{{! eth_rx_channels ~}}
 hal_eth_handle_t *{{@root.fct_name}}_init(void)
 {
@@ -151,6 +152,24 @@ hal_eth_handle_t *{{@root.fct_name}}_init(void)
   /* Ethernet DMA-Rx Channel Config */
   hal_eth_rx_channel_config_t eth_rx_channel_config;
 {{/if}}
+{{#if additional.vlan_global_enable}}
+  /* Ethernet VLAN MAC Config */
+  hal_eth_mac_vlan_config_t eth_mac_vlan_config;
+{{#if (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_CBTI')}}
+{{#if @root.use_tx_channels}}
+  /* Ethernet Tx VLAN config */
+  hal_eth_tx_queue_vlan_config_t vlan_tx_cfg;
+{{/if}}
+{{/if}}
+{{#if (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC')}}
+  /* Ethernet Tx VLAN config */
+  hal_eth_tx_queue_vlan_config_t vlan_tx_cfg;
+{{/if}}
+{{#if (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_PACKET')}}
+  /* Ethernet Tx VLAN config */
+  hal_eth_tx_queue_vlan_config_t vlan_tx_cfg;
+{{/if}}
+{{/if}}
 
   /****************************************************************************/
   /* Configuration of Clocks                                                  */
@@ -163,7 +182,7 @@ hal_eth_handle_t *{{@root.fct_name}}_init(void)
   /****************************************************************************/
   /* Configuration of GPIO                                                    */
   /****************************************************************************/
-{{#> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{#> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 #warning "Partial GPIO is not present"
 {{/GPIO_HAL~}}
 {{/with}}  {{! system.gpio ~}}
@@ -218,6 +237,133 @@ hal_eth_handle_t *{{@root.fct_name}}_init(void)
     HAL_ETH_DeInit(&h{{@root.current_resource}});
     return NULL;
   }
+
+{{#with additional~}}
+{{/with}}{{! additional ~}}
+{{#if additional.vlan_global_enable}}
+{{#with additional.vlan_global_config}}
+  /*
+   * Call the Ethernet HAL API HAL_ETH_MAC_GetConfigVlan() to get the
+   * VLAN configuration.
+   */
+  HAL_ETH_MAC_GetConfigVlan(&h{{@root.current_resource}}, &eth_mac_vlan_config);
+
+  eth_mac_vlan_config.vlan_tag_mode                              = {{vlan_tag_mode}};
+  eth_mac_vlan_config.tx_vlan_tag_input                          = {{tx_outer_vlan_tag_input}};
+{{#if svlan_ctrl}}
+  eth_mac_vlan_config.svlan_ctrl                                 = HAL_ETH_MAC_SVLAN_ENABLE;
+{{else}}
+  eth_mac_vlan_config.svlan_ctrl                                 = HAL_ETH_MAC_SVLAN_DISABLE;
+{{/if}}{{! svlan_ctrl }}
+  /* Rx VLAN configuration */
+{{#if (eq vlan_tag_mode 'HAL_ETH_MAC_VLAN_TAG_DOUBLE')}}
+{{#if rx_vlan_config.outer_vlan_tag_in_status}}
+{{#if rx_vlan_config.inner_vlan_tag_in_status}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_in_status_ctrl     = HAL_ETH_RX_VLAN_TAG_BOTH_STATUS_ENABLE;
+{{else}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_in_status_ctrl     = HAL_ETH_RX_VLAN_TAG_OUTER_STATUS_ENABLE;
+{{/if}}{{! rx_vlan_config.inner_vlan_tag_in_status }}
+{{else}}
+{{#if rx_vlan_config.inner_vlan_tag_in_status}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_in_status_ctrl     = HAL_ETH_RX_VLAN_TAG_INNER_STATUS_ENABLE;
+{{else}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_in_status_ctrl     = HAL_ETH_RX_VLAN_TAG_STATUS_DISABLE;
+{{/if}}{{! rx_vlan_config.inner_vlan_tag_in_status }}
+{{/if}}{{! rx_vlan_config.outer_vlan_tag_in_status }}
+{{else}}{{! ( eq vlan_tag_mode 'HAL_ETH_MAC_VLAN_TAG_DOUBLE') }}
+{{#if rx_vlan_config.outer_vlan_tag_in_status}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_in_status_ctrl     = HAL_ETH_RX_VLAN_TAG_OUTER_STATUS_ENABLE;
+{{else}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_in_status_ctrl     = HAL_ETH_RX_VLAN_TAG_STATUS_DISABLE;
+{{/if}}{{! rx_vlan_config.outer_vlan_tag_in_status }}
+{{/if}}{{! ( eq vlan_tag_mode 'HAL_ETH_MAC_VLAN_TAG_DOUBLE') }}
+{{#if rx_vlan_config.outer_vlan_tag_strip}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_strip              = HAL_ETH_RX_VLAN_TAG_STRIP_ALWAYS;
+{{else}}
+  eth_mac_vlan_config.rx_vlan_config.vlan_tag_strip              = HAL_ETH_RX_VLAN_TAG_STRIP_NONE;
+{{/if}}{{! rx_vlan_config.outer_vlan_tag_strip }}
+{{#if (eq vlan_tag_mode 'HAL_ETH_MAC_VLAN_TAG_DOUBLE')}}
+{{#if rx_vlan_config.inner_vlan_tag_strip}}
+  eth_mac_vlan_config.rx_vlan_config.inner_vlan_tag_strip        = HAL_ETH_RX_INNER_VLAN_TAG_STRIP_ALWAYS;
+{{else}}
+  eth_mac_vlan_config.rx_vlan_config.inner_vlan_tag_strip        = HAL_ETH_RX_INNER_VLAN_TAG_STRIP_NONE;
+{{/if}}{{! rx_vlan_config.inner_vlan_tag_strip }}
+{{/if}}{{! ( eq vlan_tag_mode 'HAL_ETH_MAC_VLAN_TAG_DOUBLE') }}
+  /* Tx inner VLAN tag configuration */
+{{#if (eq vlan_tag_mode 'HAL_ETH_MAC_VLAN_TAG_DOUBLE')}}
+{{#with tx_vlan_config.tx_inner_vlan_config}}
+  eth_mac_vlan_config.tx_inner_vlan_config.inner_vlan_tag_input  = {{inner_vlan_tag_input}};
+  eth_mac_vlan_config.tx_inner_vlan_config.inner_vlan_tag_type   = {{inner_vlan_tag_type}};
+  eth_mac_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl   = {{inner_vlan_tag_ctrl}};
+{{#if (and (not (eq inner_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_DELETE')) (not (eq inner_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_NONE')))}}
+  eth_mac_vlan_config.tx_inner_vlan_config.inner_vlan_tag        = 0x{{uppercase (dec2hex inner_vlan_tag_fields.inner_vlan_tag)}}U;
+{{/if}}{{! (not (eq inner_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_DELETE')) && (not (eq inner_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_NONE')) }}
+{{/with}}{{! tx_vlan_config.tx_inner_vlan_config }}
+{{/if}}{{! ( eq vlan_tag_mode 'HAL_ETH_MAC_VLAN_TAG_DOUBLE') }}
+{{/with}}{{! additional.vlan_global_config }}
+  /*
+   * Call the Ethernet HAL API HAL_ETH_MAC_SetConfigVlan() to set the
+   * VLAN configuration.
+   */
+  if (HAL_ETH_MAC_SetConfigVlan(&h{{@root.current_resource}}, &eth_mac_vlan_config) != HAL_OK)
+  {
+    HAL_ETH_DeInit(&h{{@root.current_resource}});
+    return NULL;
+  }
+
+{{#if (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_CBTI')}}
+{{#each eth_tx_channels}}
+{{#if use_channel}}
+  HAL_ETH_GetConfigVlanTxQueue(&h{{@root.current_resource}}, HAL_ETH_TX_Q{{_foreignKey}}, &vlan_tx_cfg);
+
+  vlan_tx_cfg.vlan_tag_type = {{additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_type}};
+  vlan_tx_cfg.vlan_tag_ctrl = {{additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl}};
+{{#if (and (not (eq additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_DELETE')) (not (eq additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_NONE')))}}
+  vlan_tx_cfg.vlan_tag      = 0x{{uppercase (dec2hex additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_fields.outer_vlan_tag)}}U;
+{{/if}}{{! (not (eq additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_DELETE')) && (not (eq ... 'HAL_ETH_VLAN_TAG_CTRL_NONE')) }}
+  if (HAL_ETH_SetConfigVlanTxQueue(&h{{@root.current_resource}}, HAL_ETH_TX_Q{{_foreignKey}}, &vlan_tx_cfg) != HAL_OK)
+  {
+    HAL_ETH_DeInit(&h{{@root.current_resource}});
+    return NULL;
+  }
+{{/if}}{{! use_channel ~}}
+{{/each}}{{! eth_tx_channels ~}}
+{{/if}}{{! (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_CBTI') }}
+{{#if (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC')}}
+  HAL_ETH_GetConfigVlanTxQueue(&h{{@root.current_resource}}, HAL_ETH_TX_Q_NONE, &vlan_tx_cfg);
+
+{{#with additional.vlan_global_config}}
+{{#with tx_vlan_config.tx_outer_vlan_config}}
+  vlan_tx_cfg.vlan_tag_type = {{outer_vlan_tag_type}};
+  vlan_tx_cfg.vlan_tag_ctrl = {{outer_vlan_tag_ctrl}};
+{{#if (and (not (eq outer_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_DELETE')) (not (eq outer_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_NONE')))}}
+  vlan_tx_cfg.vlan_tag      = 0x{{uppercase (dec2hex outer_vlan_tag_fields.outer_vlan_tag)}}U;
+{{/if}}{{! (not (eq outer_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_DELETE')) && (not (eq outer_vlan_tag_ctrl 'HAL_ETH_VLAN_TAG_CTRL_NONE')) }}
+{{/with}}{{! tx_vlan_config.tx_outer_vlan_config }}
+{{/with}}{{! additional.vlan_global_config }}
+
+  if (HAL_ETH_SetConfigVlanTxQueue(&h{{@root.current_resource}}, HAL_ETH_TX_Q_NONE, &vlan_tx_cfg) != HAL_OK)
+  {
+    HAL_ETH_DeInit(&h{{@root.current_resource}});
+    return NULL;
+  }
+{{/if}}{{! (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC') }}
+{{#if (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_PACKET')}}
+  HAL_ETH_GetConfigVlanTxQueue(&h{{@root.current_resource}}, HAL_ETH_TX_Q_NONE, &vlan_tx_cfg);
+
+{{#with additional.vlan_global_config}}
+{{#with tx_vlan_config.tx_outer_vlan_config}}
+  vlan_tx_cfg.vlan_tag_type                                 = {{outer_vlan_tag_type}};
+{{/with}}{{! tx_vlan_config.tx_outer_vlan_config }}
+{{/with}}{{! additional.vlan_global_config }}
+  if (HAL_ETH_SetConfigVlanTxQueue(&h{{@root.current_resource}}, HAL_ETH_TX_Q_NONE, &vlan_tx_cfg) != HAL_OK)
+  {
+    HAL_ETH_DeInit(&h{{@root.current_resource}});
+    return NULL;
+  }
+{{/if}}{{! (eq additional.vlan_global_config.tx_outer_vlan_tag_input 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_PACKET') }}
+
+{{/if}}{{! additional.vlan_global_enable }}
 
 {{#each eth_tx_channels}}
 {{#if use_channel}}
@@ -341,9 +487,6 @@ hal_eth_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{/each}}{{! eth_rx_channels ~}}
 
-{{#with additional~}}
-{{/with}}{{! additional ~}}
-
 {{#with system~}}
 {{#with nvic~}}
 {{#if enable_global_interrupt~}}
@@ -408,28 +551,9 @@ hal_eth_handle_t *{{@root.fct_name}}_gethandle(void)
 }
 {{/if}}
 
-{{/with}}
+{{/with}}{{! root.eth_cxt ~}}
 
-{{#with security_privilege}}
-{{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/******************************************************************************/
-/*                      Privileged attribute management                       */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_privilege(void)
-{{else}}
-/******************************************************************************/
-/*                Security and privileged attributes management               */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-{{/if}}
-{
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/RIF}}
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-
-  return SYSTEM_OK;
-}
-{{/with}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 
 {{#if (not (eq @root.eth_exti_needs 'undefined'))}}
 /******************************************************************************/
@@ -437,7 +561,7 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void)
 /******************************************************************************/
 {{#> EXTI fct='exti_gethandle' needs=@root.eth_exti_needs~}}
 {{/EXTI}}
-{{/if}}
+{{/if}}{{! (not (eq root.eth_exti_needs 'undefined')) ~}}
 
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
 
@@ -467,6 +591,6 @@ system_status_t {{@root.fct_name}}_config_security_privilege(void)
 }
 */
     {{~/if}}{{!generate_handler}}
-  {{/each}}
+  {{/each}}{{! root.irq_info_list ~}}
 
 {{/helper_common_beautifier}}

@@ -54,6 +54,7 @@ extern "C" {
 {{assign 'LPUART_component' (helper_common_if_component_is_enabled @root.used_components 'LPUART')~}}
 {{assign 'OPAMP_component' (helper_common_if_component_is_enabled @root.used_components 'OPAMP')~}}
 {{assign 'PKA_component' (helper_common_if_component_is_enabled @root.used_components 'PKA')~}}
+{{assign 'PLAY_component' (helper_common_if_component_is_enabled @root.used_components 'PLAY')~}}
 {{assign 'PWR_component' (helper_common_if_component_is_enabled @root.used_components 'PWR')~}}
 {{assign 'RAMCFG_component' (helper_common_if_component_is_enabled @root.used_components 'RAMCFG')~}}
 {{assign 'RCC_component' (helper_common_if_component_is_enabled @root.used_components 'RCC')~}}
@@ -126,6 +127,9 @@ extern "C" {
 {{/if}}
 {{#if @root.PKA_component}}
 #include "stm32c5xx_ll_pka.h"
+{{/if}}
+{{#if @root.PLAY_component}}
+#include "stm32c5xx_ll_play.h"
 {{/if}}
 {{#if @root.PWR_component}}
 #include "stm32c5xx_ll_pwr.h"

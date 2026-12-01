@@ -81,15 +81,25 @@
                   "description": "Initialization code is not generated."
                 }
               ],
-              "default": "called"
+              "default": "called",
+              "actions": [
+                {
+                  "type": "set",
+                  "condition": "$pins.length == 0",
+                  "attributes": {
+                    "const": "disabled"
+                   }
+                 }
+               ]
             }
           }
         },
         "pins": {
           "type": "array",
           "title": "Pins",
-          "source": "$resource.pins",
+          "source": "$resource.pins.map(p => { const labels = p.userLabels ? p.userLabels.filter(l => l !== p.name) : []; return { ...p, title: labels.length > 0 ? `${p.name} (${labels.join(', ')})` : p.name }; })",
           "itemId": "name",
+          "itemTitle": "title",
           "itemVar": "resource",
           "items": {
             "type": "object",
@@ -97,7 +107,7 @@
             "properties": {
               "label_name": {
                   "type": "array",
-                  "title": "SW Label for signal",
+                  "title": "SW label for signal",
                   "items": {
                   "type": "string",
                 "actions": [
@@ -255,6 +265,11 @@
                         "computed": {
                           "default": "$common.helper_gpio_get_default_speed($resource.port, $resource.index)"
                         }
+                      },
+                      {
+                        "type": "info",
+                        "condition": "true",
+                        "message": "GPIO speed depends on several electrical parameters, such as the value of C(L). For further information, refer to the datasheet."
                       }
                     ],
                     "oneOf": [
@@ -334,6 +349,190 @@
                         "selector": "*"
                       }
                     ]
+                  }
+                }
+              },
+              "additional": {
+                "type": "object",
+                "title": "Advanced features",
+                "actions": [
+                  {
+                    "type": "include",
+                    "condition": "($resource.signal.type!=='additional') && ((($resource.ioStructureOptions.indexOf('h')!==-1) && ($config.basic.mode!=='ANALOG')) || $common.helper_gpio_get_retime_cfg($get('peripheral.hardwareIpDescription', 'GPIO' + $resource.port)?.features?.RETIME_CFG, $resource.index))"
+                  }
+                ],
+                "properties": {
+                  "high_speed_low_voltage": {
+                    "type": "boolean",
+                    "title": "High speed low voltage",
+                    "description": "Specifies whether high speed low voltage feature is enabled or disabled for the selected pin.",
+                    "actions": [
+                      {
+                        "type": "include",
+                        "condition": "($resource.ioStructureOptions.indexOf('h')!==-1) && ($config.basic.mode!=='ANALOG')"
+                      },
+                      {
+                        "type": "warning",
+                        "condition": "$value",
+                        "message": "It must be used only if the I/O supply voltage is below 2.7 V."
+                      }
+                    ],
+                    "variables": [
+                      {
+                        "on": "update-value",
+                        "name": "HAL_GPIO_CORE_USE_HSLV",
+                        "condition": "$value",
+                        "value": true
+                      }
+                    ],
+                    "default": false
+                  },
+                  "advanced_io": {
+                    "type": "boolean",
+                    "title": "Advanced IO",
+                    "description": "Specifies whether Advanced IO feature is enabled or disabled for the selected pin.",
+                    "actions": [
+                      {
+                        "type": "include",
+                        "condition": "$common.helper_gpio_get_retime_cfg($get('peripheral.hardwareIpDescription', 'GPIO' + $resource.port)?.features?.RETIME_CFG, $resource.index)"
+                      }
+                    ],
+                    "default": false
+                  },
+                  "delay": {
+                    "type": "integer",
+                    "title": "Delay",
+                    "description": "Specifies the delay for the selected pin in picoseconds.",
+                    "actions": [
+                      {
+                        "type": "include",
+                        "condition": "$item.additional.advanced_io"
+                      }
+                    ],
+                    "oneOf": [
+                      {
+                        "title": "0",
+                        "const": 0
+                      },
+                      {
+                        "title": "300",
+                        "const": 300
+                      },
+                      {
+                        "title": "500",
+                        "const": 500
+                      },
+                      {
+                        "title": "750",
+                        "const": 750
+                      },
+                      {
+                        "title": "1000",
+                        "const": 1000
+                      },
+                      {
+                        "title": "1250",
+                        "const": 1250
+                      },
+                      {
+                        "title": "1500",
+                        "const": 1500
+                      },
+                      {
+                        "title": "1750",
+                        "const": 1750
+                      },
+                      {
+                        "title": "2000",
+                        "const": 2000
+                      },
+                      {
+                        "title": "2250",
+                        "const": 2250
+                      },
+                      {
+                        "title": "2500",
+                        "const": 2500
+                      },
+                      {
+                        "title": "2750",
+                        "const": 2750
+                      },
+                      {
+                        "title": "3000",
+                        "const": 3000
+                      },
+                      {
+                        "title": "3250",
+                        "const": 3250
+                      }
+                    ],
+                    "default": 0
+                  },
+                  "delay_path": {
+                    "type": "string",
+                    "title": "Delay path",
+                    "description": "Specifies the delay path for the selected pin.",
+                    "actions": [
+                      {
+                        "type": "include",
+                        "condition": "$item.additional.advanced_io"
+                      },
+                      {
+                        "type": "enable",
+                        "condition": "($item.additional.delay!==0)",
+                        "message": "Delay path is available when delay is different from 0."
+                      }
+                    ],
+                    "oneOf": [
+                      {
+                        "title": "Output",
+                        "const": "OUT"
+                      },
+                      {
+                        "title": "Input",
+                        "const": "IN"
+                      }
+                    ],
+                    "default": "OUT"
+                  },
+                  "retime": {
+                    "type": "boolean",
+                    "title": "Retime",
+                    "description": "Specifies whether retime feature is enabled or disabled for the selected pin.",
+                    "actions": [
+                      {
+                        "type": "include",
+                        "condition": "$item.additional.advanced_io"
+                      }
+                    ],
+                    "default": false
+                  },
+                  "retime_configuration": {
+                    "type": "string",
+                    "title": "Retime",
+                    "description": "Specifies the retime edge for the selected pin.",
+                    "actions": [
+                      {
+                        "type": "include",
+                        "condition": "$item.additional.retime"
+                      }
+                    ],
+                    "oneOf": [
+                      {
+                        "title": "Rising",
+                        "const": "RISING"
+                      },
+                      {
+                        "title": "Falling",
+                        "const": "FALLING"
+                      },
+                      {
+                        "title": "Rising and falling",
+                        "const": "RISING_FALLING"
+                      }
+                    ],
+                    "default": "RISING"
                   }
                 }
               }

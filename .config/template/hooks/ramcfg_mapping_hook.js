@@ -24,35 +24,35 @@
  *
  * @param {string}   component_id         identifier of the component being processed by the codegen service
  * @param {array}    component_templates  array of templates for component_id
- * @param {function} get_hw_instances     function returning the hardware instances (from the configuration data model) associated to the component id
+ * @param {function} _get_hw_instances     function returning the hardware instances (from the configuration data model) associated to the component id
  * @param {function} get_sw_instances     function returning the software instances (from the configuration data model) associated to the component id
- * @param {object}   cfg_data             configuration data for the current software project
+ * @param {object}   _cfg_data             configuration data for the current software project
  * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
+ * @param {string}   _genfileslist_folder  where to write the list of files to be generated
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
 module.exports.main_grouping_hook = function (
   component_id,
   component_templates,
-  get_hw_instances,
+  _get_hw_instances,
   get_getters_context,
-  cfg_data,
+  _cfg_data,
   secure_ctxt,
-  genfileslist_folder,
+  _genfileslist_folder,
   debug_print,
-  strategy
+  _strategy
 ) {
+
+  const globalGetters = get_getters_context();
+  const strategy = globalGetters.envVarGettersAPI.EnvVarAPI.getVariableValue('SYSTEM_PROJECT_CODEGEN_STRATEGY') ?? 'HW';
   switch (strategy) {
     case "HW":
       return hw_grouping_hook(
         component_id,
         component_templates,
-        get_hw_instances,
         get_getters_context,
-        cfg_data,
         secure_ctxt,
-        genfileslist_folder,
         debug_print
       );
 
@@ -60,11 +60,8 @@ module.exports.main_grouping_hook = function (
       return sw_grouping_hook(
         component_id,
         component_templates,
-        get_hw_instances,
         get_getters_context,
-        cfg_data,
         secure_ctxt,
-        genfileslist_folder,
         debug_print
       );
 
@@ -81,22 +78,16 @@ module.exports.main_grouping_hook = function (
  *
  * @param {string}   component_id         identifier of the component being processed by the codegen service
  * @param {array}    component_templates  array of templates for component_id
- * @param {function} get_hw_instances     function returning the hardware instances (from the configuration data model) associated to the component id
  * @param {function} get_getters_context  function returning the DomainGettersAPI that contain the list of available getters
- * @param {object}   cfg_data             configuration data for the current software project
  * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
 function hw_grouping_hook(
   component_id,
   component_templates,
-  get_hw_instances,
   get_getters_context,
-  cfg_data,
   secure_ctxt,
-  genfileslist_folder,
   debug_print
 ) {
   let mapping_object = {}; /* the object to return the mapping rules */
@@ -112,8 +103,6 @@ function hw_grouping_hook(
   if (
     component_id == null ||
     component_templates == null ||
-    get_hw_instances == null ||
-    cfg_data == null ||
     secure_ctxt == null
   ) {
     if (debug === true) {
@@ -129,18 +118,18 @@ function hw_grouping_hook(
     }
   }
 
-  /*
-   * Retrieve all hardware instances associated to component_id in the configuration data
-   */
-  my_hw_instances = get_hw_instances(component_id, cfg_data);
-  // Keep only the child HW resource (change RAMCFG1.RAMCFG1_A to RAMCFG1_A)
-  // my_hw_instances = my_hw_instances.map(item => item.split('.')[1]);
-  console.info("my_hw_instances" + JSON.stringify(my_hw_instances))
-
   /**
     *   DomainGettersAPI { resourceManagerGettersAPI, pinoutGettersAPI, clockGettersAPI, swProjectLevelGettersAPI, swConfigGettersAPI, dmaGettersAPI, nvicGettersAPI, extiGettersAPI, envVarGettersAPI, hwPlateformGetters}
     */
   const globalGetters = get_getters_context();
+
+  /*
+   * Retrieve all hardware instances associated to component_id in the configuration data
+   */
+  my_hw_instances = globalGetters?.resourceManagerGettersAPI?.peripheralsResourceManagerAPI?.getPeripheralsBoundToSoftwareComponent(component_id);
+  // Keep only the child HW resource (change RAMCFG1.RAMCFG1_A to RAMCFG1_A)
+  // my_hw_instances = my_hw_instances.map(item => item.split('.')[1]);
+  console.info("my_hw_instances" + JSON.stringify(my_hw_instances))
 
   /**
     * Domain name: peripheralsResourceManagerAPI
@@ -346,7 +335,8 @@ function hw_grouping_hook(
           output: output_filename,
           generation_level: 'peripheral',
           context: relevantInstances,
-          peripheral: peripheral
+          peripheral: peripheral,
+          hw_resource: peripheral,
         };
         /* next array index */
         array_index++;
@@ -376,23 +366,17 @@ function hw_grouping_hook(
  *
  * @param {string}   component_id         identifier of the component being processed by the codegen service
  * @param {array}    component_templates  array of templates for component_id
- * @param {function} get_hw_instances     function returning the hardware instances (from the configuration data model) associated to the component id
  * @param {function} get_sw_instances     function returning the software instances (from the configuration data model) associated to the component id
- * @param {object}   cfg_data             configuration data for the current software project
  * @param {string}   secure_ctxt          indicates if the context is 'None' (no security), 'Secure' (secure context), 'Non-secure' (non-secure context)
- * @param {string}   genfileslist_folder  where to write the list of files to be generated
  * @param {function} debug_print          function to evacuate logs
  * @return object describing the mapping rules to be applied, empty object if nothing to process
  */
 function sw_grouping_hook(
   component_id,
   component_templates,
-  get_hw_instances,
   get_sw_instances,
-  cfg_data,
   secure_ctxt,
-  genfileslist_folder,
-  debugPrint
+  debug_print
 ) {
   let arrayIndex = 0;
   let mappingObject = [];

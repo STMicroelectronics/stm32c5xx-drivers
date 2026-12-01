@@ -176,51 +176,51 @@
               "default": 1,
               "oneOf": [
                 {
-                  "title": "DIV1",
+                  "title": "÷ 1",
                   "const": 1
                 },
                 {
-                  "title": "DIV2",
+                  "title": "÷ 2",
                   "const": 2
                 },
                 {
-                  "title": "DIV4",
+                  "title": "÷ 4",
                   "const": 4
                 },
                 {
-                  "title": "DIV6",
+                  "title": "÷ 6",
                   "const": 6
                 },
                 {
-                  "title": "DIV8",
+                  "title": "÷ 8",
                   "const": 8
                 },
                 {
-                  "title": "DIV10",
+                  "title": "÷ 10",
                   "const": 10
                 },
                 {
-                  "title": "DIV12",
+                  "title": "÷ 12",
                   "const": 12
                 },
                 {
-                  "title": "DIV16",
+                  "title": "÷ 16",
                   "const": 16
                 },
                 {
-                  "title": "DIV32",
+                  "title": "÷ 32",
                   "const": 32
                 },
                 {
-                  "title": "DIV64",
+                  "title": "÷ 64",
                   "const": 64
                 },
                 {
-                  "title": "DIV128",
+                  "title": "÷ 128",
                   "const": 128
                 },
                 {
-                  "title": "DIV256",
+                  "title": "÷ 256",
                   "const": 256
                 }
               ]
@@ -231,127 +231,127 @@
               "default": 2,
               "oneOf": [
                 {
-                  "title": "DIV2",
+                  "title": "÷ 2",
                   "const": 2
                 },
                 {
-                  "title": "DIV4",
+                  "title": "÷ 4",
                   "const": 4
                 },
                 {
-                  "title": "DIV6",
+                  "title": "÷ 6",
                   "const": 6
                 },
                 {
-                  "title": "DIV8",
+                  "title": "÷ 8",
                   "const": 8
                 },
                 {
-                  "title": "DIV10",
+                  "title": "÷ 10",
                   "const": 10
                 },
                 {
-                  "title": "DIV12",
+                  "title": "÷ 12",
                   "const": 12
                 },
                 {
-                  "title": "DIV14",
+                  "title": "÷ 14",
                   "const": 14
                 },
                 {
-                  "title": "DIV16",
+                  "title": "÷ 16",
                   "const": 16
                 },
                 {
-                  "title": "DIV18",
+                  "title": "÷ 18",
                   "const": 18
                 },
                 {
-                  "title": "DIV20",
+                  "title": "÷ 20",
                   "const": 20
                 },
                 {
-                  "title": "DIV22",
+                  "title": "÷ 22",
                   "const": 22
                 },
                 {
-                  "title": "DIV24",
+                  "title": "÷ 24",
                   "const": 24
                 },
                 {
-                  "title": "DIV26",
+                  "title": "÷ 26",
                   "const": 26
                 },
                 {
-                  "title": "DIV28",
+                  "title": "÷ 28",
                   "const": 28
                 },
                 {
-                  "title": "DIV30",
+                  "title": "÷ 30",
                   "const": 30
                 },
                 {
-                  "title": "DIV32",
+                  "title": "÷ 32",
                   "const": 32
                 },
                 {
-                  "title": "DIV34",
+                  "title": "÷ 34",
                   "const": 34
                 },
                 {
-                  "title": "DIV36",
+                  "title": "÷ 36",
                   "const": 36
                 },
                 {
-                  "title": "DIV38",
+                  "title": "÷ 38",
                   "const": 38
                 },
                 {
-                  "title": "DIV40",
+                  "title": "÷ 40",
                   "const": 40
                 },
                 {
-                  "title": "DIV42",
+                  "title": "÷ 42",
                   "const": 42
                 },
                 {
-                  "title": "DIV44",
+                  "title": "÷ 44",
                   "const": 44
                 },
                 {
-                  "title": "DIV46",
+                  "title": "÷ 46",
                   "const": 46
                 },
                 {
-                  "title": "DIV48",
+                  "title": "÷ 48",
                   "const": 48
                 },
                 {
-                  "title": "DIV50",
+                  "title": "÷ 50",
                   "const": 50
                 },
                 {
-                  "title": "DIV52",
+                  "title": "÷ 52",
                   "const": 52
                 },
                 {
-                  "title": "DIV54",
+                  "title": "÷ 54",
                   "const": 54
                 },
                 {
-                  "title": "DIV56",
+                  "title": "÷ 56",
                   "const": 56
                 },
                 {
-                  "title": "DIV58",
+                  "title": "÷ 58",
                   "const": 58
                 },
                 {
-                  "title": "DIV60",
+                  "title": "÷ 60",
                   "const": 60
                 },
                 {
-                  "title": "DIV62",
+                  "title": "÷ 62",
                   "const": 62
                 }
               ]
@@ -573,136 +573,6 @@
               "minimum": 0,
               "maximum": 255,
               "default": 0
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
-              "default": false
             }
           }
         },
@@ -933,7 +803,7 @@
                 },
                 "irq_handler_generation": {
                   "type": "boolean",
-                  "title": "IRQ Handler generation",
+                  "title": "IRQ handler generation",
                   "default": true,
                   "actions": [
                     {

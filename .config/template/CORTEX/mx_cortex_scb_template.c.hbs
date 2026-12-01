@@ -74,10 +74,10 @@ system_status_t mx_cortex_scb_init(void)
     {{#if @root.is_mpu_enabled}}
       {{#if basic.fault_management.enable_mem_management_fault}}
 
-  /* MemManagement fault is enabled by MPU */
+  /* MemManagement fault is enabled by default via MPU */
       {{~else}}
 
-  /* MemManagement fault is enabled by MPU, need disable */
+  /* MemManagement fault is enabled by default via MPU, will be disabled by SCB */
         {{~#if (eq @root.current_layer 'HAL')}}
 
   HAL_CORTEX_SCB_EnableHardFaultEscalation(HAL_CORTEX_SCB_MEM_MANAGEMENT_FAULT);

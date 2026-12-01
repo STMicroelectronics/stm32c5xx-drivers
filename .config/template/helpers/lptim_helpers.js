@@ -1,14 +1,17 @@
 
 /**
  * @file Helpers functions used for TIM SW component
- * @license
- * Copyright (c) 2024 STMicroelectronics.
- * All rights reserved.
- *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- */
+  * @license
+  * @attention
+  *
+  * Copyright (c) 2026 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  */
 /**
  * Check if at least one DMA channel has been enabled
  * @param {object} dma system.DMA_Settings object
@@ -251,10 +254,10 @@ function helper_lptim_need_gpio_channel(channels, channel_id) {
       return channel["_foreignKey"] === channel_id_str;
     });
     if (config_ch.use_channel == true &&
-       ((config_ch.channel_direction === 'Output' ) && 
+       ((config_ch.channel_direction === 'Output' ) &&
         (config_ch.output_configuration.use_gpio == true)) ||
        (config_ch.channel_direction === 'Input' &&
-       (config_ch.input_configuration.ic_source.source === 'AFI' || 
+       (config_ch.input_configuration.ic_source.source === 'AFI' ||
         config_ch.input_configuration.ic_source.source === 'GPIO'))) {
         result = true;
         console.info(`helper_lptim_need_gpio_channel: Use Channel and GPIO is true`);
@@ -285,6 +288,47 @@ function helper_lptim_need_gpio_input(data) {
     }
   } catch (e) {
     console.error(`helper_lptim_need_gpio_input: ${e}`);
+  }
+  return result;
+}
+/**
+ * Check if at least one GPIO is used by the LPTIM (input clocks, channels or external trigger)
+ * @param {object} basic basic view configuration
+ * @param {object} channels list of configured channels
+ * @param {object} additional additional view configuration
+ * @returns true or false
+ */
+function helper_lptim_need_at_least_one_gpio(basic, channels, additional) {
+  let result = false;
+  try {
+    if (basic === undefined) {
+      return false;
+    }
+
+    /* Check external trigger GPIO */
+    const ext_trig = additional?.external_trigger_config;
+    if (ext_trig?.use_external_trigger === true &&
+        (ext_trig?.source?.source === 'GPIO' || ext_trig?.source?.source === 'AFI')) {
+      return true;
+    }
+
+    /* Check input clock GPIOs (IN1/IN2) */
+    const clk_cfg = basic?.time_base?.clock_source_configuration;
+    if (helper_lptim_need_gpio_input(clk_cfg?.input1) === true ||
+        helper_lptim_need_gpio_input(clk_cfg?.input2) === true) {
+      return true;
+    }
+
+    /* Check channel GPIOs (CH1..CHx) */
+    if (channels !== undefined) {
+      for (const config_ch of channels) {
+        if (helper_lptim_need_gpio_channel(channels, config_ch._foreignKey) === true) {
+          return true;
+        }
+      }
+    }
+  } catch (e) {
+    console.error(`helper_lptim_need_at_least_one_gpio: ${e}`);
   }
   return result;
 }
@@ -329,6 +373,8 @@ function helper_lptim_convert_input_src(source, layer = "HAL") {
         "LPDMA1_CH1_TCF": "LPDMA_CH1_TC",
         "LPDMA1_CH1_TC": "LPDMA_CH1_TC",
         "GPDMA_CH1_TCF": "GPDMA_CH1_TC",
+        "GPDMA1_CH1_TCF": "GPDMA1_CH1_TC",
+        "GPDMA2_CH1_TCF": "GPDMA2_CH1_TC",
         "HSI/256": "HSI_256",
         "HSI/1024": "HSI_1024",
         "MSI/1024": "MSI_1024",
@@ -343,6 +389,10 @@ function helper_lptim_convert_input_src(source, layer = "HAL") {
         "SAI2_FS_A_IN": "SAI2_FS_A",
         "SAI1_FS_B_IN": "SAI1_FS_B",
         "SAI2_FS_B_IN": "SAI2_FS_B",
+        "CM33_EVENTOUT": "EVENTOUT",
+        "RCC_LSI_CK": "LSI",
+        "RCC_LSE_CK": "LSE",
+        "RCC_HSE_1MHZ_CK": "RCC_HSE_1MHZ",
       },
       LL: {
         "AFI": "GPIO",
@@ -350,6 +400,8 @@ function helper_lptim_convert_input_src(source, layer = "HAL") {
         "LPDMA1_CH1_TCF": "LPDMA_CH1_TC",
         "LPDMA1_CH1_TC": "LPDMA_CH1_TC",
         "GPDMA_CH1_TCF": "GPDMA_CH1_TC",
+        "GPDMA1_CH1_TCF": "GPDMA1_CH1_TC",
+        "GPDMA2_CH1_TCF": "GPDMA2_CH1_TC",
         "HSI/256": "HSI_256",
         "HSI/1024": "HSI_1024",
         "MSI/1024": "MSI_1024",
@@ -364,6 +416,10 @@ function helper_lptim_convert_input_src(source, layer = "HAL") {
         "SAI2_FS_A_IN": "SAI2_FS_A",
         "SAI1_FS_B_IN": "SAI1_FS_B",
         "SAI2_FS_B_IN": "SAI2_FS_B",
+        "CM33_EVENTOUT": "EVENTOUT",
+        "RCC_LSI_CK": "LSI",
+        "RCC_LSE_CK": "LSE",
+        "RCC_HSE_1MHZ_CK": "RCC_HSE_1MHZ",
       }
     };
     // Select the correct map for the layer
@@ -456,6 +512,7 @@ module.exports = {
   helper_lptim_find_channel_config,
   helper_lptim_need_gpio_channel,
   helper_lptim_need_gpio_input,
+  helper_lptim_need_at_least_one_gpio,
   helper_lptim_compute_frequency,
   helper_lptim_compute_prescaler,
   helper_lptim_compute_period,

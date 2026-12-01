@@ -102,6 +102,7 @@ uint32_t {{@root.current_resource}}BlockHeader[{{@root.ccm_heder_size}}] ={{@roo
 {{#if (eq @root.current_layer 'HAL')}}
 hal_aes_handle_t *{{@root.fct_name}}_init(void)
 {
+
   if (HAL_AES_Init(&h{{@root.current_resource}}, HAL_{{uppercase @root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -116,7 +117,10 @@ hal_aes_handle_t *{{@root.fct_name}}_init(void)
   hal_aes_ccm_config_t p_ccm_config;
 {{/if}}
 {{#if (eq aes_standard 1)}}
-  HAL_AES_ECB_SetConfig(&h{{@root.current_resource}});
+  if (HAL_AES_ECB_SetConfig(&h{{@root.current_resource}}) != HAL_OK)
+  {
+    return NULL;
+  }
 {{else if (eq aes_standard 2)}}
   if (HAL_AES_CBC_SetConfig(&h{{@root.current_resource}}, {{@root.current_resource}}IV) != HAL_OK)
   {
@@ -153,27 +157,40 @@ hal_aes_handle_t *{{@root.fct_name}}_init(void)
 {{#with key_settings}}
 {{#if (eq aes_key 1)}}
 
-  HAL_AES_SetNormalKey(&h{{@root.current_resource}}, HAL_AES_KEY_SIZE_{{key_size}}BIT, {{@root.current_resource}}Key);
+  if (HAL_AES_SetNormalKey(&h{{@root.current_resource}}, HAL_AES_KEY_SIZE_{{key_size}}BIT, {{@root.current_resource}}Key) != HAL_OK)
+  {
+    return NULL;
+  }
 {{else if (eq aes_key 2)}}
 
-  HAL_AES_SetSharedKey(&h{{@root.current_resource}}, HAL_AES_KEY_SIZE_{{key_size}}BIT);
+  if (HAL_AES_SetSharedKey(&h{{@root.current_resource}}, HAL_AES_KEY_SIZE_{{key_size}}BIT) != HAL_OK)
+  {
+    return NULL;
+  }
 {{else if (eq aes_key 3)}}
 
-  HAL_AES_SetHWKey(&h{{@root.current_resource}}, HAL_AES_KEY_SIZE_{{key_size}}BIT, HAL_AES_KEY_SELECT_{{key_select}}, HAL_AES_KEY_MODE_{{hw_mode}});
+  if (HAL_AES_SetHWKey(&h{{@root.current_resource}}, HAL_AES_KEY_SIZE_{{key_size}}BIT, HAL_AES_KEY_SELECT_{{key_select}}, HAL_AES_KEY_MODE_{{hw_mode}}) != HAL_OK)
+  {
+    return NULL;
+  }
 {{/if}}
 {{#if enable_key_protection}}
-  HAL_AES_EnableKeyProtection(&h{{@root.current_resource}});
+  if (HAL_AES_EnableKeyProtection(&h{{@root.current_resource}}) != HAL_OK)
+  {
+    return NULL;
+  }
 {{/if}}
 {{/with}}
 {{/if}}
 {{#if swapping}}
-  HAL_AES_SetDataSwapping(&h{{@root.current_resource}}, HAL_AES_DATA_SWAPPING_{{data_swapping}});
+  if (HAL_AES_SetDataSwapping(&h{{@root.current_resource}}, HAL_AES_DATA_SWAPPING_{{data_swapping}}) != HAL_OK)
+  {
+    return NULL;
+  }
 {{/if}}
 {{/with}}
 {{#if system.dma.enable_dma}}
-  /* Configure the DMA OUT */
-{{assign 'found_aes_dma' true~}}
-{{#> DMA_HAL fct='init' needs=system.dma.dma_config_out.needs}}
+{{#> DMA_HAL fct='init' needs=system.dma.dma_config_out.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Output DMA handle to the {{@root.current_resource}} handle */
@@ -182,8 +199,7 @@ hal_aes_handle_t *{{@root.fct_name}}_init(void)
     return NULL;
   }
 
-  /* Configure the DMA IN */
-{{#> DMA_HAL fct='init' needs=system.dma.dma_config_in.needs}}
+{{#> DMA_HAL fct='init' needs=system.dma.dma_config_in.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Input DMA handle to the {{@root.current_resource}} handle */
@@ -192,7 +208,7 @@ hal_aes_handle_t *{{@root.fct_name}}_init(void)
     return NULL;
   }
 
-{{/if}}{{! EnableDMA~}}
+{{/if}}
 
 {{#if (and system.nvic.enable_interruption (eq system.nvic.enable_interruption true))}}
   /* Enable the interruption for AES */
@@ -245,30 +261,13 @@ hal_aes_handle_t *{{@root.fct_name}}_gethandle(void)
 {{assign 'hal_handle_exist' 1~}}
 {{/if}}
 {{/if}}
-{{#with security_privilege}}
-
-{{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/******************************************************************************/
-/*                      Privileged attribute management                       */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_privilege(void)
-{{else}}
-/******************************************************************************/
-/*                Security and privileged attributes management               */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
+{{#if system.dma.enable_dma}}
+{{> DMA_HAL fct='init_independently' needs=system.dma.dma_config_out.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{> DMA_HAL fct='init_independently' needs=system.dma.dma_config_in.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 {{/if}}
-{
-{{> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}
-
-{{> DMA_HAL fct='dma_config_security' resource=@root.current_resource}}
-
-  return SYSTEM_OK;
-}
-{{/with}}
 {{/with}}
 {{/each}}
 
 {{> CORTEX fct='generate_irqhandler' type='implementation' component='AES'}}
 {{/helper_common_beautifier}}
+

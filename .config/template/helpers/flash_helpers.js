@@ -388,13 +388,9 @@ function helper_flash_get_unitary_irq_handler(additional, nvic) {
       { name: "HAL_FLASH_EraseByAddr_IRQHandler" },
       { name: "HAL_FLASH_ErasePage_IRQHandler" },
       { name: "HAL_FLASH_EraseBank_IRQHandler" },
-      { name: "HAL_FLASH_MassErase_IRQHandler" }
+      { name: "HAL_FLASH_MassErase_IRQHandler" },
+      { name: "HAL_FLASH_ECC_IRQHandler" }
     ];
-
-    // Conditionally add HAL_FLASH_ECC_IRQHandler
-    if (Boolean(additional.enable_single_ecc_interrupt)) {
-      list_unitary_apis.push({ name: "HAL_FLASH_ECC_IRQHandler" });
-    }
 
     // Conditionally add HAL_FLASH_ITF_IRQHandler
     if (Boolean(nvic.itf_irq_handler_generation)) {

@@ -267,7 +267,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -277,7 +277,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -287,7 +287,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -297,7 +297,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -307,7 +307,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -317,7 +317,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -327,7 +327,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -347,7 +347,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -357,7 +357,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -367,7 +367,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -377,7 +377,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -387,7 +387,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -397,7 +397,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -407,7 +407,7 @@
                       "actions": [
                         {
                           "type": "include",
-                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.FULL_VERSION == 1)"
+                          "condition": "($resource.features.FULL_VERSION == 1) && ($basic.data_size.extend_data_width) && ($resource.features.DATA_SIZE_32BITS == 1)"
                         }
                       ]
                     },
@@ -487,7 +487,7 @@
                   "description": "This prescaler divides the clock source frequency to get the final baud rate of SPI bus.",
                   "oneOf": [
                     {
-                      "title": "1",
+                      "title": "÷ 1",
                       "const": 1,
                       "actions": [
                         {
@@ -497,35 +497,35 @@
                       ]
                     },
                     {
-                      "title": "2",
+                      "title": "÷ 2",
                       "const": 2
                     },
                     {
-                      "title": "4",
+                      "title": "÷ 4",
                       "const": 4
                     },
                     {
-                      "title": "8",
+                      "title": "÷ 8",
                       "const": 8
                     },
                     {
-                      "title": "16",
+                      "title": "÷ 16",
                       "const": 16
                     },
                     {
-                      "title": "32",
+                      "title": "÷ 32",
                       "const": 32
                     },
                     {
-                      "title": "64",
+                      "title": "÷ 64",
                       "const": 64
                     },
                     {
-                      "title": "128",
+                      "title": "÷ 128",
                       "const": 128
                     },
                     {
-                      "title": "256",
+                      "title": "÷ 256",
                       "const": 256
                     }
                   ],
@@ -1121,7 +1121,7 @@
                 {
                   "on": "include",
                   "name": "SPI_CORE_USE_HAL_SPI_CRC",
-                  "value": true
+                  "semaphore": true
                 }
               ],
               "properties": {
@@ -1130,18 +1130,59 @@
                   "title": "CRC polynomial",
                   "description": "Set CRC generating polynomial as a 7, 8, 16 or 32-bit long value for a polynomial degree respectively equal to 7, 8, 16 or 32.",
                   "objectType": "polynomial",
-                  "size": [
-                    32,
-                    16,
-                    8,
-                    7
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "($resource.features.FULL_VERSION == 1) && ($resource.features.DATA_SIZE_32BITS == 1)",
+                      "attributes": {
+                        "size": [32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4],
+                        "default": {
+                          "value": 263,
+                          "size": 16
+                        }
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($resource.features.FULL_VERSION == 1) && ($resource.features.DATA_SIZE_32BITS != 1)",
+                      "attributes": {
+                        "size": [16,15,14,13,12,11,10,9,8,7,6,5,4],
+                        "default": {
+                          "value": 263,
+                          "size": 16
+                        }
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($resource.features.FULL_VERSION != 1) && ($resource.features.DATA_SIZE_32BITS == 1)",
+                      "attributes": {
+                        "size": [32,24,16,8],
+                        "default": {
+                          "value": 263,
+                          "size": 16
+                        }
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($resource.features.FULL_VERSION != 1) && ($resource.features.DATA_SIZE_32BITS != 1)",
+                      "attributes": {
+                        "size": [16,8],
+                        "default": {
+                          "value": 263,
+                          "size": 16
+                        }
+                      }
+                    }
                   ],
+                  "size": [32,31,30,29,28,27,26,25,24,23,22,21,20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4],
                   "force": [
                     0
                   ],
                   "default": {
                     "value": 263,
-                    "size": 32
+                    "size": 16
                   }
                 },
                 "crc_tx_init_pattern": {
@@ -1218,15 +1259,15 @@
                     },
                     {
                       "type": "set",
-                      "condition": "($additional.enable_ti_mode === 'EnableTI') || ($additional.nss_config_t.nss_pulse)",
+                      "condition": "($additional.enable_ti_mode === 'EnableTI')",
                       "attributes": {
                         "const": "LOW"
                       }
                     },
                     {
                       "type": "disable",
-                      "condition": "($additional.enable_ti_mode === 'EnableTI') || ($additional.nss_config_t.nss_pulse)",
-                      "message": "NSS signal polarity is not configurable in TI mode or when NSS pulse mode is enabled."
+                      "condition": "($additional.enable_ti_mode === 'EnableTI')",
+                      "message": "NSS signal polarity is not configurable in TI mode."
                     }
                   ],
                   "oneOf": [
@@ -1361,7 +1402,7 @@
             },
             "set_midi_idleness_delay": {
               "type": "string",
-              "title": "Master Inter Data Idleness",
+              "title": "Master inter data idleness",
               "oneOf": [
                 {
                   "title": "0 cycle",
@@ -1543,136 +1584,6 @@
                   "default": false
                 }
               }
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
-              "default": false
             }
           }
         },
@@ -1958,7 +1869,7 @@
                 },
                 "irq_handler_generation": {
                   "type": "boolean",
-                  "title": "IRQ Handler generation",
+                  "title": "IRQ handler generation",
                   "default": true,
                   "actions": [
                     {

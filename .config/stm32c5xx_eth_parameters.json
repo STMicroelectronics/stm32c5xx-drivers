@@ -1,14 +1,10 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema",
-  "version": "0.0.1",
   "componentid": "::Device:STM32CubeMX2 Config:ETH",
   "grammarVersion": "3.8",
+  "version": "1.0.0",
   "type": "object",
   "functions": [
-    {
-      "path": ".config/template/helpers/common_helpers.js",
-      "accessor": "common"
-    },
     {
       "path": ".config/template/helpers/eth_helpers.js",
       "accessor": "common_eth"
@@ -42,7 +38,7 @@
             },
             "layer": {
               "type": "string",
-              "title": "Software Layer",
+              "title": "Software layer",
               "oneOf": [
                 {
                   "title": "HAL",
@@ -60,7 +56,7 @@
                 {
                   "on": "update-value",
                   "name": "HAL_ETH_PROJECT_USE_HAL",
-                  "condition": "$common.helper_common_display_object($resource) && ($value === 'HAL')",
+                  "condition": "$value === 'HAL'",
                   "semaphore": true
                 }
               ],
@@ -95,53 +91,8 @@
           "title": "Main features",
           "type": "object",
           "properties": {
-            "eth_kernel_clock_source": {
-              "type": "string",
-              "title": "Kernel clock source",
-              "description": "Ethernet kernel clock source can be modified in clock tree.",
-              "actions": [
-                {
-                  "type": "disable",
-                  "condition": "true",
-                  "message": "The clock source is determined by the selected clock source in the clock tree and cannot be directly edited here. Please modify the clock tree configuration to change the Ethernet kernel clock source."
-                },
-                {
-                  "type": "set",
-                  "condition": "true",
-                  "computed": {
-                    "const": "$get('clock.input', $resource.id)"
-                  }
-                }
-              ],
-              "default": ""
-            },
-            "eth_kernel_clock_frequency": {
-              "type": "string",
-              "title": "Kernel clock frequency",
-              "description": "Ethernet kernel clock frequency can be modified in clock tree.",
-              "actions": [
-                {
-                  "type": "disable",
-                  "condition": "true",
-                  "message": "The clock frequency is determined by the selected clock source in the clock tree and cannot be directly edited here. Please modify the clock tree configuration to change the Ethernet kernel clock frequency."
-                },
-                {
-                  "type": "set",
-                  "condition": "($get('clock.frequency', $resource.id)) > 0",
-                  "computed": {
-                    "const": "$get('clock.frequency', $resource.id) / 1000000 + ' MHz'"
-                  }
-                },
-                {
-                  "type": "warning",
-                  "condition": "($value !== '25 MHz') && ($value !== '50 MHz') && ($value !== '100 MHz') && ($value !== '125 MHz')",
-                  "message": "The internal clock provided to the Ethernet IP should be 25, 50, 100, or 125 MHz depending on the selected media interface."
-                }
-              ],
-              "default": ""
-            },
             "media_interface": {
-              "title": "Media Interface",
+              "title": "Media interface",
               "type": "string",
               "default": "HAL_ETH_MEDIA_IF_RMII",
               "actions": [
@@ -199,13 +150,13 @@
               ]
             },
             "mac_addr_auto_generation": {
-              "title": "Automatic MAC Address Generation",
+              "title": "Automatic MAC address generation",
               "description": "If the box is checked, the MAC Address will be generated based on the Device Unique ID.",
               "type": "boolean",
               "default": false
             },
             "mac_addr": {
-              "title": "MAC Address",
+              "title": "MAC address",
               "description": "MAC Address User Defined Value.",
               "type": "string",
               "minLength": 17,
@@ -230,6 +181,20 @@
                 "speed": {
                   "type": "string",
                   "title": "Speed",
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "$basic.media_interface === 'HAL_ETH_MEDIA_IF_OA_3P'",
+                      "attributes": {
+                        "const": "HAL_ETH_MAC_SPEED_10M"
+                      }
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "$basic.media_interface === 'HAL_ETH_MEDIA_IF_OA_3P'",
+                      "message": "10BASE-T1S operates at 10 Mbit/s."
+                    }
+                  ],
                   "oneOf": [
                     {
                       "title": "10 Mbits",
@@ -254,7 +219,7 @@
                 },
                 "duplex_mode": {
                   "type": "string",
-                  "title": "Duplex Mode",
+                  "title": "Duplex mode",
                   "oneOf": [
                     {
                       "title": "Half-duplex",
@@ -269,7 +234,7 @@
                 },
                 "loopback_mode": {
                   "type": "boolean",
-                  "title": "Loopback Mode",
+                  "title": "Loopback mode",
                   "description": "Enable the loopback mode for the Ethernet MAC.",
                   "default": false
                 }
@@ -277,8 +242,8 @@
             },
             "max_tx_ch_nb": {
               "type": "integer",
-              "title": "User defined number of transmit channels",
-              "description": "Provides the user defined number of transmit channels to be used by the application. The maximum number of channels that can be configured is limited by the ETH_NUM_TXQ feature of the selected device.",
+              "title": "Maximum transmit channel index",
+              "description": "Specifies the maximum transmit channel index that can be used by the application. Each channel can be individually enabled and configured.",
               "minimum": 1,
               "display_format": [
                 "dec"
@@ -300,8 +265,8 @@
             },
             "max_rx_ch_nb": {
               "type": "integer",
-              "title": "User defined number of receive channels",
-              "description": "Provides the user defined number of receive channels to be used by the application. The maximum number of channels that can be configured is limited by the ETH_NUM_RXQ feature of the selected device.",
+              "title": "Maximum receive channel index",
+              "description": "Specifies the maximum receive channel index that can be used by the application. Each channel can be individually enabled and configured.",
               "minimum": 1,
               "display_format": [
                 "dec"
@@ -323,8 +288,503 @@
             }
           }
         },
+        "additional": {
+          "type": "object",
+          "title": "Advanced features",
+          "properties": {
+            "enable_wakeup_interrupt": {
+              "type": "boolean",
+              "title": "Wakeup interrupt",
+              "default": false
+            },
+            "enable_phy_interrupt": {
+              "type": "boolean",
+              "title": "PHY interrupt",
+              "description": "PHY interrupt signal (PHY_INTn) for ETH peripheral.",
+              "default": false
+            },
+            "vlan_global_enable": {
+              "type": "boolean",
+              "title": "VLAN tagging",
+              "description": "Enable or disable the global VLAN configuration.",
+              "default": false
+            },
+            "vlan_global_config": {
+              "type": "object",
+              "title": "VLAN global",
+              "actions": [
+                {
+                  "type": "enable",
+                  "condition": "$additional.vlan_global_enable",
+                  "message": "Enable VLAN tagging to configure the global VLAN parameters."
+                }
+              ],
+              "properties": {
+                "vlan_tag_mode": {
+                  "type": "string",
+                  "title": "Tag mode",
+                  "description": "Selects the VLAN tagging mode used by the Ethernet MAC VLAN processing logic.",
+                  "oneOf": [
+                    {
+                      "title": "Single tag mode",
+                      "const": "HAL_ETH_MAC_VLAN_TAG_SINGLE"
+                    },
+                    {
+                      "title": "Double tag mode",
+                      "const": "HAL_ETH_MAC_VLAN_TAG_DOUBLE"
+                    }
+                  ],
+                  "default": "HAL_ETH_MAC_VLAN_TAG_DOUBLE"
+                },
+                "tx_outer_vlan_tag_input": {
+                  "type": "string",
+                  "title": "Tx Outer tag input",
+                  "description": "Selects the source of the Tx Outer tag fields inserted in transmitted frames.",
+                  "oneOf": [
+                    {
+                      "title": "Global",
+                      "const": "HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC"
+                    },
+                    {
+                      "title": "Per channel",
+                      "const": "HAL_ETH_MAC_TX_VLAN_TAG_INPUT_CBTI",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$resource.features.ETH_NUM_TXQ > 1"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "Per packet",
+                      "const": "HAL_ETH_MAC_TX_VLAN_TAG_INPUT_PACKET"
+                    }
+                  ],
+                  "default": "HAL_ETH_MAC_TX_VLAN_TAG_INPUT_PACKET"
+                },
+                "svlan_ctrl": {
+                  "type": "boolean",
+                  "title": "S-VLAN packet recognition",
+                  "description": "Enables or disables S-VLAN packet recognition. When enabled, packets with EtherType = 0x88A8 are considered as valid VLAN-tagged packets.",
+                  "default": false
+                },
+                "tx_vlan_config": {
+                  "type": "object",
+                  "title": "Tx VLAN",
+                  "description": "Global VLAN configuration for the Tx path.",
+                  "properties": {
+                    "tx_outer_vlan_config": {
+                      "type": "object",
+                      "title": "Outer tag",
+                      "description": "Global outer VLAN configuration for all Tx channels.",
+                      "actions": [
+                        {
+                          "type": "enable",
+                          "condition": "($additional.vlan_global_config.tx_outer_vlan_tag_input === 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC') || ($additional.vlan_global_config.tx_outer_vlan_tag_input === 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_PACKET')",
+                          "message": "This parameter is disabled for Per channel tag input and enabled for Global and Per packet tag inputs."
+                        }
+                      ],
+                      "properties": {
+                        "outer_vlan_tag_type": {
+                          "type": "string",
+                          "title": "Outer tag type",
+                          "description": "Selects whether the Outer tag handled by the MAC is a Customer VLAN tag or a Service VLAN tag.",
+                          "actions": [
+                            {
+                              "type": "set",
+                              "condition": "$additional.vlan_global_config.vlan_tag_mode === 'HAL_ETH_MAC_VLAN_TAG_DOUBLE' && $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_type === 'HAL_ETH_VLAN_TAG_TYPE_SVLAN' && ($additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE' || ($additional.vlan_global_config.tx_outer_vlan_tag_input === 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC' && ($additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE')))",
+                              "attributes": {
+                                "const": "HAL_ETH_VLAN_TAG_TYPE_SVLAN"
+                              }
+                            },
+                            {
+                              "type": "disable",
+                              "condition": "$additional.vlan_global_config.vlan_tag_mode === 'HAL_ETH_MAC_VLAN_TAG_DOUBLE' && $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_type === 'HAL_ETH_VLAN_TAG_TYPE_SVLAN' && ($additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE' || ($additional.vlan_global_config.tx_outer_vlan_tag_input === 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC' && ($additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE')))",
+                              "message": "In double tag mode, the Outer tag must be S-VLAN when the Inner tag is S-VLAN and an insertion or a replacement is enabled on the Outer or Inner tag."
+                            }
+                          ],
+                          "oneOf": [
+                            {
+                              "title": "Customer VLAN tag (C-VLAN)",
+                              "const": "HAL_ETH_VLAN_TAG_TYPE_CVLAN"
+                            },
+                            {
+                              "title": "Service VLAN tag (S-VLAN)",
+                              "const": "HAL_ETH_VLAN_TAG_TYPE_SVLAN",
+                              "actions": [
+                                {
+                                  "type": "enable",
+                                  "condition": "$additional.vlan_global_config.svlan_ctrl === true",
+                                  "message": "S-VLAN tag type is enabled only when S-VLAN packet recognition is enabled."
+                                }
+                              ]
+                            }
+                          ],
+                          "default": "HAL_ETH_VLAN_TAG_TYPE_CVLAN"
+                        },
+                        "outer_vlan_tag_ctrl": {
+                          "type": "string",
+                          "title": "Outer tag control",
+                          "description": "Outer tag Control (VLC[1:0]) in transmit path.",
+                          "actions": [
+                            {
+                              "type": "enable",
+                              "condition": "$additional.vlan_global_config.tx_outer_vlan_tag_input === 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC'",
+                              "message": "Outer tag control is available only when the tag input comes from the MAC."
+                            }
+                          ],
+                          "oneOf": [
+                            {
+                              "title": "None",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_NONE"
+                            },
+                            {
+                              "title": "VLAN tag deletion",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_DELETE"
+                            },
+                            {
+                              "title": "VLAN tag insertion",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_INSERT"
+                            },
+                            {
+                              "title": "VLAN tag replacement",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_REPLACE"
+                            }
+                          ],
+                          "default": "HAL_ETH_VLAN_TAG_CTRL_NONE"
+                        },
+                        "outer_vlan_tag_fields": {
+                          "type": "object",
+                          "title": "Outer tag fields",
+                          "description": "Bitfield organization of the 16-bit Outer tag value.",
+                          "actions": [
+                            {
+                              "type": "enable",
+                              "condition": "$additional.vlan_global_config.tx_outer_vlan_tag_input === 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_MAC' && $additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl !== 'HAL_ETH_VLAN_TAG_CTRL_DELETE' && $additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl !== 'HAL_ETH_VLAN_TAG_CTRL_NONE'",
+                              "message": "Outer tag fields are available only for Global tag input and when VLAN tag insertion or VLAN tag replacement is selected."
+                            }
+                          ],
+                          "properties": {
+                            "vid": {
+                              "type": "integer",
+                              "title": "VLAN identifier",
+                              "description": "A 12-bit field specifying the VLAN to which the frame belongs. The values 0 and 4095 (0x000 and 0xFFF) are reserved.",
+                              "display_format": [
+                                "dec",
+                                "hex"
+                              ],
+                              "minimum": 0,
+                              "maximum": 4095,
+                              "default": 1,
+                              "actions": [
+                                {
+                                  "type": "warning",
+                                  "condition": "($value === 4095)",
+                                  "message": "The value 4095 (0xFFF) is reserved for VID."
+                                }
+                              ]
+                            },
+                            "pcp": {
+                              "type": "string",
+                              "title": "Priority code point",
+                              "description": "A 3-bit field which refers to the IEEE 802.1p class of service (CoS) and maps to the frame priority level. Different PCP values can be used to prioritize different classes of traffic.",
+                              "oneOf": [
+                                {
+                                  "title": "0",
+                                  "const": "0"
+                                },
+                                {
+                                  "title": "1",
+                                  "const": "1"
+                                },
+                                {
+                                  "title": "2",
+                                  "const": "2"
+                                },
+                                {
+                                  "title": "3",
+                                  "const": "3"
+                                },
+                                {
+                                  "title": "4",
+                                  "const": "4"
+                                },
+                                {
+                                  "title": "5",
+                                  "const": "5"
+                                },
+                                {
+                                  "title": "6",
+                                  "const": "6"
+                                },
+                                {
+                                  "title": "7",
+                                  "const": "7"
+                                }
+                              ],
+                              "default": "0"
+                            },
+                            "dei": {
+                              "type": "boolean",
+                              "title": "Drop eligible indicator",
+                              "description": "A 1-bit field. May be used separately or in conjunction with PCP to indicate frames eligible to be dropped in the presence of congestion.",
+                              "default": false
+                            },
+                            "outer_vlan_tag": {
+                              "type": "integer",
+                              "title": "Outer tag",
+                              "description": "Outer tag value applied to all transmitted packets. Bits [15:13] are PCP, bit [12] is DEI, and bits [11:0] are VID. This field must only be updated when the Tx channels are inactive.",
+                              "display_format": [
+                                "hex"
+                              ],
+                              "actions": [
+                                {
+                                  "type": "disable",
+                                  "condition": "true",
+                                  "message": "The Outer tag value is computed. Please update the fields to change the Outer tag value accordingly."
+                                },
+                                {
+                                  "type": "set",
+                                  "condition": "true",
+                                  "computed": {
+                                    "const": "((Number($additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_fields.pcp) & 0x7) << 13) | (($additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_fields.dei ? 1 : 0) << 12) | ($additional.vlan_global_config.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_fields.vid & 0xFFF)"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "tx_inner_vlan_config": {
+                      "type": "object",
+                      "title": "Inner tag",
+                      "description": "Global inner VLAN configuration for all Tx channels.",
+                      "actions": [
+                        {
+                          "type": "enable",
+                          "condition": "$additional.vlan_global_config.vlan_tag_mode === 'HAL_ETH_MAC_VLAN_TAG_DOUBLE'",
+                          "message": "Inner VLAN configuration is available only in double tag mode."
+                        }
+                      ],
+                      "properties": {
+                        "inner_vlan_tag_input": {
+                          "type": "string",
+                          "title": "Inner tag input",
+                          "description": "Selects whether the Tx Inner tag fields inserted in transmitted frames are taken from the Tx descriptor or from the MAC register.",
+                          "oneOf": [
+                            {
+                              "title": "MAC register",
+                              "const": "HAL_ETH_MAC_TX_INNER_VLAN_TAG_INPUT_MAC"
+                            },
+                            {
+                              "title": "Tx packet descriptor",
+                              "const": "HAL_ETH_MAC_TX_INNER_VLAN_TAG_INPUT_PACKET"
+                            }
+                          ],
+                          "default": "HAL_ETH_MAC_TX_INNER_VLAN_TAG_INPUT_PACKET"
+                        },
+                        "inner_vlan_tag_type": {
+                          "type": "string",
+                          "title": "Inner tag type",
+                          "description": "Selects whether the Inner tag handled by the MAC is a Customer VLAN tag or a Service VLAN tag.",
+                          "oneOf": [
+                            {
+                              "title": "Customer VLAN tag (C-VLAN)",
+                              "const": "HAL_ETH_VLAN_TAG_TYPE_CVLAN"
+                            },
+                            {
+                              "title": "Service VLAN tag (S-VLAN)",
+                              "const": "HAL_ETH_VLAN_TAG_TYPE_SVLAN",
+                              "actions": [
+                                {
+                                  "type": "enable",
+                                  "condition": "$additional.vlan_global_config.svlan_ctrl === true",
+                                  "message": "S-VLAN tag type is enabled only when S-VLAN packet recognition is enabled."
+                                }
+                              ]
+                            }
+                          ],
+                          "default": "HAL_ETH_VLAN_TAG_TYPE_CVLAN"
+                        },
+                        "inner_vlan_tag_ctrl": {
+                          "type": "string",
+                          "title": "Inner tag control",
+                          "description": "Inner tag Control (VLC[1:0]) in transmit path.",
+                          "oneOf": [
+                            {
+                              "title": "None",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_NONE"
+                            },
+                            {
+                              "title": "VLAN tag deletion",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_DELETE"
+                            },
+                            {
+                              "title": "VLAN tag insertion",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_INSERT"
+                            },
+                            {
+                              "title": "VLAN tag replacement",
+                              "const": "HAL_ETH_VLAN_TAG_CTRL_REPLACE"
+                            }
+                          ],
+                          "default": "HAL_ETH_VLAN_TAG_CTRL_NONE"
+                        },
+                        "inner_vlan_tag_fields": {
+                          "type": "object",
+                          "title": "Inner tag fields",
+                          "description": "Bitfield organization of the 16-bit Inner tag value.",
+                          "actions": [
+                            {
+                              "type": "enable",
+                              "condition": "$additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl !== 'HAL_ETH_VLAN_TAG_CTRL_DELETE' && $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl !== 'HAL_ETH_VLAN_TAG_CTRL_NONE'",
+                              "message": "Inner tag fields are enabled only when VLAN tag insertion or VLAN tag replacement is selected."
+                            }
+                          ],
+                          "properties": {
+                            "vid": {
+                              "type": "integer",
+                              "title": "VLAN identifier",
+                              "description": "A 12-bit field specifying the VLAN to which the frame belongs. The values 0 and 4095 (0x000 and 0xFFF) are reserved.",
+                              "display_format": [
+                                "dec",
+                                "hex"
+                              ],
+                              "minimum": 0,
+                              "maximum": 4095,
+                              "default": 1,
+                              "actions": [
+                                {
+                                  "type": "warning",
+                                  "condition": "($value === 4095)",
+                                  "message": "The value 4095 (0xFFF) is reserved for VID."
+                                }
+                              ]
+                            },
+                            "pcp": {
+                              "type": "string",
+                              "title": "Priority code point",
+                              "description": "A 3-bit field which refers to the IEEE 802.1p class of service (CoS) and maps to the frame priority level. Different PCP values can be used to prioritize different classes of traffic.",
+                              "oneOf": [
+                                {
+                                  "title": "0",
+                                  "const": "0"
+                                },
+                                {
+                                  "title": "1",
+                                  "const": "1"
+                                },
+                                {
+                                  "title": "2",
+                                  "const": "2"
+                                },
+                                {
+                                  "title": "3",
+                                  "const": "3"
+                                },
+                                {
+                                  "title": "4",
+                                  "const": "4"
+                                },
+                                {
+                                  "title": "5",
+                                  "const": "5"
+                                },
+                                {
+                                  "title": "6",
+                                  "const": "6"
+                                },
+                                {
+                                  "title": "7",
+                                  "const": "7"
+                                }
+                              ],
+                              "default": "0"
+                            },
+                            "dei": {
+                              "type": "boolean",
+                              "title": "Drop eligible indicator",
+                              "description": "A 1-bit field. May be used separately or in conjunction with PCP to indicate frames eligible to be dropped in the presence of congestion.",
+                              "default": false
+                            },
+                            "inner_vlan_tag": {
+                              "type": "integer",
+                              "title": "Inner tag",
+                              "description": "Inner tag value applied to all transmitted packets. Bits [15:13] are PCP, bit [12] is DEI, and bits [11:0] are VID. This field must only be updated when the Tx channels are inactive.",
+                              "display_format": [
+                                "hex"
+                              ],
+                              "actions": [
+                                {
+                                  "type": "disable",
+                                  "condition": "true",
+                                  "message": "The Inner tag value is computed. Please update the fields to change the Inner tag value accordingly."
+                                },
+                                {
+                                  "type": "set",
+                                  "condition": "true",
+                                  "computed": {
+                                    "const": "((Number($additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_fields.pcp) & 0x7) << 13) | (($additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_fields.dei ? 1 : 0) << 12) | ($additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_fields.vid & 0xFFF)"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "rx_vlan_config": {
+                  "type": "object",
+                  "title": "Rx VLAN",
+                  "description": "Global VLAN configuration for the Rx path.",
+                  "properties": {
+                    "outer_vlan_tag_in_status": {
+                      "type": "boolean",
+                      "title": "Outer tag in Rx status",
+                      "description": "Enable or disable reporting of the Outer tag in the Rx status when present.",
+                      "default": true
+                    },
+                    "inner_vlan_tag_in_status": {
+                      "type": "boolean",
+                      "title": "Inner tag in Rx status",
+                      "description": "Enable or disable reporting of the Inner tag in the Rx status when present.",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$additional.vlan_global_config.vlan_tag_mode === 'HAL_ETH_MAC_VLAN_TAG_DOUBLE'"
+                        }
+                      ],
+                      "default": true
+                    },
+                    "outer_vlan_tag_strip": {
+                      "type": "boolean",
+                      "title": "Outer tag stripping",
+                      "description": "Enable or disable Outer tag stripping on the Rx path.",
+                      "default": false
+                    },
+                    "inner_vlan_tag_strip": {
+                      "type": "boolean",
+                      "title": "Inner tag stripping",
+                      "description": "Enable or disable Inner tag stripping on the Rx path.",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "$additional.vlan_global_config.vlan_tag_mode === 'HAL_ETH_MAC_VLAN_TAG_DOUBLE'"
+                        }
+                      ],
+                      "default": false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "eth_tx_channels": {
-          "title": "Tx Channels",
+          "title": "Tx channels",
           "rendering": "channel-tabs",
           "type": "array",
           "strictMaxItems": false,
@@ -358,6 +818,31 @@
                     "message": "Channel not available on the selected device."
                   }
                 ]
+              },
+              "labels": {
+                "type": "array",
+                "title": "Add a label",
+                "$comment": "User labels for this channel, creates aliases in mx_eth.h file",
+                "actions": [
+                  {
+                    "type": "include",
+                    "condition": "$item.use_channel"
+                  }
+                ],
+                "items": {
+                  "type": "string",
+                  "actions": [
+                    {
+                      "type": "error",
+                      "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
+                      "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
+                    }
+                  ],
+                  "minLength": 0,
+                  "maxLength": 32,
+                  "unique": "project",
+                  "default": ""
+                }
               },
               "basic": {
                 "type": "object",
@@ -440,7 +925,7 @@
                   },
                   "event_mode": {
                     "type": "string",
-                    "title": "FIFO Event Mode",
+                    "title": "FIFO event mode",
                     "oneOf": [
                       {
                         "title": "Disabled",
@@ -497,41 +982,41 @@
                 ],
                 "properties": {
                   "dma_channel_config": {
-                    "title": "DMA Channel",
+                    "title": "DMA channel",
                     "type": "object",
                     "properties": {
                       "tx_dma_burst_length": {
                         "type": "string",
-                        "title": "Burst Length",
+                        "title": "Burst length",
                         "description": "Indicates the maximum number of beats to be transferred in one DMA transaction.",
                         "oneOf": [
                           {
-                            "title": "1 Beat",
+                            "title": "1 beat",
                             "const": "HAL_ETH_DMA_TX_BLEN_1_BEAT",
                             "description": "DMA Transmit Programmable Burst Length = 1 beat."
                           },
                           {
-                            "title": "2 Beats",
+                            "title": "2 beats",
                             "const": "HAL_ETH_DMA_TX_BLEN_2_BEAT",
                             "description": "DMA Transmit Programmable Burst Length = 2 beats."
                           },
                           {
-                            "title": "4 Beats",
+                            "title": "4 beats",
                             "const": "HAL_ETH_DMA_TX_BLEN_4_BEAT",
                             "description": "DMA Transmit Programmable Burst Length = 4 beats."
                           },
                           {
-                            "title": "8 Beats",
+                            "title": "8 beats",
                             "const": "HAL_ETH_DMA_TX_BLEN_8_BEAT",
                             "description": "DMA Transmit Programmable Burst Length = 8 beats."
                           },
                           {
-                            "title": "16 Beats",
+                            "title": "16 beats",
                             "const": "HAL_ETH_DMA_TX_BLEN_16_BEAT",
                             "description": "DMA Transmit Programmable Burst Length = 16 beats."
                           },
                           {
-                            "title": "32 Beats",
+                            "title": "32 beats",
                             "const": "HAL_ETH_DMA_TX_BLEN_32_BEAT",
                             "description": "DMA Transmit Programmable Burst Length = 32 beats."
                           }
@@ -552,13 +1037,13 @@
                     }
                   },
                   "mtl_queue_config": {
-                    "title": "MTL Queue",
-                    "description": "Allows to configure the media transaction layer parameters for the transmit queue.",
+                    "title": "MTL queue",
+                    "description": "Fixed media transaction layer (MTL) parameters for the transmit queue.",
                     "type": "object",
                     "properties": {
                       "enable_av_mode": {
                         "type": "boolean",
-                        "title": "AV Mode",
+                        "title": "AV mode",
                         "description": "Enable Audio and video mode for the transmit queue. In this mode, the queue operates with specific scheduling and flow control mechanisms optimized for audio and video traffic.",
                         "default": false,
                         "actions": [
@@ -568,10 +1053,76 @@
                           }
                         ]
                       },
+                      "transmit_queue_mode": {
+                        "type": "string",
+                        "title": "Operating mode",
+                        "description": "Transmit queue operating mode, this parameter is fixed to Store and forward.",
+                        "actions": [
+                          {
+                            "type": "set",
+                            "condition": "$channel.id < $basic.max_tx_ch_nb",
+                            "computed": {
+                              "const": "HAL_ETH_MTL_TX_Q_STORE_AND_FORWARD"
+                            }
+                          }
+                        ],
+                        "oneOf": [
+                          {
+                            "title": "Store and forward",
+                            "const": "HAL_ETH_MTL_TX_Q_STORE_AND_FORWARD"
+                          },
+                          {
+                            "title": "Threshold control 32 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_32_BYTE"
+                          },
+                          {
+                            "title": "Threshold control 64 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_64_BYTE"
+                          },
+                          {
+                            "title": "Threshold control 96 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_96_BYTE"
+                          },
+                          {
+                            "title": "Threshold control 128 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_128_BYTE"
+                          },
+                          {
+                            "title": "Threshold control 192 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_192_BYTE"
+                          },
+                          {
+                            "title": "Threshold control 256 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_256_BYTE"
+                          },
+                          {
+                            "title": "Threshold control 384 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_384_BYTE"
+                          },
+                          {
+                            "title": "Threshold control 512 bytes",
+                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_512_BYTE"
+                          }
+                        ],
+                        "default": "HAL_ETH_MTL_TX_Q_STORE_AND_FORWARD"
+                      },
                       "queue_size_byte": {
                         "type": "string",
                         "title": "Size",
+                        "description": "Transmit queue size, this parameter is fixed to 2048 bytes.",
                         "actions": [
+                          {
+                            "type": "set",
+                            "condition": "$item.additional.mtl_queue_config.transmit_queue_mode === 'HAL_ETH_MTL_TX_Q_STORE_AND_FORWARD'",
+                            "computed": {
+                              "const": "HAL_ETH_MTL_TX_QUEUE_SZ_2048_BYTE"
+                            }
+                          },
+                          {
+                            "type": "disable",
+                            "condition": "$item.additional.mtl_queue_config.transmit_queue_mode === 'HAL_ETH_MTL_TX_Q_STORE_AND_FORWARD'",
+                            "message": "Queue size is fixed to 2048 bytes in Store and forward mode."
+                          },
                           {
                             "type": "disable",
                             "condition": "$resource.features.ETH_NUM_TXQ <= 1",
@@ -580,7 +1131,7 @@
                         ],
                         "oneOf": [
                           {
-                            "title": "256 Bytes",
+                            "title": "256 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_256_BYTE",
                             "actions": [
                               {
@@ -591,7 +1142,7 @@
                             ]
                           },
                           {
-                            "title": "512 Bytes",
+                            "title": "512 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_512_BYTE",
                             "actions": [
                               {
@@ -602,7 +1153,7 @@
                             ]
                           },
                           {
-                            "title": "768 Bytes",
+                            "title": "768 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_768_BYTE",
                             "actions": [
                               {
@@ -613,7 +1164,7 @@
                             ]
                           },
                           {
-                            "title": "1024 Bytes",
+                            "title": "1024 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_1024_BYTE",
                             "actions": [
                               {
@@ -624,7 +1175,7 @@
                             ]
                           },
                           {
-                            "title": "1280 Bytes",
+                            "title": "1280 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_1280_BYTE",
                             "actions": [
                               {
@@ -635,7 +1186,7 @@
                             ]
                           },
                           {
-                            "title": "1536 Bytes",
+                            "title": "1536 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_1536_BYTE",
                             "actions": [
                               {
@@ -646,7 +1197,7 @@
                             ]
                           },
                           {
-                            "title": "1792 Bytes",
+                            "title": "1792 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_1792_BYTE",
                             "actions": [
                               {
@@ -657,11 +1208,11 @@
                             ]
                           },
                           {
-                            "title": "2048 Bytes",
+                            "title": "2048 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_2048_BYTE"
                           },
                           {
-                            "title": "2304 Bytes",
+                            "title": "2304 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_2304_BYTE",
                             "actions": [
                               {
@@ -672,7 +1223,7 @@
                             ]
                           },
                           {
-                            "title": "2560 Bytes",
+                            "title": "2560 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_2560_BYTE",
                             "actions": [
                               {
@@ -683,7 +1234,7 @@
                             ]
                           },
                           {
-                            "title": "2816 Bytes",
+                            "title": "2816 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_2816_BYTE",
                             "actions": [
                               {
@@ -694,7 +1245,7 @@
                             ]
                           },
                           {
-                            "title": "3072 Bytes",
+                            "title": "3072 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_3072_BYTE",
                             "actions": [
                               {
@@ -705,7 +1256,7 @@
                             ]
                           },
                           {
-                            "title": "3328 Bytes",
+                            "title": "3328 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_3328_BYTE",
                             "actions": [
                               {
@@ -716,7 +1267,7 @@
                             ]
                           },
                           {
-                            "title": "3584 Bytes",
+                            "title": "3584 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_3584_BYTE",
                             "actions": [
                               {
@@ -727,7 +1278,7 @@
                             ]
                           },
                           {
-                            "title": "3840 Bytes",
+                            "title": "3840 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_3840_BYTE",
                             "actions": [
                               {
@@ -738,7 +1289,7 @@
                             ]
                           },
                           {
-                            "title": "4096 Bytes",
+                            "title": "4096 bytes",
                             "const": "HAL_ETH_MTL_TX_QUEUE_SZ_4096_BYTE",
                             "actions": [
                               {
@@ -751,68 +1302,27 @@
                         ],
                         "default": "HAL_ETH_MTL_TX_QUEUE_SZ_2048_BYTE"
                       },
-                      "transmit_queue_mode": {
-                        "type": "string",
-                        "title": "Operating mode",
-                        "description": "Specifies the Transmit Queue operating mode.",
-                        "oneOf": [
-                          {
-                            "title": "Store and Forward",
-                            "const": "HAL_ETH_MTL_TX_Q_STORE_AND_FORWARD"
-                          },
-                          {
-                            "title": "Threshold Control 32 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_32_BYTE"
-                          },
-                          {
-                            "title": "Threshold Control 64 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_64_BYTE"
-                          },
-                          {
-                            "title": "Threshold Control 96 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_96_BYTE"
-                          },
-                          {
-                            "title": "Threshold Control 128 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_128_BYTE"
-                          },
-                          {
-                            "title": "Threshold Control 192 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_192_BYTE"
-                          },
-                          {
-                            "title": "Threshold Control 256 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_256_BYTE"
-                          },
-                          {
-                            "title": "Threshold Control 384 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_384_BYTE"
-                          },
-                          {
-                            "title": "Threshold Control 512 bytes",
-                            "const": "HAL_ETH_MTL_TX_Q_THRESHOLD_512_BYTE"
-                          }
-                        ],
-                        "default": "HAL_ETH_MTL_TX_Q_STORE_AND_FORWARD"
-                      },
                       "queue_av_algo": {
                         "type": "string",
-                        "title": "Transmit Queue AV algorithm",
-                        "description": "Specifies the Transmit Queue AV algorithm.",
+                        "title": "Transmit queue AV algorithm",
+                        "description": "Transmit queue AV algorithm, this parameter is fixed to Strict priority (SP).",
                         "actions": [
                           {
                             "type": "include",
                             "condition": "($basic.max_tx_ch_nb > 1)"
                           },
                           {
-                            "type": "disable",
-                            "condition": "$channel.id === 0",
-                            "message": "Only the Strict Priority (SP) algorithm is supported for the first channel."
+                            "type": "set",
+                            "condition": "$channel.id < $basic.max_tx_ch_nb",
+                            "message": "Only the Strict priority (SP) algorithm is supported.",
+                            "computed": {
+                              "const": "HAL_ETH_TX_QUEUE_AV_ALGO_SP"
+                            }
                           }
                         ],
                         "oneOf": [
                           {
-                            "title": "Strict Priority (SP)",
+                            "title": "Strict priority (SP)",
                             "const": "HAL_ETH_TX_QUEUE_AV_ALGO_SP",
                             "description": "In fixed priority, Channel 0 has the lowest priority and the last channel has the highest priority."
                           }
@@ -820,39 +1330,197 @@
                         "default": "HAL_ETH_TX_QUEUE_AV_ALGO_SP"
                       }
                     }
-                  }
-                }
-              },
-              "labels": {
-                "type": "array",
-                "title": "Add a label",
-                "$comment": "User labels for this channel, creates aliases in mx_eth.h file",
-                "actions": [
-                  {
-                    "type": "include",
-                    "condition": "$item.use_channel"
-                  }
-                ],
-                "items": {
-                  "type": "string",
-                  "actions": [
-                    {
-                      "type": "error",
-                      "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
-                      "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
+                  },
+                  "tx_vlan_config": {
+                    "type": "object",
+                    "title": "Tx VLAN",
+                    "description": "Tx VLAN configuration for the channel Tx path.",
+                    "properties": {
+                      "tx_outer_vlan_config": {
+                        "type": "object",
+                        "title": "Outer tag",
+                        "description": "Global outer VLAN configuration for all Tx channels.",
+                        "actions": [
+                          {
+                            "type": "enable",
+                            "condition": "($additional.vlan_global_config.tx_outer_vlan_tag_input === 'HAL_ETH_MAC_TX_VLAN_TAG_INPUT_CBTI')",
+                            "message": "Per-channel VLAN configuration is available only with per-channel tag input."
+                          }
+                        ],
+                        "properties": {
+                          "outer_vlan_tag_type": {
+                            "type": "string",
+                            "title": "Outer tag type",
+                            "description": "Selects whether the Outer tag handled by the MAC is a Customer VLAN tag or a Service VLAN tag.",
+                            "actions": [
+                              {
+                                "type": "set",
+                                "condition": "$additional.vlan_global_config.vlan_tag_mode === 'HAL_ETH_MAC_VLAN_TAG_DOUBLE' && $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_type === 'HAL_ETH_VLAN_TAG_TYPE_SVLAN' && ($additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE' || $item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE')",
+                                "attributes": {
+                                  "const": "HAL_ETH_VLAN_TAG_TYPE_SVLAN"
+                                }
+                              },
+                              {
+                                "type": "disable",
+                                "condition": "$additional.vlan_global_config.vlan_tag_mode === 'HAL_ETH_MAC_VLAN_TAG_DOUBLE' && $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_type === 'HAL_ETH_VLAN_TAG_TYPE_SVLAN' && ($additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $additional.vlan_global_config.tx_vlan_config.tx_inner_vlan_config.inner_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE' || $item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_INSERT' || $item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl === 'HAL_ETH_VLAN_TAG_CTRL_REPLACE')",
+                                "message": "In double tag mode, the Outer tag must be S-VLAN when the Inner tag is S-VLAN and an insertion or a replacement is enabled on the Outer or Inner tag."
+                              }
+                            ],
+                            "oneOf": [
+                              {
+                                "title": "Customer VLAN tag (C-VLAN)",
+                                "const": "HAL_ETH_VLAN_TAG_TYPE_CVLAN"
+                              },
+                              {
+                                "title": "Service VLAN tag (S-VLAN)",
+                                "const": "HAL_ETH_VLAN_TAG_TYPE_SVLAN",
+                                "actions": [
+                                  {
+                                    "type": "enable",
+                                    "condition": "$additional.vlan_global_config.svlan_ctrl === true",
+                                    "message": "S-VLAN tag type is enabled only when S-VLAN packet recognition is enabled."
+                                  }
+                                ]
+                              }
+                            ],
+                            "default": "HAL_ETH_VLAN_TAG_TYPE_CVLAN"
+                          },
+                          "outer_vlan_tag_ctrl": {
+                            "type": "string",
+                            "title": "Outer tag control",
+                            "description": "Outer tag Control (VLC[1:0]) in transmit path.",
+                            "oneOf": [
+                              {
+                                "title": "None",
+                                "const": "HAL_ETH_VLAN_TAG_CTRL_NONE"
+                              },
+                              {
+                                "title": "VLAN tag deletion",
+                                "const": "HAL_ETH_VLAN_TAG_CTRL_DELETE"
+                              },
+                              {
+                                "title": "VLAN tag insertion",
+                                "const": "HAL_ETH_VLAN_TAG_CTRL_INSERT"
+                              },
+                              {
+                                "title": "VLAN tag replacement",
+                                "const": "HAL_ETH_VLAN_TAG_CTRL_REPLACE"
+                              }
+                            ],
+                            "default": "HAL_ETH_VLAN_TAG_CTRL_NONE"
+                          },
+                          "outer_vlan_tag_fields": {
+                            "type": "object",
+                            "title": "Outer tag fields",
+                            "description": "Bitfield organization of the 16-bit Outer tag value.",
+                            "actions": [
+                              {
+                                "type": "enable",
+                                "condition": "$item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl !== 'HAL_ETH_VLAN_TAG_CTRL_DELETE' && $item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_ctrl !== 'HAL_ETH_VLAN_TAG_CTRL_NONE'",
+                                "message": "Outer tag fields are enabled only when VLAN tag insertion or VLAN tag replacement is selected."
+                              }
+                            ],
+                            "properties": {
+                              "vid": {
+                                "type": "integer",
+                                "title": "VLAN identifier",
+                                "description": "A 12-bit field specifying the VLAN to which the frame belongs. The values 0 and 4095 (0x000 and 0xFFF) are reserved.",
+                                "display_format": [
+                                  "dec",
+                                  "hex"
+                                ],
+                                "minimum": 0,
+                                "maximum": 4095,
+                                "default": 1,
+                                "actions": [
+                                  {
+                                    "type": "warning",
+                                    "condition": "($value === 4095)",
+                                    "message": "The value 4095 (0xFFF) is reserved for VID."
+                                  }
+                                ]
+                              },
+                              "pcp": {
+                                "type": "string",
+                                "title": "Priority code point",
+                                "description": "A 3-bit field which refers to the IEEE 802.1p class of service (CoS) and maps to the frame priority level. Different PCP values can be used to prioritize different classes of traffic.",
+                                "oneOf": [
+                                  {
+                                    "title": "0",
+                                    "const": "0"
+                                  },
+                                  {
+                                    "title": "1",
+                                    "const": "1"
+                                  },
+                                  {
+                                    "title": "2",
+                                    "const": "2"
+                                  },
+                                  {
+                                    "title": "3",
+                                    "const": "3"
+                                  },
+                                  {
+                                    "title": "4",
+                                    "const": "4"
+                                  },
+                                  {
+                                    "title": "5",
+                                    "const": "5"
+                                  },
+                                  {
+                                    "title": "6",
+                                    "const": "6"
+                                  },
+                                  {
+                                    "title": "7",
+                                    "const": "7"
+                                  }
+                                ],
+                                "default": "0"
+                              },
+                              "dei": {
+                                "type": "boolean",
+                                "title": "Drop eligible indicator",
+                                "description": "A 1-bit field. May be used separately or in conjunction with PCP to indicate frames eligible to be dropped in the presence of congestion.",
+                                "default": false
+                              },
+                              "outer_vlan_tag": {
+                                "type": "integer",
+                                "title": "Outer tag",
+                                "description": "Outer tag value applied to all transmitted packets. Bits [15:13] are PCP, bit [12] is DEI, and bits [11:0] are VID. This field must only be updated when the Tx channels are inactive.",
+                                "display_format": [
+                                  "hex"
+                                ],
+                                "actions": [
+                                  {
+                                    "type": "disable",
+                                    "condition": "true",
+                                    "message": "The Outer tag value is computed. Please update the fields to change the Outer tag value accordingly."
+                                  },
+                                  {
+                                    "type": "set",
+                                    "condition": "true",
+                                    "computed": {
+                                      "const": "((Number($item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_fields.pcp) & 0x7) << 13) | (($item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_fields.dei ? 1 : 0) << 12) | ($item.additional.tx_vlan_config.tx_outer_vlan_config.outer_vlan_tag_fields.vid & 0xFFF)"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
                     }
-                  ],
-                  "minLength": 0,
-                  "maxLength": 32,
-                  "unique": "project",
-                  "default": ""
+                  }
                 }
               }
             }
           }
         },
         "eth_rx_channels": {
-          "title": "Rx Channels",
+          "title": "Rx channels",
           "rendering": "channel-tabs",
           "type": "array",
           "strictMaxItems": false,
@@ -886,6 +1554,31 @@
                     "message": "Channel not available on the selected device."
                   }
                 ]
+              },
+              "labels": {
+                "type": "array",
+                "title": "Add a label",
+                "$comment": "User labels for this channel, creates aliases in mx_eth.h file",
+                "actions": [
+                  {
+                    "type": "include",
+                    "condition": "$item.use_channel"
+                  }
+                ],
+                "items": {
+                  "type": "string",
+                  "actions": [
+                    {
+                      "type": "error",
+                      "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
+                      "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
+                    }
+                  ],
+                  "minLength": 0,
+                  "maxLength": 32,
+                  "unique": "project",
+                  "default": ""
+                }
               },
               "basic": {
                 "type": "object",
@@ -996,7 +1689,7 @@
                   },
                   "event_mode": {
                     "type": "string",
-                    "title": "FIFO Event Mode",
+                    "title": "FIFO event mode",
                     "oneOf": [
                       {
                         "title": "Disabled",
@@ -1053,41 +1746,41 @@
                 ],
                 "properties": {
                   "dma_channel_config": {
-                    "title": "DMA Channel",
+                    "title": "DMA channel",
                     "type": "object",
                     "properties": {
                       "rx_dma_burst_length": {
                         "type": "string",
-                        "title": "Burst Length",
+                        "title": "Burst length",
                         "description": "Indicates the maximum number of beats to be transferred in one DMA transaction.",
                         "oneOf": [
                           {
-                            "title": "1 Beat",
+                            "title": "1 beat",
                             "const": "HAL_ETH_DMA_RX_BLEN_1_BEAT",
                             "description": "DMA Receive Programmable Burst Length = 1 beat."
                           },
                           {
-                            "title": "2 Beats",
+                            "title": "2 beats",
                             "const": "HAL_ETH_DMA_RX_BLEN_2_BEAT",
                             "description": "DMA Receive Programmable Burst Length = 2 beats."
                           },
                           {
-                            "title": "4 Beats",
+                            "title": "4 beats",
                             "const": "HAL_ETH_DMA_RX_BLEN_4_BEAT",
                             "description": "DMA Receive Programmable Burst Length = 4 beats."
                           },
                           {
-                            "title": "8 Beats",
+                            "title": "8 beats",
                             "const": "HAL_ETH_DMA_RX_BLEN_8_BEAT",
                             "description": "DMA Receive Programmable Burst Length = 8 beats."
                           },
                           {
-                            "title": "16 Beats",
+                            "title": "16 beats",
                             "const": "HAL_ETH_DMA_RX_BLEN_16_BEAT",
                             "description": "DMA Receive Programmable Burst Length = 16 beats."
                           },
                           {
-                            "title": "32 Beats",
+                            "title": "32 beats",
                             "const": "HAL_ETH_DMA_RX_BLEN_32_BEAT",
                             "description": "DMA Receive Programmable Burst Length = 32 beats."
                           }
@@ -1097,14 +1790,69 @@
                     }
                   },
                   "mtl_queue_config": {
-                    "title": "MTL Queue",
-                    "description": "Allows to configure the media transaction layer parameters for the receive queue.",
+                    "title": "MTL queue",
+                    "description": "Fixed media transaction layer (MTL) parameters for the receive queue.",
                     "type": "object",
                     "properties": {
+                      "receive_queue_mode": {
+                        "type": "string",
+                        "title": "Operating mode",
+                        "description": "Receive Queue operating mode, this parameter is fixed to Store and forward.",
+                        "actions": [
+                          {
+                            "type": "set",
+                            "condition": "$channel.id < $basic.max_tx_ch_nb",
+                            "computed": {
+                              "const": "HAL_ETH_MTL_RX_Q_STORE_AND_FORWARD"
+                            }
+                          }
+                        ],
+                        "oneOf": [
+                          {
+                            "title": "Store and forward",
+                            "const": "HAL_ETH_MTL_RX_Q_STORE_AND_FORWARD",
+                            "description": "Receive Store and forward operating mode."
+                          },
+                          {
+                            "title": "Threshold control 32 bytes",
+                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_32",
+                            "description": "Receive Threshold control 32 bytes."
+                          },
+                          {
+                            "title": "Threshold control 64 bytes",
+                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_64",
+                            "description": "Receive Threshold control 64 bytes."
+                          },
+                          {
+                            "title": "Threshold control 96 bytes",
+                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_96",
+                            "description": "Receive Threshold control 96 bytes."
+                          },
+                          {
+                            "title": "Threshold control 128 bytes",
+                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_128",
+                            "description": "Receive Threshold control 128 bytes."
+                          }
+                        ],
+                        "default": "HAL_ETH_MTL_RX_Q_STORE_AND_FORWARD"
+                      },
                       "queue_size_byte": {
                         "type": "string",
                         "title": "Size",
+                        "description": "Receive queue size, this parameter is fixed to 2048 bytes.",
                         "actions": [
+                          {
+                            "type": "set",
+                            "condition": "$item.additional.mtl_queue_config.receive_queue_mode === 'HAL_ETH_MTL_RX_Q_STORE_AND_FORWARD'",
+                            "computed": {
+                              "const": "HAL_ETH_MTL_RX_QUEUE_SZ_2048_BYTE"
+                            }
+                          },
+                          {
+                            "type": "disable",
+                            "condition": "$item.additional.mtl_queue_config.receive_queue_mode === 'HAL_ETH_MTL_RX_Q_STORE_AND_FORWARD'",
+                            "message": "Queue size is fixed to 2048 bytes."
+                          },
                           {
                             "type": "disable",
                             "condition": "$resource.features.ETH_NUM_RXQ <= 1",
@@ -1113,7 +1861,7 @@
                         ],
                         "oneOf": [
                           {
-                            "title": "256 Bytes",
+                            "title": "256 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_256_BYTE",
                             "actions": [
                               {
@@ -1124,7 +1872,7 @@
                             ]
                           },
                           {
-                            "title": "512 Bytes",
+                            "title": "512 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_512_BYTE",
                             "actions": [
                               {
@@ -1135,7 +1883,7 @@
                             ]
                           },
                           {
-                            "title": "768 Bytes",
+                            "title": "768 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_768_BYTE",
                             "actions": [
                               {
@@ -1146,7 +1894,7 @@
                             ]
                           },
                           {
-                            "title": "1024 Bytes",
+                            "title": "1024 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_1024_BYTE",
                             "actions": [
                               {
@@ -1157,7 +1905,7 @@
                             ]
                           },
                           {
-                            "title": "1280 Bytes",
+                            "title": "1280 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_1280_BYTE",
                             "actions": [
                               {
@@ -1168,7 +1916,7 @@
                             ]
                           },
                           {
-                            "title": "1536 Bytes",
+                            "title": "1536 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_1536_BYTE",
                             "actions": [
                               {
@@ -1179,7 +1927,7 @@
                             ]
                           },
                           {
-                            "title": "1792 Bytes",
+                            "title": "1792 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_1792_BYTE",
                             "actions": [
                               {
@@ -1190,11 +1938,11 @@
                             ]
                           },
                           {
-                            "title": "2048 Bytes",
+                            "title": "2048 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_2048_BYTE"
                           },
                           {
-                            "title": "2304 Bytes",
+                            "title": "2304 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_2304_BYTE",
                             "actions": [
                               {
@@ -1205,7 +1953,7 @@
                             ]
                           },
                           {
-                            "title": "2560 Bytes",
+                            "title": "2560 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_2560_BYTE",
                             "actions": [
                               {
@@ -1216,7 +1964,7 @@
                             ]
                           },
                           {
-                            "title": "2816 Bytes",
+                            "title": "2816 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_2816_BYTE",
                             "actions": [
                               {
@@ -1227,7 +1975,7 @@
                             ]
                           },
                           {
-                            "title": "3072 Bytes",
+                            "title": "3072 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_3072_BYTE",
                             "actions": [
                               {
@@ -1238,7 +1986,7 @@
                             ]
                           },
                           {
-                            "title": "3328 Bytes",
+                            "title": "3328 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_3328_BYTE",
                             "actions": [
                               {
@@ -1249,7 +1997,7 @@
                             ]
                           },
                           {
-                            "title": "3584 Bytes",
+                            "title": "3584 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_3584_BYTE",
                             "actions": [
                               {
@@ -1260,7 +2008,7 @@
                             ]
                           },
                           {
-                            "title": "3840 Bytes",
+                            "title": "3840 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_3840_BYTE",
                             "actions": [
                               {
@@ -1271,7 +2019,7 @@
                             ]
                           },
                           {
-                            "title": "4096 Bytes",
+                            "title": "4096 bytes",
                             "const": "HAL_ETH_MTL_RX_QUEUE_SZ_4096_BYTE",
                             "actions": [
                               {
@@ -1284,42 +2032,9 @@
                         ],
                         "default": "HAL_ETH_MTL_RX_QUEUE_SZ_2048_BYTE"
                       },
-                      "receive_queue_mode": {
-                        "type": "string",
-                        "title": "Operating mode",
-                        "description": "Specifies the Receive Queue operating mode.",
-                        "oneOf": [
-                          {
-                            "title": "Store and Forward",
-                            "const": "HAL_ETH_MTL_RX_Q_STORE_AND_FORWARD",
-                            "description": "Receive Store and Forward operating mode."
-                          },
-                          {
-                            "title": "Threshold Control 32 bytes",
-                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_32",
-                            "description": "Receive Threshold Control 32 bytes."
-                          },
-                          {
-                            "title": "Threshold Control 64 bytes",
-                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_64",
-                            "description": "Receive Threshold Control 64 bytes."
-                          },
-                          {
-                            "title": "Threshold Control 96 bytes",
-                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_96",
-                            "description": "Receive Threshold Control 96 bytes."
-                          },
-                          {
-                            "title": "Threshold Control 128 bytes",
-                            "const": "HAL_ETH_MTL_RX_Q_THRESHOLD_128",
-                            "description": "Receive Threshold Control 128 bytes."
-                          }
-                        ],
-                        "default": "HAL_ETH_MTL_RX_Q_STORE_AND_FORWARD"
-                      },
                       "enable_av_mode": {
                         "type": "boolean",
-                        "title": "AV Mode",
+                        "title": "AV mode",
                         "default": false,
                         "actions": [
                           {
@@ -1330,281 +2045,26 @@
                       },
                       "drop_tcp_ip_csum_error_pkt": {
                         "type": "boolean",
-                        "title": "Drop Checksum Error Packet Control",
+                        "title": "Drop checksum error packet control",
                         "description": "Enables or disables Dropping of TCPIP Checksum Error Packets.",
                         "default": true
                       },
                       "fwd_error_pkt": {
                         "type": "boolean",
-                        "title": "Forwarding Error Packet Control",
+                        "title": "Forwarding error packet control",
                         "description": "Enables or disables forwarding Error Packets.",
                         "default": false
                       },
                       "fwd_undersized_good_pkt": {
                         "type": "boolean",
-                        "title": "Forwarding Undersized Good Packet Control",
+                        "title": "Forwarding undersized good packet control",
                         "description": "Enables or disables forwarding Undersized Good Packets.",
                         "default": true
                       }
                     }
                   }
                 }
-              },
-              "labels": {
-                "type": "array",
-                "title": "Add a label",
-                "$comment": "User labels for this channel, creates aliases in mx_eth.h file",
-                "actions": [
-                  {
-                    "type": "include",
-                    "condition": "$item.use_channel"
-                  }
-                ],
-                "items": {
-                  "type": "string",
-                  "actions": [
-                    {
-                      "type": "error",
-                      "condition": "!/^[A-Za-z_][A-Za-z0-9_]*$/.test($value)",
-                      "message": "Name must be a valid C identifier: start with a letter or underscore, and contain only letters, digits, or underscores."
-                    }
-                  ],
-                  "minLength": 0,
-                  "maxLength": 32,
-                  "unique": "project",
-                  "default": ""
-                }
               }
-            }
-          }
-        },
-        "additional": {
-          "type": "object",
-          "title": "Advanced features",
-          "properties": {
-            "enable_wakeup_interrupt": {
-              "type": "boolean",
-              "title": "Wakeup interrupt",
-              "default": false
-            },
-            "enable_phy_interrupt": {
-              "type": "boolean",
-              "title": "PHY interrupt",
-              "description": "PHY interrupt signal (PHY_INTn) for ETH peripheral.",
-              "default": false
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "configuration_access_level": {
-              "title": "Access level",
-              "description": "Manage security and privileged access levels attributes.",
-              "type": "object",
-              "properties": {
-                "security": {
-                  "type": "string",
-                  "title": "Security attribute",
-                  "description": "Set the security attribute of the securable peripheral.",
-                  "actions": [
-                    {
-                      "type": "include",
-                      "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                    },
-                    {
-                      "type": "set",
-                      "attributes": {
-                        "const": "SEC"
-                      },
-                      "condition": "$get('peripheral.isBound', $resource.id)"
-                    },
-                    {
-                      "type": "set",
-                      "attributes": {
-                        "const": "NSEC"
-                      },
-                      "condition": "!$get('peripheral.isBound', $resource.id)"
-                    },
-                    {
-                      "type": "disable",
-                      "condition": "$get('peripheral.isBound', $resource.id)",
-                      "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                    }
-                  ],
-                  "synchronize": true,
-                  "synchronizeOn": {
-                    "component": "ST-HAL",
-                    "path": "rif-risc-peripheral-sec-attr",
-                    "custom": "$resource.id"
-                  },
-                  "oneOf": [
-                    {
-                      "title": "Secure",
-                      "const": "SEC"
-                    },
-                    {
-                      "title": "Non-secure",
-                      "const": "NSEC"
-                    }
-                  ],
-                  "default": "NSEC"
-                },
-                "privilege": {
-                  "type": "string",
-                  "title": "Privileged attribute",
-                  "description": "Set the privileged attribute of a securable RISC peripheral.",
-                  "synchronize": true,
-                  "synchronizeOn": {
-                    "component": "ST-HAL",
-                    "path": "rif-risc-peripheral-priv-attr",
-                    "custom": "$resource.id"
-                  },
-                  "oneOf": [
-                    {
-                      "title": "Privileged",
-                      "const": "PRIV"
-                    },
-                    {
-                      "title": "Unprivileged",
-                      "const": "NPRIV"
-                    }
-                  ],
-                  "default": "PRIV"
-                },
-                "lock": {
-                  "type": "boolean",
-                  "title": "Lock",
-                  "description": "Optional. Lock security and privilege attributes to prevent changes.",
-                  "actions": [
-                    {
-                      "type": "include",
-                      "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                    }
-                  ],
-                  "synchronize": true,
-                  "synchronizeOn": {
-                    "component": "ST-HAL",
-                    "path": "rif-risc-peripheral-lock-attr",
-                    "custom": "$resource.id"
-                  },
-                  "default": false
-                }
-              }
-            },
-            "transaction_access_level": {
-              "title": "Transaction access level",
-              "description": "Manage security and privileged transaction access levels attributes.",
-              "type": "object",
-              "properties": {
-                "security": {
-                  "type": "string",
-                  "title": "Security attribute",
-                  "description": "Set the security attribute of the securable peripheral.",
-                  "actions": [
-                    {
-                      "type": "include",
-                      "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                    },
-                    {
-                      "type": "set",
-                      "attributes": {
-                        "const": "SEC"
-                      },
-                      "condition": "$get('peripheral.isBound', $resource.id)"
-                    },
-                    {
-                      "type": "set",
-                      "attributes": {
-                        "const": "NSEC"
-                      },
-                      "condition": "!$get('peripheral.isBound', $resource.id)"
-                    },
-                    {
-                      "type": "disable",
-                      "condition": "$get('peripheral.isBound', $resource.id)",
-                      "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                    }
-                  ],
-                  "synchronize": true,
-                  "synchronizeOn": {
-                    "component": "ST-HAL",
-                    "path": "rif-rimc-peripheral-sec-attr",
-                    "custom": "$resource.id"
-                  },
-                  "oneOf": [
-                    {
-                      "title": "Secure",
-                      "const": "SEC"
-                    },
-                    {
-                      "title": "Non-secure",
-                      "const": "NSEC"
-                    }
-                  ],
-                  "default": "NSEC"
-                },
-                "privilege": {
-                  "type": "string",
-                  "title": "Privileged attribute",
-                  "description": "Set the privileged attribute of a securable RISC peripheral.",
-                  "synchronize": true,
-                  "synchronizeOn": {
-                    "component": "ST-HAL",
-                    "path": "rif-rimc-peripheral-priv-attr",
-                    "custom": "$resource.id"
-                  },
-                  "oneOf": [
-                    {
-                      "title": "Privileged",
-                      "const": "PRIV"
-                    },
-                    {
-                      "title": "Unprivileged",
-                      "const": "NPRIV"
-                    }
-                  ],
-                  "default": "PRIV"
-                }
-              }
-            },
-            "illegal_access": {
-              "type": "boolean",
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "default": false
             }
           }
         },
@@ -1616,6 +2076,12 @@
               "type": "object",
               "title": "GPIO",
               "properties": {
+                "use_eth_clk": {
+                  "type": "boolean",
+                  "title": "ETHx_CLK pin",
+                  "description": "Enable or disable the ETHx_CLK GPIO pin configuration.",
+                  "default": true
+                },
                 "gpio_eth_clk": {
                   "title": "GPIO CLK",
                   "type": "object",
@@ -1633,7 +2099,7 @@
                   "actions": [
                     {
                       "type": "exclude",
-                      "condition": "!$get('pinout.peripheralCanBeMapped', $resource.id, 'CLK')"
+                      "condition": "!$system.gpio.use_eth_clk || !$get('pinout.peripheralCanBeMapped', $resource.id, 'CLK')"
                     }
                   ],
                   "needs": [

@@ -101,6 +101,7 @@ function helper_rtc_get_irq_handler(nvic_api, exti_api, resource, config) {
      */
     const list_interrupts = [
       { enable: "enable_interruption", irq_handler_generation: "irq_handler_generation", nvic_context: "irq_line_priority", selector: "" },
+      { enable: "enable_interruption", irq_handler_generation: "irq_handler_generation", nvic_context: "irq_line_priority_s", selector: "_S" },
     ];
 
     /** Parse the list of interruptions */
@@ -110,12 +111,15 @@ function helper_rtc_get_irq_handler(nvic_api, exti_api, resource, config) {
       const enableInterruption = config?.system?.nvic?.[element['enable']] ?? false;
       if (!enableInterruption) continue;
 
+      const nvicContext = config.system?.nvic?.[element['nvic_context']];
+      if (!nvicContext?.needs?.length) continue;
+
       /** Check if IRQ handler generated is done on code generation or not */
       const irqHandlerGeneration = config.system?.nvic?.[element['irq_handler_generation']] ?? false;
 
       if (!irqHandlerGeneration) {
         const labels = config.info?.labels || [];
-        const nvic_config = nvic_api.getNeedById(config.system?.nvic?.[element['nvic_context']].needs[0].id);
+        const nvic_config = nvic_api.getNeedById(nvicContext.needs[0].id);
         /** Fill the object to be used for aliases in mx_hal_def.h */
         if (labels.length) {
           let first_label = true;
@@ -147,116 +151,66 @@ function helper_rtc_get_irq_handler(nvic_api, exti_api, resource, config) {
 }
 
 /**
- * Classifies attribute settings across all access level entries.
- * Returns an object with three booleans:
- *  - allPositive: true only if every entry is 1
- *  - allNegative: true only if every entry is 0
- *  - allConsistent: true if all entries are either allPositive or allNegative
- * Empty or invalid inputs return all flags false to avoid vacuous truth.
- * @param {object} access_levels
- * @returns {{allPositive: boolean, allNegative: boolean, allConsistent: boolean}}
+ * Build the RTC alarm mask expression used by LL_RTC_ALM_SetConfigDateTime.
+ * @param {boolean} mask_date_week_day
+ * @param {boolean} mask_hours
+ * @param {boolean} mask_minutes
+ * @param {boolean} mask_seconds
+ * @returns {string}
  */
-function helper_rtc_attribute_all_states(access_levels) {
-  const result = { allPositive: false, allNegative: false, allConsistent: false };
-  const map_attribute = {
-    SEC: 1,
-    PRIV: 1,
-    NSEC: 0,
-    NPRIV: 0,
-  };
+function helper_rtc_get_alarm_mask(
+  mask_date_week_day,
+  mask_hours,
+  mask_minutes,
+  mask_seconds
+) {
   try {
-    const values = Object.values(access_levels ?? {});
+    const masks = [];
 
-    let allPositive = true;
-    let allNegative = true;
-    for (let v of values) {
-      if (typeof v === "boolean") {
-        v = Number(v);
-      }
-      if (typeof v === "string") {
-        v = map_attribute[v];
-      }
-      if (v !== 1) {
-        allPositive = false;
-      }
-      if (v !== 0) {
-        allNegative = false;
-      }
-      if (!allPositive && !allNegative) {
-        break;
-      }
+    if (mask_date_week_day) {
+      masks.push("LL_RTC_ALMA_MASK_DATEWEEKDAY");
+    }
+    if (mask_hours) {
+      masks.push("LL_RTC_ALMA_MASK_HOURS");
+    }
+    if (mask_minutes) {
+      masks.push("LL_RTC_ALMA_MASK_MINUTES");
+    }
+    if (mask_seconds) {
+      masks.push("LL_RTC_ALMA_MASK_SECONDS");
     }
 
-    result.allPositive = allPositive;
-    result.allNegative = allNegative;
-    result.allConsistent = allPositive || allNegative;
-    console.info(`helper_rtc_attribute_all_states result = ${JSON.stringify(result)}`);
-    return result;
-  } catch (e) {
-    console.error(`helper_rtc_attribute_all_states: ${e}`);
-    return result;
+    if (masks.length === 0) {
+      return "LL_RTC_ALMA_MASK_NONE";
+    }
+    if (masks.length === 4) {
+      return "LL_RTC_ALMA_MASK_ALL";
+    }
+
+    return masks.join(" | ");
+  } catch (error) {
+    console.error(`helper_rtc_get_alarm_mask: ${error.message}`);
+    return "LL_RTC_ALMA_MASK_NONE";
   }
 }
 
-/**
- * Get security, privilege, public and lock items based on layer, security privilege, and access levels.
- * @param {string} layer
- * @param {string} attribute PRIV or SEC
- * @param {Array<string>} access_levels
- * @returns {Array<string>} The selected attribute items
- */
-function helper_rtc_get_attribute_items(
-  layer,
-  attribute,
-  access_levels
-) {
-  try {
-    console.info("helper_rtc_get_attribute_items:", access_levels);
-
-    let result = "";
-    const map_defined_attribute_items = {
-      global_protection: layer + "_RTC_" + attribute + "_ITEM_PRIV",
-      initialization_protection: layer + "_RTC_" + attribute + "_ITEM_INITPRIV",
-      calibration_and_time_adjustment_protection: layer + "_RTC_" + attribute + "_ITEM_CALPRIV",
-      timestamp_protection: layer + "_RTC_" + attribute + "_ITEM_TSPRIV",
-      wake_up_timer_protection: layer + "_RTC_" + attribute + "_ITEM_WUTPRIV",
-      alarm_b_protection: layer + "_RTC_" + attribute + "_ITEM_ALRBPRIV",
-      alarm_a_protection: layer + "_RTC_" + attribute + "_ITEM_ALRAPRIV",
-    };
-    const map_attribute = {
-      SEC: 1,
-      PRIV: 1,
-      NSEC: 0,
-      NPRIV: 0
-    };
-    let next_element = 0;
-    for (const key in access_levels) {
-      if (!Object.hasOwn(access_levels, key)) continue;
-      let element = access_levels[key];
-      if (typeof element === "boolean") {
-        element = Number(element);
-      }
-      if (typeof element === "string") {
-        element = map_attribute[element];
-      }
-      if (element > 0) {
-        if (next_element > 0) {
-          result += " | ";
-        }
-        result += map_defined_attribute_items[key];
-        next_element = 1;
-      }
-    }
-    return result;
-  } catch (error) {
-    console.error(`[ERROR] helper_ltdc_get_attribute_items: ${error.message}`);
-    return false;
-  }
+function helper_rtc_get_timestamp_tamper_mask(tampers, layer) {
+  const sources = Array.isArray(tampers)
+    ? tampers
+    : /^TAMP[1-8]$/.test(tampers)
+      ? [{ id: tampers.replace("TAMP", "TAMPER_"), use_channel: true }]
+      : [];
+  return sources
+    .filter((tamper) => tamper.use_channel)
+    .map((tamper) => tamper._foreignKey || tamper.id)
+    .filter((tamper_id) => /^TAMPER_[1-8]$/.test(tamper_id))
+    .map((tamper_id) => `${layer}_RTC_TIMESTAMP_TAMP${tamper_id.slice(7)}`)
+    .join(" | ");
 }
 
 module.exports = {
   helper_rtc_compute_wakeup_minimum_period,
   helper_rtc_get_irq_handler,
-  helper_rtc_attribute_all_states,
-  helper_rtc_get_attribute_items
+  helper_rtc_get_alarm_mask,
+  helper_rtc_get_timestamp_tamper_mask
 };

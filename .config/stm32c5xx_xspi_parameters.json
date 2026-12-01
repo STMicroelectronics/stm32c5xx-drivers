@@ -49,7 +49,8 @@
               "actions": [
                 {
                   "type": "disable",
-                  "condition": "$com.helper_common_display_object($resource)"
+                  "condition": "$com.helper_common_display_object($resource)",
+                  "message": "This parameter is set automatically for this resource."
                 }
               ],
               "variables": [
@@ -716,7 +717,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "$basic.timing_config.hold == true"
+                      "condition": "$basic.timing_config.hold == true",
+                      "message": "You must disable delay hold to use this feature."
                     }
                   ]
                 },
@@ -859,7 +861,8 @@
                     },
                     {
                       "type": "disable",
-                      "condition": "(($additional.delay_block_config.dlyb_state == 'BYPASS') || ($additional.delay_block_config.auto_evaluate_delay == true))"
+                      "condition": "(($additional.delay_block_config.dlyb_state == 'BYPASS') || ($additional.delay_block_config.auto_evaluate_delay == true))",
+                      "message": "You must enable delay block and disable automatic evaluation to use this feature."
                     }
                   ]
                 }
@@ -910,7 +913,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$additional.hsic_configuration.enable_hsic_config == false"
+                      "condition": "$additional.hsic_configuration.enable_hsic_config == false",
+                      "message": "You must enable manual high speed interface configuration to use this feature."
                     },
                     {
                       "type": "set",
@@ -931,7 +935,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$additional.hsic_configuration.enable_hsic_config == false"
+                      "condition": "$additional.hsic_configuration.enable_hsic_config == false",
+                      "message": "You must enable manual high speed interface configuration to use this feature."
                     },
                     {
                       "type": "set",
@@ -952,7 +957,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$additional.hsic_configuration.enable_hsic_config == false"
+                      "condition": "$additional.hsic_configuration.enable_hsic_config == false",
+                      "message": "You must enable manual high speed interface configuration to use this feature."
                     },
                     {
                       "type": "set",
@@ -981,7 +987,8 @@
                   "actions": [
                     {
                       "type": "disable",
-                      "condition": "$additional.hsic_configuration.enable_hsic_config == false"
+                      "condition": "$additional.hsic_configuration.enable_hsic_config == false",
+                      "message": "You must enable manual high speed interface configuration to use this feature."
                     },
                     {
                       "type": "set",
@@ -1014,7 +1021,8 @@
                 },
                 {
                   "type": "disable",
-                  "condition": "($resource.peripheralVersionNum == 5.2) || ($resource.peripheralVersionNum == 5.3)"
+                  "condition": "($resource.peripheralVersionNum == 5.2) || ($resource.peripheralVersionNum == 5.3)",
+                  "message": "This feature is not available for this device."
                 }
               ]
             },
@@ -1043,136 +1051,6 @@
                 }
               ],
               "default": "Not able to calculate"
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
-              "default": false
             }
           }
         },
@@ -1249,6 +1127,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1290,6 +1171,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1331,6 +1215,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1372,6 +1259,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1413,6 +1303,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1454,6 +1347,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1495,6 +1391,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1536,6 +1435,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1577,6 +1479,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1618,6 +1523,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1659,6 +1567,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1700,6 +1611,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1741,6 +1655,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1782,6 +1699,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1823,6 +1743,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1864,6 +1787,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1905,6 +1831,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1946,6 +1875,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -1987,6 +1919,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -2028,6 +1963,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -2069,6 +2007,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -2110,6 +2051,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -2151,6 +2095,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }
@@ -2192,6 +2139,9 @@
                       "constraints": {
                         "mode": {
                           "const": "ALTERNATE"
+                        },
+                        "speed": {
+                          "default": "HIGH"
                         }
                       }
                     }

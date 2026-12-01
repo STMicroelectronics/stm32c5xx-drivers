@@ -73,11 +73,11 @@ static hal_{{lowercase @root.current_resource}}_handle_t h{{@root.current_resour
 ~}}
 hal_{{lowercase @root.current_resource}}_handle_t *{{@root.fct_name}}_init(void)
 {
+
   if (HAL_{{@root.current_resource}}_Init(&h{{@root.current_resource}}, HAL_{{uppercase @root.current_resource}}) != HAL_OK)
   {
     return NULL;
   }
-
 {{> RCC fct='generate_kernel_clock' hw_resource=@root.current_resource}}
 {{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
 
@@ -105,66 +105,6 @@ hal_{{lowercase @root.current_resource}}_handle_t *{{@root.fct_name}}_gethandle(
 
 {{assign 'hal_handle_exist' true~}}
 {{/if}}
-{{#with security_privilege}}
-
-{{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/******************************************************************************/
-/*                      Privileged attribute management                       */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_privilege(void)
-{{else}}
-/******************************************************************************/
-/*                Security and privileged attributes management               */
-/******************************************************************************/
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-{{/if}}
-{
-{{> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}
-
-if (HAL_RIF_RISC_SetPeriphSecAttr(HAL_RIF_RISC_PKA, HAL_RIF_SEC) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-if (HAL_RIF_RISC_SetPeriphSecAttr(HAL_RIF_RISC_SAES, HAL_RIF_SEC) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-if (HAL_RIF_RISC_SetPeriphSecAttr(HAL_RIF_RISC_RNG, HAL_RIF_SEC) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-{{#if (eq privilege "PRIV")~}}
-if (HAL_RIF_RISC_SetPeriphPrivAttr(HAL_RIF_RISC_PKA, HAL_RIF_PRIV) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-if (HAL_RIF_RISC_SetPeriphPrivAttr(HAL_RIF_RISC_SAES, HAL_RIF_PRIV) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-if (HAL_RIF_RISC_SetPeriphPrivAttr(HAL_RIF_RISC_RNG, HAL_RIF_PRIV) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-{{/if}}
-{{#if (eq lock true)~}}
-  if (HAL_RIF_RISC_LockPeriphConfig(HAL_RIF_RISC_PKA) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-  if (HAL_RIF_RISC_LockPeriphConfig(HAL_RIF_RISC_RNG) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-  if (HAL_RIF_RISC_LockPeriphConfig(HAL_RIF_RISC_SAES) != HAL_OK)
-   {
-    return SYSTEM_PERIPHERAL_ERROR;
-   }
-{{/if}}
-  return SYSTEM_OK;
-}
-{{/with}}
 {{/with}}
 {{/each}}
 {{/helper_common_beautifier}}

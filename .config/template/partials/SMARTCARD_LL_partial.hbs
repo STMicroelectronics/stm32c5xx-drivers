@@ -106,7 +106,7 @@ USART_TypeDef *{{@root.fct_name}}_init(void)
   {{helper_common_gen_ll_code 'LL_USART_SetBlockLength'(concat set_block_length 'U')}}
 {{/with}}
   LL_USART_Enable({{@root.current_resource}});
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0'~}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with system}}
 {{#with nvic}}
 {{#if enable_interruption}}
@@ -117,10 +117,10 @@ USART_TypeDef *{{@root.fct_name}}_init(void)
 {{/with}}{{! nvic ~}}
 {{#with dma}}
 {{#if enable_dma_tx}}
-{{> DMA_LL fct='init' needs=dma_config_tx.needs~}}
+{{> DMA_LL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{/if~}}
 {{#if enable_dma_rx}}
-{{> DMA_LL fct='init' needs=dma_config_rx.needs~}}
+{{> DMA_LL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{/if}}
 {{/with}}{{! dma ~}}
 {{/with}}{{! system~}}

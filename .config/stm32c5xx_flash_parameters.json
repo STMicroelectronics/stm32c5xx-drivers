@@ -156,7 +156,7 @@
           "title": "Advanced features",
           "properties": {
             "use_flash_programming": {
-              "title": "Programming Mode",
+              "title": "Programming mode",
               "type": "boolean",
               "default": false,
               "description": "When disabled, the programming mode selection is forced to 'Quad-word' and cannot be modified. This option is only available when using the HAL layer (not available for LL).",
@@ -328,7 +328,7 @@
                     "type": "object",
                     "properties": {
                       "use_unitary_irq_handler": {
-                        "title": "Use this unitary IRQ handler API",
+                        "title": "Use API",
                         "type": "boolean",
                         "description": "Generate the specific process IRQ handler API. ECC single IT or double IT must be enabled to be able to generate the ECC IRQ handler.",
                         "default": false,
@@ -336,7 +336,7 @@
                           {
                             "type": "disable",
                             "condition": "$flash_helpers.helper_flash_check_unitary_irq_handler($additional, $system.nvic, $item)",
-                            "message": "To disable this unitary IRQHandler, disable the related FLASH configuration."
+                            "message": "To disable this unitary ITF IRQHandler, disable the Interface IRQ handler generation"
                           },
                           {
                             "type": "set",

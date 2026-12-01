@@ -17,6 +17,8 @@ const LL_DMA_functionsDMA3 = {
 
   LL_DMA_SetChannelPriorityLevel:  ["LL_DMA_PRIORITY_LOW_WEIGHT_LOW"],
 
+  LL_DMA_SetHWRequestMode:         ["LL_DMA_HARDWARE_REQUEST_BURST"],
+
   LL_DMA_ConfigDataHandling:       ["LL_DMA_DEST_DATA_TRUNC_LEFT_PADD_ZERO"],
 
   LL_DMA_SetBlkDataLength:         ["0U"],

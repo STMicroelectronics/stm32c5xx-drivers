@@ -38,19 +38,19 @@
 /* Exported variables by reference--------------------------------------------*/
 {{#each @root.instances~}}
   {{~assign 'cortex_mpu_cxt' config~}}
-    {{~log "CORTEX MPU template cortex_mpu_cxt:" (toJSON @root.cortex_mpu_cxt)~}}
-    {{~assign 'current_resource' current_resource~}}
-    {{~assign 'current_layer' @root.cortex_mpu_cxt.info.layer~}}
-    {{~log "CORTEX MPU template current_resource:" @root.current_resource~}}
+  {{~log "CORTEX MPU template cortex_mpu_cxt:" (toJSON @root.cortex_mpu_cxt)~}}
+  {{~assign 'current_resource' current_resource~}}
+  {{~assign 'current_layer' @root.cortex_mpu_cxt.info.layer~}}
+  {{~log "CORTEX MPU template current_resource:" @root.current_resource~}}
 {{/each}}
 {{helper_common_initialize_index~}}
 {{~assign 'current_index' (helper_common_get_index @root.current_resource)~}}
 {{~assign 'nvic_context' 'undefined'~}}
 {{#each @root.instances}}
   {{~assign 'cortex_mpu_cxt' config~}}
-    {{~assign 'current_resource' current_resource~}}
-    {{~assign 'current_layer' @root.cortex_mpu_cxt.info.layer~}}
-    {{~assign 'current_index' (helper_common_get_index @root.current_resource)~}}
+  {{~assign 'current_resource' current_resource~}}
+  {{~assign 'current_layer' @root.cortex_mpu_cxt.info.layer~}}
+  {{~assign 'current_index' (helper_common_get_index @root.current_resource)~}}
   {{! Initialize the context for LL code optimization ~}}
   {{!~assign 'lut_table' (helper_cortex_mpu_get_lut_table 'CORTEX MPUV1')~}}
   {{!~helper_common_initialize_ll_code @root.optim_enable @root.lut_table @root.current_resource~}}
@@ -131,9 +131,7 @@ void mx_cortex_mpu_deinit(void)
 
 {{~assign 'attrs' (JSONparse '[{"idx": 0}, {"idx": 1}, {"idx": 2}, {"idx": 3},
                                {"idx": 4}, {"idx": 5}, {"idx": 6}, {"idx": 7}]')}}
-
-{{~assign 'regs' (JSONparse '[{"idx": 0}, {"idx": 1}, {"idx": 2}, {"idx": 3},
-                               {"idx": 4}, {"idx": 5}, {"idx": 6}, {"idx": 7}]')}}
+{{~assign 'regs' (helper_cortex_mpu_get_region_indexes @root.cortex_mpu_cxt.additional.regions)}}
 {{#each @root.regs}}
 
   HAL_CORTEX_MPU_DisableRegion(HAL_CORTEX_MPU_REGION_{{idx}});
@@ -154,7 +152,7 @@ void mx_cortex_mpu_deinit(void)
   hal_cortex_mpu_region_config_t p_region_config = {0};
 
   p_region_config.base_addr = 0x00000000;
-  p_region_config.limit_addr = 0x00000000;
+  p_region_config.limit_addr = 0x0000001F;
   p_region_config.access_attr = HAL_CORTEX_MPU_REGION_ONLY_PRIV_RW;
   p_region_config.exec_attr = HAL_CORTEX_MPU_EXECUTION_ATTR_ENABLE;
   p_region_config.attr_idx = HAL_CORTEX_MPU_MEM_ATTR_0;
@@ -249,9 +247,7 @@ void mx_cortex_mpu_deinit(void)
   ARM_MPU_Disable();
 {{~assign 'attrs' (JSONparse '[{"idx": 0}, {"idx": 1}, {"idx": 2}, {"idx": 3},
                                {"idx": 4}, {"idx": 5}, {"idx": 6}, {"idx": 7}]')}}
-
-{{~assign 'regs' (JSONparse '[{"idx": 0}, {"idx": 1}, {"idx": 2}, {"idx": 3},
-                               {"idx": 4}, {"idx": 5}, {"idx": 6}, {"idx": 7}]')}}
+{{~assign 'regs' (helper_cortex_mpu_get_region_indexes @root.cortex_mpu_cxt.additional.regions)}}
 {{#each @root.regs}}
 
   STM32_WRITE_REG(MPU->RNR, {{idx}});

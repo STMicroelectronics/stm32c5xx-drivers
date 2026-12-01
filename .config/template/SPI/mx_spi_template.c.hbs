@@ -268,6 +268,13 @@ hal_spi_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}{{! spi_io_configuration.enable_mosi_miso_swap~}}
 
+{{#if enable_delay_read_data_sampling}}
+  if (HAL_SPI_EnableDelayReadDataSampling(&h{{@root.current_resource}}) != HAL_OK)
+  {
+    return NULL;
+  }
+{{/if}}
+
 {{#if spi_io_configuration.lock_io_config}}
   {{assign 'found_spi_io_lock' true~}}
   if (HAL_SPI_LockIOConfig(&h{{@root.current_resource}}) != HAL_OK)
@@ -276,22 +283,14 @@ hal_spi_handle_t *{{@root.fct_name}}_init(void)
   }
 
 {{/if}}{{! spi_io_configuration.lock_io_config~}}
-
-{{#if enable_delay_read_data_sampling}}
-  if (HAL_SPI_EnableDelayReadDataSampling(&h{{@root.current_resource}}) != HAL_OK)
-  {
-    return NULL;
-  }
-{{/if}}
 {{/with}}{{! additional~}}
 
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'~}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with system}}
 {{#with dma}}
 {{#if enable_dma_tx}}
   {{assign 'found_spi_dma_tx' true~}}
-  /* Configure the DMA TX */
-{{#> DMA_HAL fct='init' needs=dma_config_tx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Transmit DMA handle to the SPI handle */
@@ -304,8 +303,7 @@ hal_spi_handle_t *{{@root.fct_name}}_init(void)
 
 {{#if enable_dma_rx}}
   {{assign 'found_spi_dma_rx' true~}}
-  /* Configure the DMA RX */
-{{#> DMA_HAL fct='init' needs=dma_config_rx.needs}}
+{{#> DMA_HAL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/DMA_HAL}}
 
   /* Link the Receive DMA handle to the SPI handle */
@@ -336,7 +334,7 @@ void {{@root.fct_name}}_deinit(void)
 {
 {{#if system.nvic.enable_interrupt}}
   /* Disable the interrupt for SPI */
-{{#> CORTEX fct='deinit' layer=@root.current_layer}}
+{{#> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
 {{/CORTEX}}
 
 {{/if}}
@@ -475,7 +473,7 @@ SPI_TypeDef *{{@root.fct_name}}_init(void)
 {{/if}}
 {{/with}}{{! additional~}}
 
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource~}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with system}}
 {{#with nvic}}
 {{#if enable_interrupt}}
@@ -490,10 +488,10 @@ SPI_TypeDef *{{@root.fct_name}}_init(void)
 
 {{#with dma}}
 {{#if enable_dma_tx}}
-{{> DMA_LL fct='init' needs=dma_config_tx.needs}}
+{{> DMA_LL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}
 {{#if enable_dma_rx}}
-{{> DMA_LL fct='init' needs=dma_config_rx.needs}}
+{{> DMA_LL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}
 {{/with}}{{! dma~}}
 {{/with}}{{! system~}}
@@ -502,6 +500,13 @@ SPI_TypeDef *{{@root.fct_name}}_init(void)
 
 void {{@root.fct_name}}_deinit(void)
 {
+
+{{#if system.nvic.enable_interrupt}}
+  /* Disable the interrupt for SPI */
+{{#> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
+{{/CORTEX}}
+{{/if}}
+
   LL_SPI_Disable({{@root.current_resource}});
 
 {{> GPIO_LL fct='deinit_resource' resource=@root.current_resource~}}
@@ -534,38 +539,33 @@ hal_spi_handle_t *{{@root.fct_name}}_gethandle(void)
 
 {{> GPIO_HAL fct='gpio_exti_gethandle' resource=@root.current_resource type='implementation'}}
 {{/if}}
-{{#with @root.configs}}
-{{#with security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-    Full access security path:
-    - Enable clock for RIF/RCC peripherals
-    - Configure the security/privilege items for SPI peripheral
-    - other SPI systems security/privilege configuration if any (DMA/GPIO/EXTI)
-    */
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
 
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/RIF}}
-{{#> GTZC fct='gtzc_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/GTZC}}
+{{#with @root.spi_cxt}}
+{{#with system}}
+{{#with dma}}
+{{#if enable_dma_tx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
 
-  {{#if (eq @root.current_layer 'HAL')~}}
-{{#> DMA_HAL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_HAL}}
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-  {{else}}
-{{#> DMA_LL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_LL}}
-{{#> GPIO_LL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_LL}}
-  {{/if}}
-
-  return SYSTEM_OK;
-}
-
+{{#if enable_dma_rx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
 {{/with}}
-{{/with}}{{!root.configs~}}
+{{/with}}
+{{/with}}
 
 {{#if (eq @root.current_layer 'LL')}}
 {{> DMA_LL fct='get_dma_lli_reg' resource=@root.dma_resource strategy=@root.strategy type='implementation'}}

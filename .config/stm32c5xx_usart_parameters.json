@@ -40,6 +40,7 @@
             "layer": {
               "type": "string",
               "title": "Layer",
+              "description": "Select the software layer generated for this USART instance.",
               "oneOf": [
                 {
                   "title": "HAL",
@@ -95,6 +96,7 @@
         "basic": {
           "type": "object",
           "title": "Main features",
+          "description": "Core USART configuration parameters.",
           "properties": {
             "clock_source": {
               "type": "string",
@@ -141,51 +143,51 @@
               "description": "Prescaler value used to divide the USART clock source.",
               "oneOf": [
                 {
-                  "title": "DIV1",
+                  "title": "÷ 1",
                   "const": 1
                 },
                 {
-                  "title": "DIV2",
+                  "title": "÷ 2",
                   "const": 2
                 },
                 {
-                  "title": "DIV4",
+                  "title": "÷ 4",
                   "const": 4
                 },
                 {
-                  "title": "DIV6",
+                  "title": "÷ 6",
                   "const": 6
                 },
                 {
-                  "title": "DIV8",
+                  "title": "÷ 8",
                   "const": 8
                 },
                 {
-                  "title": "DIV10",
+                  "title": "÷ 10",
                   "const": 10
                 },
                 {
-                  "title": "DIV12",
+                  "title": "÷ 12",
                   "const": 12
                 },
                 {
-                  "title": "DIV16",
+                  "title": "÷ 16",
                   "const": 16
                 },
                 {
-                  "title": "DIV32",
+                  "title": "÷ 32",
                   "const": 32
                 },
                 {
-                  "title": "DIV64",
+                  "title": "÷ 64",
                   "const": 64
                 },
                 {
-                  "title": "DIV128",
+                  "title": "÷ 128",
                   "const": 128
                 },
                 {
-                  "title": "DIV256",
+                  "title": "÷ 256",
                   "const": 256
                 }
               ],
@@ -288,6 +290,7 @@
             "mode": {
               "title": "Mode",
               "type": "string",
+              "description": "Select whether the USART instance acts as master or slave.",
               "oneOf": [
                 {
                   "title": "Master",
@@ -345,6 +348,7 @@
             "clock_phase": {
               "type": "string",
               "title": "Clock phase",
+              "description": "Select which clock edge samples data in synchronous mode.",
               "oneOf": [
                 {
                   "title": "First edge",
@@ -368,10 +372,12 @@
         "additional": {
           "title": "Advanced features",
           "type": "object",
+          "description": "Advanced USART configuration parameters.",
           "properties": {
             "autonomous_mode": {
               "title": "Autonomous mode",
               "type": "object",
+              "description": "Configure autonomous trigger handling for supported devices.",
               "actions": [
                 {
                   "type": "include",
@@ -411,6 +417,7 @@
                 "trigger_polarity": {
                   "type": "string",
                   "title": "Trigger polarity",
+                  "description": "Select the trigger edge used to start autonomous transfers.",
                   "oneOf": [
                     {
                       "title": "Rising",
@@ -432,6 +439,7 @@
                 "packet_size_byte": {
                   "type": "integer",
                   "title": "Data size (bytes)",
+                  "description": "Set the autonomous packet size in bytes.",
                   "actions": [
                     {
                       "type": "include",
@@ -445,6 +453,7 @@
                 "source": {
                   "type": "object",
                   "title": "Trigger source selection",
+                  "description": "Select the trigger source used by autonomous mode.",
                   "actions": [
                     {
                       "type": "include",
@@ -466,6 +475,7 @@
                 "am_enable_idle": {
                   "type": "boolean",
                   "title": "Idle frame",
+                  "description": "Enable idle-frame handling in autonomous mode.",
                   "actions": [
                     {
                       "type": "include",
@@ -503,6 +513,7 @@
             "enable_fifo_mode": {
               "type": "boolean",
               "title": "FIFO mode",
+              "description": "Enable USART FIFO mode.",
               "default": false,
               "variables": [
                 {
@@ -515,6 +526,7 @@
             "set_tx_fifo_threshold": {
               "type": "string",
               "title": "Tx FIFO threshold",
+              "description": "Select the transmit FIFO threshold.",
               "oneOf": [
                 {
                   "title": "1/8 empty",
@@ -552,6 +564,7 @@
             "set_rx_fifo_threshold": {
               "type": "string",
               "title": "Rx FIFO threshold",
+              "description": "Select the receive FIFO threshold.",
               "oneOf": [
                 {
                   "title": "1/8 full",
@@ -588,143 +601,15 @@
             }
           }
         },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
-              "default": false
-            }
-          }
-        },
         "system": {
           "type": "object",
           "title": "System",
+          "description": "System-level USART support settings.",
           "properties": {
             "gpio": {
               "type": "object",
               "title": "GPIO",
+              "description": "GPIO pin mappings used by the USART instance.",
               "properties": {
                 "gpio_clk": {
                   "title": "GPIO CLK",
@@ -854,20 +739,30 @@
             "dma": {
               "type": "object",
               "title": "DMA",
+              "description": "DMA channel configuration for USART transfers.",
               "properties": {
                 "enable_dma_tx": {
                   "title": "DMA Tx",
                   "type": "boolean",
+                  "description": "Enable DMA for transmit transfers. This may be forced if using master mode with Rx DMA enabled, as in order to generate the clock signal a dummy transfer is required.",
                   "actions": [
                     {
                       "type": "include",
-                      "condition": "$basic.direction === 'TX' || $basic.direction === 'TX_RX'"
+                      "condition": "$basic.direction === 'TX' || $basic.direction === 'TX_RX' || $basic.mode === 'MASTER'"
+                    },
+                    {
+                      "type": "set",
+                      "condition": "$basic.mode === 'MASTER' && $system.dma.enable_dma_rx === true",
+                      "attributes": {
+                        "const": true
+                      }
                     }
                   ],
                   "default": false
                 },
                 "dma_config_tx": {
                   "title": "DMA Tx",
+                  "description": "DMA channel configuration used for transmit.",
                   "actions": [
                     {
                       "type": "include",
@@ -908,6 +803,7 @@
                 "enable_dma_rx": {
                   "title": "DMA Rx",
                   "type": "boolean",
+                  "description": "Enable DMA for receive transfers.",
                   "actions": [
                     {
                       "type": "include",
@@ -918,6 +814,7 @@
                 },
                 "dma_config_rx": {
                   "title": "DMA Rx",
+                  "description": "DMA channel configuration used for receive.",
                   "actions": [
                     {
                       "type": "include",
@@ -960,10 +857,12 @@
             "nvic": {
               "type": "object",
               "title": "NVIC",
+              "description": "Interrupt controller settings for the USART instance.",
               "properties": {
                 "enable_interruption": {
                   "type": "boolean",
                   "title": "Global interrupt",
+                  "description": "Enable the USART global interrupt.",
                   "actions": [
                     {
                       "message": "Interrupt is mandatory when DMA is enabled.",
@@ -983,6 +882,7 @@
                 "irq_handler_generation": {
                   "type": "boolean",
                   "title": "IRQ handler generation",
+                  "description": "Generate the USART IRQ handler.",
                   "default": true,
                   "actions": [
                     {

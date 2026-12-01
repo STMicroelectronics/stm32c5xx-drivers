@@ -52,14 +52,14 @@ system_status_t {{@root.fct_name}}_init(void)
   }
 
   /* Configure mode and RTC prescalers */
-  uint32_t asynchronous_prescaler = {{asynchronous_predivider_value}} - 1;
-    {{#if (eq mode 'BCD')}}
-  uint32_t synchronous_prescaler = {{synchronous_predivider_value}} - 1;
-  LL_RTC_SetPrescalers(asynchronous_prescaler, synchronous_prescaler);
-  LL_RTC_SetBinaryMode(LL_RTC_BINARY_NONE);
+  {{#if (eq mode 'BCD')}}
+  {{helper_common_gen_ll_code 'LL_RTC_SetPrescalers' (concat asynchronous_predivider_value 'U - 1U') (concat synchronous_predivider_value 'U - 1U')}}
+  {{helper_common_gen_ll_code 'LL_RTC_SetBinaryMode' 'LL_RTC_BINARY_NONE'}}
     {{else}}
-  LL_RTC_SetAsynchPrescaler(asynchronous_prescaler);
-  LL_RTC_SetConfigBinaryMode(LL_RTC_BINARY_{{#if (eq mode 'BINARY')}}ONLY{{else}}MIX{{/if}}, LL_RTC_BINARY_MIX_BCDU_{{#if (eq bcd_seconds_increment 8)}}0{{else if (eq bcd_seconds_increment 9)}}1{{else if (eq bcd_seconds_increment 10)}}2{{else if (eq bcd_seconds_increment 11)}}3{{else if (eq bcd_seconds_increment 12)}}4{{else if (eq bcd_seconds_increment 13)}}5{{else if (eq bcd_seconds_increment 14)}}6{{else}}7{{/if}});
+  {{helper_common_gen_ll_code 'LL_RTC_SetAsynchPrescaler' (concat asynchronous_predivider_value 'U - 1U')}}
+{{#if (eq mode 'BINARY')}}{{assign 'rtc_binary_mode' 'LL_RTC_BINARY_ONLY'}}{{else}}{{assign 'rtc_binary_mode' 'LL_RTC_BINARY_MIX'}}{{/if}}
+{{#if (eq bcd_seconds_increment 8)}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_0'}}{{else if (eq bcd_seconds_increment 9)}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_1'}}{{else if (eq bcd_seconds_increment 10)}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_2'}}{{else if (eq bcd_seconds_increment 11)}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_3'}}{{else if (eq bcd_seconds_increment 12)}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_4'}}{{else if (eq bcd_seconds_increment 13)}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_5'}}{{else if (eq bcd_seconds_increment 14)}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_6'}}{{else}}{{assign 'rtc_binary_mix_bcdu' 'LL_RTC_BINARY_MIX_BCDU_7'}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_RTC_SetConfigBinaryMode' @root.rtc_binary_mode @root.rtc_binary_mix_bcdu}}
     {{/if}}
 
     {{#if low_power}}
@@ -71,22 +71,19 @@ system_status_t {{@root.fct_name}}_init(void)
   {{#if additional.calendar.enable_calendar}}
     {{#if (not (eq basic.mode 'BINARY'))}}
       {{#with additional.calendar}}
+{{#if (eq hour_format '24')}}{{assign 'rtc_hour_format' 'LL_RTC_HOUR_FORMAT_24HOUR'}}{{else}}{{assign 'rtc_hour_format' 'LL_RTC_HOUR_FORMAT_AMPM'}}{{/if}}
+{{assign 'rtc_shadow_reg' (concat 'LL_RTC_SHADOW_REG_' shadow_register)}}
+{{assign 'rtc_calendar_date' (concat '0x' calendar_date.date 'U')}}
+{{#if (eq hour_format 'AMPM')}}{{assign 'rtc_calendar_hours' (concat '0x' calendar_time.hours_ampm 'U')}}{{else}}{{assign 'rtc_calendar_hours' (concat '0x' calendar_time.hours 'U')}}{{/if}}
+{{assign 'rtc_calendar_minutes' (concat '0x' calendar_time.minutes 'U')}}
+{{assign 'rtc_calendar_seconds' (concat '0x' calendar_time.seconds 'U')}}
   /* Configure calendar */
-  uint32_t calendar_date = 0x{{calendar_date.date}}U;
-{{#if (eq hour_format 'AMPM')}}
-  uint32_t calendar_hours = 0x{{calendar_time.hours_ampm}}U;
-{{else}}
-  uint32_t calendar_hours = 0x{{calendar_time.hours}}U;
-{{/if}}
-  uint32_t calendar_minutes = 0x{{calendar_time.minutes}}U;
-  uint32_t calendar_seconds = 0x{{calendar_time.seconds}}U;
-
-  LL_RTC_SetHourFormatAndShadowRegBypass(LL_RTC_HOUR_FORMAT_{{#if (eq hour_format '24')}}24HOUR{{else}}AMPM{{/if}}, LL_RTC_SHADOW_REG_{{shadow_register}});
-  LL_RTC_DATE_Config(LL_RTC_WEEKDAY_{{calendar_date.week_day}}, calendar_date, LL_RTC_MONTH_{{calendar_date.month}}, 0x{{calendar_date.year}});
+  {{helper_common_gen_ll_code 'LL_RTC_SetHourFormatAndShadowRegBypass' @root.rtc_hour_format @root.rtc_shadow_reg}}
+  {{helper_common_gen_ll_code 'LL_RTC_DATE_Config' (concat 'LL_RTC_WEEKDAY_' calendar_date.week_day) @root.rtc_calendar_date (concat 'LL_RTC_MONTH_' calendar_date.month) (concat '0x' calendar_date.year 'U')}}
 {{#if calendar_time.am_pm}}
-  LL_RTC_TIME_Config(LL_RTC_TIME_FORMAT_{{calendar_time.am_pm}}, calendar_hours, calendar_minutes, calendar_seconds);
+  {{helper_common_gen_ll_code 'LL_RTC_TIME_Config' (concat 'LL_RTC_TIME_FORMAT_' calendar_time.am_pm) @root.rtc_calendar_hours @root.rtc_calendar_minutes @root.rtc_calendar_seconds}}
 {{else}}
-  LL_RTC_TIME_Config(LL_RTC_TIME_FORMAT_AM_24H, calendar_hours, calendar_minutes, calendar_seconds);
+  {{helper_common_gen_ll_code 'LL_RTC_TIME_Config' 'LL_RTC_TIME_FORMAT_AM_24H' @root.rtc_calendar_hours @root.rtc_calendar_minutes @root.rtc_calendar_seconds}}
 {{/if}}
 
         {{#if (not (eq basic.mode 'MIX'))}}
@@ -123,57 +120,27 @@ system_status_t {{@root.fct_name}}_init(void)
   /* Configure alarm A */
     {{#if (eq basic.mode 'BINARY')}}
       {{#with additional.alarm_a}}
-  uint32_t alarm_a_subseconds = {{free_running_32_bits_value}};
-  uint32_t alarm_a_mask_subseconds = {{free_running_32_bits_mask}};
-
-  LL_RTC_ALM_SetBinarySubSecond(LL_RTC_ALARM_A, alarm_a_subseconds);
-  LL_RTC_ALM_SetSubSecondMask(LL_RTC_ALARM_A, alarm_a_mask_subseconds);
-  LL_RTC_ALMA_SetBinAutoClr(LL_RTC_ALMA_SUBSECONDBIN_AUTOCLR_{{#if binary_auto_reload}}YES{{else}}NO{{/if}});
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetBinarySubSecond' 'LL_RTC_ALARM_A' (concat free_running_32_bits_value 'U')}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetSubSecondMask' 'LL_RTC_ALARM_A' (concat free_running_32_bits_mask 'U')}}
+{{~#if binary_auto_reload}}{{assign 'alarm_a_bin_auto_clr' 'LL_RTC_ALMA_SUBSECONDBIN_AUTOCLR_YES'~}}{{else}}{{assign 'alarm_a_bin_auto_clr' 'LL_RTC_ALMA_SUBSECONDBIN_AUTOCLR_NO'~}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALMA_SetBinAutoClr' @root.alarm_a_bin_auto_clr}}
       {{/with}}
     {{else}}
       {{#with additional}}
       {{#with alarm_a}}
-  LL_RTC_ALM_SetBinAutoClr(LL_RTC_ALARM_A, LL_RTC_ALMA_SUBSECONDBIN_AUTOCLR_NO);
-  LL_RTC_ALM_SetFlagAutoClr(LL_RTC_ALARM_A, LL_RTC_ALM_AUTOCLR_{{#if flag_auto_clear}}YES{{else}}NO{{/if}});
-
-        {{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}
-  uint32_t alarm_a_date = 0x{{alarm_date}}U;
-        {{/if}}
-        {{#if (eq ../calendar.hour_format 'AMPM')}}
-  uint32_t alarm_a_hours = 0x{{hours_ampm}}U;
-        {{else}}
-  uint32_t alarm_a_hours = 0x{{hours}}U;
-        {{/if}}
-  uint32_t alarm_a_minutes = 0x{{minutes}}U;
-  uint32_t alarm_a_seconds = 0x{{seconds}}U;
-        {{#if (and (eq mask_date_week_day true)(eq mask_hours true)(eq mask_minutes true)(eq mask_seconds true))}}
-  uint32_t alarm_a_mask = LL_RTC_ALMA_MASK_ALL;
-        {{else}}
-  uint32_t alarm_a_mask = LL_RTC_ALMA_MASK_NONE;
-          {{#if mask_date_week_day}}
-  alarm_a_mask |= LL_RTC_ALMA_MASK_DATEWEEKDAY;
-          {{/if}}
-          {{#if mask_hours}}
-  alarm_a_mask |= LL_RTC_ALMA_MASK_HOURS;
-          {{/if}}
-          {{#if mask_minutes}}
-  alarm_a_mask |= LL_RTC_ALMA_MASK_MINUTES;
-          {{/if}}
-          {{#if mask_seconds}}
-  alarm_a_mask |= LL_RTC_ALMA_MASK_SECONDS;
-          {{/if}}
-        {{/if}}
-
-        {{#if (eq ../../basic.mode 'BCD')}}
-  uint32_t alarm_a_subseconds = {{sub_seconds}}U;
-  uint32_t alarm_a_mask_subseconds = {{mask_sub_seconds}}U;
-        {{else}}
-  uint32_t alarm_a_subseconds = {{free_running_32_bits_value}}U;
-  uint32_t alarm_a_mask_subseconds = {{free_running_32_bits_mask}}U;
-        {{/if}}
-
-  LL_RTC_ALM_SetConfigDateTime(LL_RTC_ALARM_A, alarm_a_mask, LL_RTC_ALMA_DATEWEEKDAYSEL_{{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}DATE{{else}}WEEKDAY{{/if}}, {{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}alarm_a_date{{else}}LL_RTC_WEEKDAY_{{alarm_week_day}}{{/if}}, {{#if am_pm}}LL_RTC_ALMA_TIME_FORMAT_{{am_pm}}{{else}}LL_RTC_ALMA_TIME_FORMAT_AM_24H{{/if}}, alarm_a_hours, alarm_a_minutes, alarm_a_seconds);
-  LL_RTC_ALM_SetConfigSubSecond(LL_RTC_ALARM_A, alarm_a_mask_subseconds, alarm_a_subseconds);
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetBinAutoClr' 'LL_RTC_ALARM_A' 'LL_RTC_ALMA_SUBSECONDBIN_AUTOCLR_NO'}}
+{{~#if flag_auto_clear}}{{assign 'alarm_a_flag_auto_clr' 'LL_RTC_ALM_AUTOCLR_YES'~}}{{else}}{{assign 'alarm_a_flag_auto_clr' 'LL_RTC_ALM_AUTOCLR_NO'~}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetFlagAutoClr' 'LL_RTC_ALARM_A' @root.alarm_a_flag_auto_clr}}
+{{~assign 'alarm_a_mask' (helper_rtc_get_alarm_mask mask_date_week_day mask_hours mask_minutes mask_seconds)~}}
+{{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}{{assign 'alarm_a_date_weekday_sel' 'LL_RTC_ALMA_DATEWEEKDAYSEL_DATE'~}}{{else}}{{assign 'alarm_a_date_weekday_sel' 'LL_RTC_ALMA_DATEWEEKDAYSEL_WEEKDAY'~}}{{/if}}
+{{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}{{assign 'alarm_a_date_weekday' (concat '0x' alarm_date 'U')~}}{{else}}{{assign 'alarm_a_date_weekday' (concat 'LL_RTC_WEEKDAY_' alarm_week_day)~}}{{/if}}
+{{#if am_pm}}{{assign 'alarm_a_time_format' (concat 'LL_RTC_ALMA_TIME_FORMAT_' am_pm)~}}{{else}}{{assign 'alarm_a_time_format' 'LL_RTC_ALMA_TIME_FORMAT_AM_24H'~}}{{/if}}
+{{#if (eq ../calendar.hour_format 'AMPM')}}{{assign 'alarm_a_hours' (concat '0x' hours_ampm 'U')~}}{{else}}{{assign 'alarm_a_hours' (concat '0x' hours 'U')~}}{{/if}}
+{{assign 'alarm_a_minutes' (concat '0x' minutes 'U')~}}
+{{assign 'alarm_a_seconds' (concat '0x' seconds 'U')~}}
+{{#if (eq ../../basic.mode 'BCD')}}{{assign 'alarm_a_subseconds' (concat sub_seconds 'U')~}}{{assign 'alarm_a_mask_subseconds' (concat mask_sub_seconds 'U')~}}{{else}}{{assign 'alarm_a_subseconds' (concat free_running_32_bits_value 'U')~}}{{assign 'alarm_a_mask_subseconds' (concat free_running_32_bits_mask 'U')~}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetConfigDateTime' 'LL_RTC_ALARM_A' @root.alarm_a_mask @root.alarm_a_date_weekday_sel @root.alarm_a_date_weekday @root.alarm_a_time_format @root.alarm_a_hours @root.alarm_a_minutes @root.alarm_a_seconds}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetConfigSubSecond' 'LL_RTC_ALARM_A' @root.alarm_a_mask_subseconds @root.alarm_a_subseconds}}
       {{/with}}
       {{/with}}
     {{/if}}
@@ -183,57 +150,27 @@ system_status_t {{@root.fct_name}}_init(void)
   /* Configure alarm B */
     {{#if (eq basic.mode 'BINARY')}}
       {{#with additional.alarm_b}}
-  uint32_t alarm_b_subseconds = {{free_running_32_bits_value}};
-  uint32_t alarm_b_mask_subseconds = {{free_running_32_bits_mask}};
-
-  LL_RTC_ALM_SetBinarySubSecond(LL_RTC_ALARM_B, alarm_b_subseconds);
-  LL_RTC_ALM_SetSubSecondMask(LL_RTC_ALARM_B, alarm_b_mask_subseconds);
-  LL_RTC_ALMB_SetBinAutoClr(LL_RTC_ALMB_SUBSECONDBIN_AUTOCLR_{{#if binary_auto_reload}}YES{{else}}NO{{/if}});
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetBinarySubSecond' 'LL_RTC_ALARM_B' (concat free_running_32_bits_value 'U')}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetSubSecondMask' 'LL_RTC_ALARM_B' (concat free_running_32_bits_mask 'U')}}
+{{~#if binary_auto_reload}}{{assign 'alarm_b_bin_auto_clr' 'LL_RTC_ALMB_SUBSECONDBIN_AUTOCLR_YES'~}}{{else}}{{assign 'alarm_b_bin_auto_clr' 'LL_RTC_ALMB_SUBSECONDBIN_AUTOCLR_NO'~}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALMB_SetBinAutoClr' @root.alarm_b_bin_auto_clr}}
       {{/with}}
     {{else}}
       {{#with additional}}
       {{#with alarm_b}}
-  LL_RTC_ALM_SetBinAutoClr(LL_RTC_ALARM_B, LL_RTC_ALMA_SUBSECONDBIN_AUTOCLR_NO);
-  LL_RTC_ALM_SetFlagAutoClr(LL_RTC_ALARM_B, LL_RTC_ALM_AUTOCLR_{{#if flag_auto_clear}}YES{{else}}NO{{/if}});
-
-        {{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}
-  uint32_t alarm_b_date = 0x{{alarm_date}}U;
-        {{/if}}
-        {{#if (eq ../calendar.hour_format 'AMPM')}}
-  uint32_t alarm_b_hours = 0x{{hours_ampm}}U;
-        {{else}}
-  uint32_t alarm_b_hours = 0x{{hours}}U;
-        {{/if}}
-  uint32_t alarm_b_minutes = 0x{{minutes}}U;
-  uint32_t alarm_b_seconds = 0x{{seconds}}U;
-        {{#if (and (eq mask_date_week_day true)(eq mask_hours true)(eq mask_minutes true)(eq mask_seconds true))}}
-  uint32_t alarm_b_mask = LL_RTC_ALMA_MASK_ALL;
-        {{else}}
-  uint32_t alarm_b_mask = LL_RTC_ALMA_MASK_NONE;
-          {{#if mask_date_week_day}}
-  alarm_b_mask |= LL_RTC_ALMA_MASK_DATEWEEKDAY;
-          {{/if}}
-          {{#if mask_hours}}
-  alarm_b_mask |= LL_RTC_ALMA_MASK_HOURS;
-          {{/if}}
-          {{#if mask_minutes}}
-  alarm_b_mask |= LL_RTC_ALMA_MASK_MINUTES;
-          {{/if}}
-          {{#if mask_seconds}}
-  alarm_b_mask |= LL_RTC_ALMA_MASK_SECONDS;
-          {{/if}}
-        {{/if}}
-
-        {{#if (eq ../../basic.mode 'BCD')}}
-  uint32_t alarm_b_subseconds = {{sub_seconds}}U;
-  uint32_t alarm_b_mask_subseconds = {{mask_sub_seconds}}U;
-        {{else}}
-  uint32_t alarm_b_subseconds = {{free_running_32_bits_value}}U;
-  uint32_t alarm_b_mask_subseconds = {{free_running_32_bits_mask}}U;
-        {{/if}}
-
-  LL_RTC_ALM_SetConfigDateTime(LL_RTC_ALARM_B, alarm_b_mask, LL_RTC_ALMA_DATEWEEKDAYSEL_{{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}DATE{{else}}WEEKDAY{{/if}}, {{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}alarm_b_date{{else}}LL_RTC_WEEKDAY_{{alarm_week_day}}{{/if}}, {{#if am_pm}}LL_RTC_ALMA_TIME_FORMAT_{{am_pm}}{{else}}LL_RTC_ALMA_TIME_FORMAT_AM_24H{{/if}}, alarm_b_hours, alarm_b_minutes, alarm_b_seconds);
-  LL_RTC_ALM_SetConfigSubSecond(LL_RTC_ALARM_B, alarm_b_mask_subseconds, alarm_b_subseconds);
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetBinAutoClr' 'LL_RTC_ALARM_B' 'LL_RTC_ALMA_SUBSECONDBIN_AUTOCLR_NO'}}
+{{~#if flag_auto_clear}}{{assign 'alarm_b_flag_auto_clr' 'LL_RTC_ALM_AUTOCLR_YES'~}}{{else}}{{assign 'alarm_b_flag_auto_clr' 'LL_RTC_ALM_AUTOCLR_NO'~}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetFlagAutoClr' 'LL_RTC_ALARM_B' @root.alarm_b_flag_auto_clr}}
+{{~assign 'alarm_b_mask' (helper_rtc_get_alarm_mask mask_date_week_day mask_hours mask_minutes mask_seconds)~}}
+{{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}{{assign 'alarm_b_date_weekday_sel' 'LL_RTC_ALMA_DATEWEEKDAYSEL_DATE'~}}{{else}}{{assign 'alarm_b_date_weekday_sel' 'LL_RTC_ALMA_DATEWEEKDAYSEL_WEEKDAY'~}}{{/if}}
+{{#if (eq alarm_date_week_day_sel 'MONTHDAY')}}{{assign 'alarm_b_date_weekday' (concat '0x' alarm_date 'U')~}}{{else}}{{assign 'alarm_b_date_weekday' (concat 'LL_RTC_WEEKDAY_' alarm_week_day)~}}{{/if}}
+{{#if am_pm}}{{assign 'alarm_b_time_format' (concat 'LL_RTC_ALMA_TIME_FORMAT_' am_pm)~}}{{else}}{{assign 'alarm_b_time_format' 'LL_RTC_ALMA_TIME_FORMAT_AM_24H'~}}{{/if}}
+{{#if (eq ../calendar.hour_format 'AMPM')}}{{assign 'alarm_b_hours' (concat '0x' hours_ampm 'U')~}}{{else}}{{assign 'alarm_b_hours' (concat '0x' hours 'U')~}}{{/if}}
+{{assign 'alarm_b_minutes' (concat '0x' minutes 'U')~}}
+{{assign 'alarm_b_seconds' (concat '0x' seconds 'U')~}}
+{{#if (eq ../../basic.mode 'BCD')}}{{assign 'alarm_b_subseconds' (concat sub_seconds 'U')~}}{{assign 'alarm_b_mask_subseconds' (concat mask_sub_seconds 'U')~}}{{else}}{{assign 'alarm_b_subseconds' (concat free_running_32_bits_value 'U')~}}{{assign 'alarm_b_mask_subseconds' (concat free_running_32_bits_mask 'U')~}}{{/if}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetConfigDateTime' 'LL_RTC_ALARM_B' @root.alarm_b_mask @root.alarm_b_date_weekday_sel @root.alarm_b_date_weekday @root.alarm_b_time_format @root.alarm_b_hours @root.alarm_b_minutes @root.alarm_b_seconds}}
+  {{helper_common_gen_ll_code 'LL_RTC_ALM_SetConfigSubSecond' 'LL_RTC_ALARM_B' @root.alarm_b_mask_subseconds @root.alarm_b_subseconds}}
       {{/with}}
       {{/with}}
     {{/if}}
@@ -242,60 +179,76 @@ system_status_t {{@root.fct_name}}_init(void)
   {{#with additional}}
     {{#with wake_up}}
       {{#if enable_wake_up}}
+{{#if (eq wake_up_divider 'BCD_UPDATE_ADD_1BIT')}}{{assign 'wakeup_reload_time' (concat wake_up_counter ' - 65536')}}{{else}}{{assign 'wakeup_reload_time' (concat wake_up_counter 'U')}}{{/if~}}
+{{#if auto_clear}}{{#if (eq wake_up_divider 'BCD_UPDATE_ADD_1BIT')}}{{assign 'wakeup_clear_time' (concat clear_flag_counter ' - 65536')}}{{else}}{{assign 'wakeup_clear_time' (concat clear_flag_counter 'U')}}{{/if}}{{else}}{{assign 'wakeup_clear_time' '0U'}}{{/if~}}
+{{#if (eq wake_up_divider 'RTCCLK_DIV16')}}{{assign 'rtc_wakeup_clock' 'LL_RTC_WAKEUPCLOCK_DIV_16'}}{{else if (eq wake_up_divider 'RTCCLK_DIV8')}}{{assign 'rtc_wakeup_clock' 'LL_RTC_WAKEUPCLOCK_DIV_8'}}{{else if (eq wake_up_divider 'RTCCLK_DIV4')}}{{assign 'rtc_wakeup_clock' 'LL_RTC_WAKEUPCLOCK_DIV_4'}}{{else if (eq wake_up_divider 'RTCCLK_DIV2')}}{{assign 'rtc_wakeup_clock' 'LL_RTC_WAKEUPCLOCK_DIV_2'}}{{else if (eq wake_up_divider 'BCD_UPDATE')}}{{assign 'rtc_wakeup_clock' 'LL_RTC_WAKEUPCLOCK_CKSPRE'}}{{else}}{{assign 'rtc_wakeup_clock' 'LL_RTC_WAKEUPCLOCK_CKSPRE_WUT'}}{{/if}}
   /* Configure wake-up timer */
-  uint32_t wakeup_reload_time = {{#if (eq wake_up_divider 'BCD_UPDATE_ADD_1BIT')}}{{wake_up_counter}} - 65536{{else}}{{wake_up_counter}}U{{/if}};
-        {{#if auto_clear}}
-  uint32_t wakeup_clear_time = {{#if (eq wake_up_divider 'BCD_UPDATE_ADD_1BIT')}}{{clear_flag_counter}} - 65536{{else}}{{clear_flag_counter}}U{{/if}};
-        {{else}}
-  uint32_t wakeup_clear_time = 0U;
-        {{/if}}
-
-  LL_RTC_WAKEUP_SetClock(LL_RTC_WAKEUPCLOCK_{{#if (eq wake_up_divider 'RTCCLK_DIV16')}}DIV_16{{else if (eq wake_up_divider 'RTCCLK_DIV8')}}DIV_8{{else if (eq wake_up_divider 'RTCCLK_DIV4')}}DIV_4{{else if (eq wake_up_divider 'RTCCLK_DIV2')}}DIV_2{{else if (eq wake_up_divider 'BCD_UPDATE')}}CKSPRE{{else}}CKSPRE_WUT{{/if}});
-  LL_RTC_WAKEUP_Config(wakeup_reload_time, wakeup_clear_time);
+  {{helper_common_gen_ll_code 'LL_RTC_WAKEUP_SetClock' @root.rtc_wakeup_clock}}
+  {{helper_common_gen_ll_code 'LL_RTC_WAKEUP_Config' @root.wakeup_reload_time @root.wakeup_clear_time}}
 
       {{/if}}
     {{/with}}
     {{#with timestamp}}
       {{#if enable_timestamp}}
-  /* Configure timestamp */
-  LL_RTC_TS_SetActiveEdge(LL_RTC_TIMESTAMP_EDGE_{{timestamp_pin_edge}});
         {{#if pin_source}}
+  /* Configure the RTC_TS timestamp input edge */
+  {{helper_common_gen_ll_code 'LL_RTC_TS_SetActiveEdge' (concat 'LL_RTC_TIMESTAMP_EDGE_' timestamp_pin_edge)}}
+  /* Enable timestamp capture on the RTC_TS pin */
   LL_RTC_TS_Enable();
+
         {{/if}}
         {{#if tamper_source_void}}
+  /* Enable timestamp capture on tamper events */
   LL_RTC_TS_EnableOnTamper();
+
         {{/if}}
-        {{#if (or (eq tamper_source 'TAMP1')(eq tamper_source 'TAMP2')(eq tamper_source 'TAMP3')(eq tamper_source 'TAMP4')(eq tamper_source 'TAMP5')(eq tamper_source 'TAMP6')(eq tamper_source 'TAMP7')(eq tamper_source 'TAMP8'))}}
+          {{#unless enable_tamper_source_multiple}}
+            {{#if (or (eq tamper_source 'TAMP1')(eq tamper_source 'TAMP2')(eq tamper_source 'TAMP3')(eq tamper_source 'TAMP4')(eq tamper_source 'TAMP5')(eq tamper_source 'TAMP6')(eq tamper_source 'TAMP7')(eq tamper_source 'TAMP8'))}}
+  /* Enable timestamp capture on the the selected external tamper event */
   LL_RTC_TS_EnableOnTamper(LL_RTC_TIMESTAMP_{{tamper_source}});
-        {{/if}}
+
+            {{/if}}
+          {{else}}
+            {{#with (helper_rtc_get_timestamp_tamper_mask tamper_source_multiple 'LL') as |tamper_mask|}}
+  /* Enable timestamp capture on the selected external tamper events */
+  LL_RTC_TS_EnableOnTamper({{tamper_mask}});
+            {{/with}}
+          {{/unless}}
         {{#if internal_tamper_source}}
+  /* Enable timestamp capture on internal tamper events */
   LL_RTC_TS_EnableOnITamper();
+
         {{/if}}
         {{#if internal_timestamp}}
+  /* Enable timestamp capture on internal RTC events */
   LL_RTC_TS_EnableInternalEvent();
+
         {{/if}}
 
       {{/if}}
     {{/with}}
     {{#with calibration}}
       {{#if enable_calibration}}
+{{#if pulse}}{{assign 'rtc_calibration_pulse' 'LL_RTC_CALIB_INSERTPULSE_SET'}}{{else}}{{assign 'rtc_calibration_pulse' 'LL_RTC_CALIB_INSERTPULSE_NONE'}}{{/if}}
   /* Configure smooth calibration */
-  LL_RTC_CAL_SetSmoothCalibration(LL_RTC_CALIB_PERIOD_{{calibration_period}}, LL_RTC_CALIB_INSERTPULSE_{{#if pulse}}SET{{else}}NONE{{/if}}, {{minus_value}});
+  {{helper_common_gen_ll_code 'LL_RTC_CAL_SetSmoothCalibration' (concat 'LL_RTC_CALIB_PERIOD_' calibration_period) @root.rtc_calibration_pulse (concat minus_value 'U')}}
 
       {{/if}}
     {{/with}}
     {{#with outputs}}
       {{#with output1}}
         {{#if (and (not (eq signal 'NONE'))(not (eq signal 'OUT1_CALIB')))}}
+{{#if pull_up}}{{assign 'rtc_output1_pull_up' 'LL_RTC_ALARM_OUTPUT_PULLUP_ON'}}{{else}}{{assign 'rtc_output1_pull_up' 'LL_RTC_ALARM_OUTPUT_PULLUP_NONE'}}{{/if}}
   /* Configure output 1 */
-  LL_RTC_ConfigTampalarm(LL_RTC_OUTPUTPOLARITY_PIN_{{polarity}}, LL_RTC_ALARM_OUTPUTTYPE_{{type}}, LL_RTC_ALARM_OUTPUT_PULLUP_{{#if pull_up}}ON{{else}}NONE{{/if}});
+  {{helper_common_gen_ll_code 'LL_RTC_ConfigTampalarm' (concat 'LL_RTC_OUTPUTPOLARITY_PIN_' polarity) (concat 'LL_RTC_ALARM_OUTPUTTYPE_' type) @root.rtc_output1_pull_up}}
 
         {{/if}}
       {{/with}}
       {{#with output2}}
         {{#if (and (not (eq signal 'NONE'))(not (eq signal 'OUT2_CALIB')))}}
+{{#if pull_up}}{{assign 'rtc_output2_pull_up' 'LL_RTC_ALARM_OUTPUT_PULLUP_ON'}}{{else}}{{assign 'rtc_output2_pull_up' 'LL_RTC_ALARM_OUTPUT_PULLUP_NONE'}}{{/if}}
   /* Configure output 2 */
-  LL_RTC_ConfigTampalarm(LL_RTC_OUTPUTPOLARITY_PIN_{{polarity}}, LL_RTC_ALARM_OUTPUTTYPE_{{type}}, LL_RTC_ALARM_OUTPUT_PULLUP_{{#if pull_up}}ON{{else}}NONE{{/if}});
+  {{helper_common_gen_ll_code 'LL_RTC_ConfigTampalarm' (concat 'LL_RTC_OUTPUTPOLARITY_PIN_' polarity) (concat 'LL_RTC_ALARM_OUTPUTTYPE_' type) @root.rtc_output2_pull_up}}
 
         {{/if}}
       {{/with}}
@@ -338,14 +291,21 @@ system_status_t {{@root.fct_name}}_init(void)
   /* Enable write protection */
   LL_RTC_EnableWriteProtection();
 
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR'}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='SYSTEM_POWER_ERROR' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   {{#with system}}
     {{#with nvic}}
       {{#if enable_interruption}}
-        {{~assign 'nvic_context' 'undefined'}}
-        {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context irq_line_priority.needs @root.current_resource irq_handler_generation)}}
+        {{#if irq_line_priority}}
+          {{~assign 'nvic_context' 'undefined'}}
+          {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context irq_line_priority.needs @root.current_resource irq_handler_generation)}}
 {{#> CORTEX fct='init' layer=@root.current_layer needs=irq_line_priority.needs}}
 {{/CORTEX}}
+        {{else if irq_line_priority_s}}
+          {{~assign 'nvic_context' 'undefined'}}
+          {{~assign 'nvic_context' (helper_cortex_nvic_concatenate_irq_context  @root.nvic_context irq_line_priority_s.needs @root.current_resource irq_handler_generation)}}
+{{#> CORTEX fct='init' layer=@root.current_layer needs=irq_line_priority_s.needs}}
+{{/CORTEX}}
+        {{/if}}
 
       {{/if}}
     {{/with}}
@@ -366,84 +326,6 @@ void {{@root.fct_name}}_deinit(void)
   {{/with}}
 {{> GPIO_LL fct='deinit_resource' resource=@root.current_resource}}
 }
-
-{{else if (eq fct 'config_security_privilege')}}
-
-{{#with security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-   * Full access security path:
-   * Configure RTC resources security/privilege attributes
-   */
-
-  {{#> PWR_LL fct='generate_write_protection_disable'}}
-  {{/PWR_LL}}
-
- {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.current_resource}}
- {{/RCC}}
-
-  /* Disable write protection */
-  LL_RTC_DisableWriteProtection();
-
-{{#with security}}
-{{assign "access_levels_all_states" (helper_rtc_attribute_all_states access_levels)}}
-{{#unless  @root.access_levels_all_states.allNegative}}
-{{#if @root.access_levels_all_states.allPositive}}
-  /* Configure security attributes for RTC peripheral */
-  LL_RTC_SetSecAttr(LL_RTC_SEC_ITEM_ALL, LL_RTC_ATTR_SEC);
-{{else}}
-{{assign "security_items" (helper_rtc_get_attribute_items @root.current_layer 'SEC' access_levels)}}
-{{#unless (eq security_items '')}}
-  /* Configure security attributes for RTC peripheral */
-  LL_RTC_SetSecAttr({{@root.security_items}}, LL_RTC_ATTR_SEC);
-{{else}}
-{{log "No specific security attributes require configuration for this RTC instance."}}
-{{/unless}}
-{{/if}}
-{{else}}
-{{log "No security attributes (all) require configuration for this RTC instance."}}
-{{/unless}}
-{{/with}}
-
-{{#with privilege}}
-{{assign "access_levels_all_states" (helper_rtc_attribute_all_states access_levels)}}
-{{#unless  @root.access_levels_all_states.allNegative}}
-{{#if @root.access_levels_all_states.allPositive}}
-  /* Configure privilege attributes for RTC peripheral */
-  LL_RTC_SetPrivAttr(LL_RTC_PRIV_ITEM_ALL, LL_RTC_ATTR_PRIV);
-{{else}}
-{{assign "privilege_items" (helper_rtc_get_attribute_items @root.current_layer 'PRIV' access_levels)}}
-{{#unless (eq privilege_items '')}}
-  /* Configure privilege attributes for RTC peripheral */
-  LL_RTC_SetPrivAttr({{@root.privilege_items}}, LL_RTC_ATTR_PRIV);
-{{else}}
-{{log "No specific privilege attributes require configuration for this RTC instance."}}
-{{/unless}}
-{{/if}}
-{{else}}
-{{log "No privilege attributes (all) require configuration for this RTC instance."}}
-{{/unless}}
-{{/with}}
-
-{{#> GPIO_LL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_LL}}
-
-{{#if illegal_access}}
-  /* Enable HSEM IAC interrupt */
-  LL_RIF_IAC_EnableIT(LL_RIF_RTC);
-{{/if}}
-
-  /* Enable write protection */
-  LL_RTC_EnableWriteProtection();
-
-  return SYSTEM_OK;
-}
-{{/with}}
 
 {{else}}
 #warning "Function {{fct}} not present in partial RTC_LL_partial.hbs"

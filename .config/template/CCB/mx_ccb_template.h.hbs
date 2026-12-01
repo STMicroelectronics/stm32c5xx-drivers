@@ -37,17 +37,10 @@ extern "C" {
 #endif /* __cplusplus */
 
 /* Includes ------------------------------------------------------------------*/
-{{assign 'include_mx_def' false~}}
 {{#each @root.instances}}
 {{assign 'ccb_cxt' config~}}
 {{assign 'current_resource' current_resource~}}
 {{assign 'current_layer' @root.ccb_cxt.info.layer~}}
-{{#with @root.ccb_cxt.security_privilege}}
-{{#unless @root.include_mx_def}}
-{{~assign 'include_mx_def' true~}}
-#include "mx_def.h"
-{{/unless}}
-{{/with}}
 #include "stm32_hal.h"
 
 /* Exported types ------------------------------------------------------------*/
@@ -80,21 +73,6 @@ void {{@root.fct_name}}_deinit(void);
   */
 hal_{{lowercase @root.current_resource}}_handle_t *{{@root.fct_name}}_gethandle(void);
 {{/if}}
-{{#with @root.ccb_cxt.security_privilege}}
-{{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-/**
-  * @brief Peripheral privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_privilege(void);
-{{else}}
-/**
-  * @brief Peripheral security and privilege configuration function
-  * @retval system_status_t
-  */
-system_status_t {{@root.fct_name}}_config_security_privilege(void);
-{{/if}}
-{{/with}}
 {{/each}}
 #ifdef __cplusplus
 }

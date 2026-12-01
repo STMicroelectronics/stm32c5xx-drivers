@@ -93,40 +93,41 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
 {{~!}}
   /**
     * {{@root.current_resource}} timing_reg0 calculated by CubeMX2 with:
-{{#if ctrl_adv_timing_config}}
-    * - SDA rise time = {{ctrl_adv_timing_config.sda_rise_time}} ns
-{{else}}
-    * - SDA rise time = 350 ns
-{{/if}}{{!ctrl_adv_timing_config}}
-{{~!}}
-    * - Input frequency = {{divide @root.input_frequency 1000000}} MHz
+    * - Clock source = {{clock_source}}
+    * - Clock frequency = {{divide clock_frequency 1000000}} MHz
     * - Bus usage = {{bus_usage}}
     * - I3C bus frequency = {{divide freq_i3c 1000}} MHz
 {{#if (eq bus_usage 'UTILS_I3C_I2C_MIXED_BUS')}}{{!bus_usage~}}
 {{~!}}
     * - I2C bus frequency = {{freq_i2c}} KHz
-    * - I2C and I3C duty cycle = {{duty_cycle_i2c}} %
+    * - I2C and I3C duty cycle = {{actual_duty_cycle_i2c}} %
 {{else}}
-    * - I3C duty cycle = {{duty_cycle_i3c}} %
+    * - I3C duty cycle = {{actual_duty_cycle_i3c}} %
 {{/if}}{{!bus_usage~}}
 {{~!}}
-    * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
 {{#if ctrl_adv_timing_config}}
+    * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
+    * - SDA rise time = {{ctrl_adv_timing_config.sda_rise_time}} ns
+    * - SDA hold time = {{helper_i3c_get_sda_hold_time ctrl_adv_timing_reg1}}
     * - Wait time = {{ctrl_adv_timing_config.wait_time}}
-    * - SDA hold time = {{ctrl_adv_timing_config.sda_hold_time}}
     * - Bus free duration = {{ctrl_adv_timing_config.bus_free_duration}} ns
     * - Bus idle duration = {{ctrl_adv_timing_config.bus_idle_duration}} ns
-{{else}}
+{{else if (eq mode 'CTRL')}}
+    * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
+    * - SDA rise time = 350 ns
+    * - SDA hold time = LL_I3C_SDA_HOLD_TIME_1_5
     * - Wait time = LL_I3C_OWN_ACTIVITY_STATE_0
+    * - Bus free duration = 20 ns
+    * - Bus idle duration = 200000 ns
 {{/if}}{{!ctrl_adv_timing_config~}}
 {{~!}}
     */
   hal_i3c_ctrl_config_t i3c_ctrl_config;
-  i3c_ctrl_config.timing_reg0 = 0x{{#if (eq ctrl_timing_reg0 -1)}}FFFFFFFFUL{{else}}{{#if (eq ctrl_timing_reg0 0)}}00000000UL{{else}}{{uppercase (dec2hex ctrl_timing_reg0)}}UL{{/if}}{{/if}};
+  i3c_ctrl_config.timing_reg0 = 0x{{#if (eq ctrl_timing_reg0 -1)}}FFFFFFFFUL{{else}}{{#if (eq ctrl_timing_reg0 0)}}00000000UL{{else}}{{helper_i3c_dec2hex ctrl_timing_reg0}}UL{{/if}}{{/if}};
 {{#if ctrl_adv_timing_config}}
-  i3c_ctrl_config.timing_reg1 = 0x{{#if (eq ctrl_adv_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq ctrl_adv_timing_reg1 0)}}00000000UL{{else}}{{uppercase (dec2hex ctrl_adv_timing_reg1)}}UL{{/if}}{{/if}};
+  i3c_ctrl_config.timing_reg1 = 0x{{#if (eq ctrl_adv_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq ctrl_adv_timing_reg1 0)}}00000000UL{{else}}{{helper_i3c_dec2hex ctrl_adv_timing_reg1}}UL{{/if}}{{/if}};
 {{else}}
-  i3c_ctrl_config.timing_reg1 = 0x{{#if (eq ctrl_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq ctrl_timing_reg1 0)}}00000000UL{{else}}{{uppercase (dec2hex ctrl_timing_reg1)}}UL{{/if}}{{/if}};
+  i3c_ctrl_config.timing_reg1 = 0x{{#if (eq ctrl_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq ctrl_timing_reg1 0)}}00000000UL{{else}}{{helper_i3c_dec2hex ctrl_timing_reg1}}UL{{/if}}{{/if}};
 {{/if}}{{!ctrl_adv_timing_config~}}
 {{~!}}
 {{else}}{{!mode~}}
@@ -135,16 +136,16 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
     * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
 {{#if tgt_adv_timing_config}}
     * - Bus available duration = {{tgt_adv_timing_config.bus_available_duration}} ns
-{{else}}
+{{else if (eq mode 'TGT')}}
     * - Bus available duration = 1000 ns
 {{/if}}{{!tgt_adv_timing_config~}}
 {{~!}}
     */
   hal_i3c_tgt_config_t i3c_tgt_config;
 {{#if tgt_adv_timing_config}}
-  i3c_tgt_config.timing_reg1 = 0x{{#if (eq tgt_adv_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq tgt_adv_timing_reg1 0)}}00000000UL{{else}}{{uppercase (dec2hex tgt_adv_timing_reg1)}}UL{{/if}}{{/if}};
+  i3c_tgt_config.timing_reg1 = 0x{{#if (eq tgt_adv_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq tgt_adv_timing_reg1 0)}}00000000UL{{else}}{{helper_i3c_dec2hex tgt_adv_timing_reg1}}UL{{/if}}{{/if}};
 {{else}}
-  i3c_tgt_config.timing_reg1 = 0x{{#if (eq tgt_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq tgt_timing_reg1 0)}}00000000UL{{else}}{{uppercase (dec2hex tgt_timing_reg1)}}UL{{/if}}{{/if}};
+  i3c_tgt_config.timing_reg1 = 0x{{#if (eq tgt_timing_reg1 -1)}}FFFFFFFFUL{{else}}{{#if (eq tgt_timing_reg1 0)}}00000000UL{{else}}{{helper_i3c_dec2hex tgt_timing_reg1}}UL{{/if}}{{/if}};
 {{/if}}{{!tgt_adv_timing_config~}}
 {{~!}}
 {{/if}}{{!mode~}}
@@ -155,6 +156,19 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
     return NULL;
   }
 
+{{#if tgt_i2c}}
+  /* Set the static I2C address */
+  if (HAL_I3C_TGT_SetConfigI2c(&h{{@root.current_resource}}, &(hal_i3c_tgt_i2c_config_t){
+    .static_address = {{tgt_i2c_config.static_address}}U << 1U,
+    .min_address    = HAL_I3C_TGT_I2C_MIN_ADDR_{{#if tgt_i2c_config.min_address}}ENABLE{{else}}DISABLE{{/if}},
+    .analog_filter  = HAL_I3C_TGT_I2C_ANALOG_FILTER_{{#if tgt_i2c_config.analog_filter}}ENABLE{{else}}DISABLE{{/if}},
+    .fast_mode_plus = HAL_I3C_TGT_I2C_FAST_MODE_PLUS_{{#if tgt_i2c_config.fast_mode_plus}}ENABLE{{else}}DISABLE{{/if}}
+  }) != HAL_OK)
+  {
+    return NULL;
+  }
+
+{{/if}}{{!tgt_i2c~}}
 {{/with}}{{!basic~}}
 {{#with additional}}
 {{#if (eq ../basic.mode 'CTRL')}}
@@ -351,13 +365,13 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!eq ../basic.mode 'CTRL')}}
 {{/with}}{{!additional~}}
 
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 
 {{#with system}}
 {{#with dma}}
 {{#if dma_config_tx}}
   /* Configure the Tx DMA for 1-byte transfers (FIFO threshold = 1_8) */
-{{> DMA_HAL fct='init' needs=dma_config_tx.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link the transmit DMA handle to the {{@root.current_resource}} handle */
   if (HAL_I3C_SetTxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
@@ -367,7 +381,7 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!dma_config_tx~}}
 {{~#if dma_config_tx_4bytes}}
   /* Configure the TX DMA for 1-word (4-byte) transfers (FIFO threshold = 1_2) */
-{{> DMA_HAL fct='init' needs=dma_config_tx_4bytes.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_tx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link the transmit DMA handle to the {{@root.current_resource}} handle */
   if (HAL_I3C_SetTxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
@@ -377,7 +391,7 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!dma_config_tx_4bytes~}}
 {{~#if dma_config_rx}}
   /* Configure the RX DMA for 1-byte transfers (FIFO threshold = 1_8) */
-{{> DMA_HAL fct='init' needs=dma_config_rx.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link the receive DMA handle to the {{@root.current_resource}} handle */
   if (HAL_I3C_SetRxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
@@ -387,7 +401,7 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!dma_config_rx~}}
 {{~#if dma_config_rx_4bytes}}
   /* Configure the RX DMA for 1-word (4-byte) transfers (FIFO threshold = 1_2) */
-{{> DMA_HAL fct='init' needs=dma_config_rx_4bytes.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_rx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link the receive DMA handle to the {{@root.current_resource}} handle */
   if (HAL_I3C_SetRxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
@@ -397,7 +411,7 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!dma_config_rx_4bytes~}}
 {{~#if enable_dma_tc}}
   /* Configure the Transmit Control DMA for 1 word (4 bytes) transfers */
-{{> DMA_HAL fct='init' needs=dma_config_tc.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_tc.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link the transmit DMA handle to the {{@root.current_resource}} handle */
   if (HAL_I3C_SetTcDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
@@ -405,6 +419,16 @@ hal_i3c_handle_t *{{@root.fct_name}}_init(void)
   }
 
 {{/if}}{{!enable_dma_tc~}}
+{{~#if enable_dma_rs}}
+  /* Configure the Receive Status DMA for 1 word (4 bytes) transfers */
+{{> DMA_HAL fct='init' needs=dma_config_rs.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
+  /* Link the receive status DMA handle to the {{@root.current_resource}} handle */
+  if (HAL_I3C_SetRsDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
+  {
+    return NULL;
+  }
+
+{{/if}}{{!enable_dma_rs~}}
 {{/with}}{{!dma~}}
 {{~!}}
 
@@ -455,6 +479,7 @@ void {{@root.fct_name}}_deinit(void)
 {{#if dma_config_rx}}{{> DMA_HAL fct='deinit' needs=dma_config_rx.needs}}{{/if}}
 {{#if dma_config_rx_4bytes}}{{> DMA_HAL fct='deinit' needs=dma_config_rx_4bytes.needs}}{{/if}}
 {{#if enable_dma_tc}}{{> DMA_HAL fct='deinit' needs=dma_config_tc.needs}}{{/if}}
+{{#if enable_dma_rs}}{{> DMA_HAL fct='deinit' needs=dma_config_rs.needs}}{{/if}}
 {{/with}}{{!dma~}}
 {{/with}}{{!system~}}
 }
@@ -474,40 +499,41 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
   {{~assign 'peripheral_mode' 'LL_I3C_MODE_CONTROLLER'}}
   {{helper_common_gen_ll_code 'LL_I3C_SetMode' @root.peripheral_mode}}
 
-  /**
+    /**
     * {{@root.current_resource}} timing_reg0 calculated by CubeMX2 with:
-{{#if ctrl_adv_timing_config}}
-    * - SDA rise time = {{ctrl_adv_timing_config.sda_rise_time}} ns
-{{else}}
-    * - SDA rise time = 350 ns
-{{/if}}{{!ctrl_adv_timing_config}}
-{{~!}}
-    * - Input frequency = {{divide @root.input_frequency 1000000}} MHz
+    * - Clock source = {{clock_source}}
+    * - Clock frequency = {{divide clock_frequency 1000000}} MHz
     * - Bus usage = {{bus_usage}}
     * - I3C bus frequency = {{divide freq_i3c 1000}} MHz
 {{#if (eq bus_usage 'UTILS_I3C_I2C_MIXED_BUS')}}{{!bus_usage~}}
 {{~!}}
     * - I2C bus frequency = {{freq_i2c}} KHz
-    * - I2C and I3C duty cycle = {{duty_cycle_i2c}} %
+    * - I2C and I3C duty cycle = {{actual_duty_cycle_i2c}} %
 {{else}}
-    * - I3C duty cycle = {{duty_cycle_i3c}} %
+    * - I3C duty cycle = {{actual_duty_cycle_i3c}} %
 {{/if}}{{!bus_usage~}}
 {{~!}}
-    * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
 {{#if ctrl_adv_timing_config}}
+    * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
+    * - SDA rise time = {{ctrl_adv_timing_config.sda_rise_time}} ns
+    * - SDA hold time = {{helper_i3c_get_sda_hold_time ctrl_adv_timing_reg1}}
     * - Wait time = {{ctrl_adv_timing_config.wait_time}}
-    * - SDA hold time = {{ctrl_adv_timing_config.sda_hold_time}}
     * - Bus free duration = {{ctrl_adv_timing_config.bus_free_duration}} ns
     * - Bus idle duration = {{ctrl_adv_timing_config.bus_idle_duration}} ns
-{{else}}
+{{else if (eq mode 'CTRL')}}
+    * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
+    * - SDA rise time = 350 ns
+    * - SDA hold time = LL_I3C_SDA_HOLD_TIME_1_5
     * - Wait time = LL_I3C_OWN_ACTIVITY_STATE_0
+    * - Bus free duration = 20 ns
+    * - Bus idle duration = 200000 ns
 {{/if}}{{!ctrl_adv_timing_config~}}
 {{~!}}
     */
   {{~#if (eq ctrl_timing_reg0 0)~}}
     {{~assign 'clock_wave_form' '0x00000000U'~}}
   {{~else~}}
-    {{~assign 'clock_wave_form' (concat '0x' (uppercase (dec2hex ctrl_timing_reg0)) 'U')~}}
+    {{~assign 'clock_wave_form' (concat '0x' (helper_i3c_dec2hex ctrl_timing_reg0) 'U')~}}
   {{~/if}}
 
   {{helper_common_gen_ll_code 'LL_I3C_ConfigClockWaveForm' @root.clock_wave_form}}
@@ -515,14 +541,14 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
   {{~#if (eq ctrl_adv_timing_reg1 0)~}}
     {{~assign 'ctrl_bus_characteristic' '0x00000000U'~}}
   {{~else~}}
-    {{~assign 'ctrl_bus_characteristic' (concat '0x' (uppercase (dec2hex ctrl_adv_timing_reg1)) 'U')~}}
+    {{~assign 'ctrl_bus_characteristic' (concat '0x' (helper_i3c_dec2hex ctrl_adv_timing_reg1) 'U')~}}
   {{~/if}}
   {{helper_common_gen_ll_code 'LL_I3C_SetBusCharacteristic' @root.ctrl_bus_characteristic}}
 {{else}}
   {{~#if (eq ctrl_timing_reg1 0)~}}
     {{~assign 'ctrl_bus_characteristic' '0x00000000U'~}}
   {{~else~}}
-    {{~assign 'ctrl_bus_characteristic' (concat '0x' (uppercase (dec2hex ctrl_timing_reg1)) 'U')~}}
+    {{~assign 'ctrl_bus_characteristic' (concat '0x' (helper_i3c_dec2hex ctrl_timing_reg1) 'U')~}}
   {{~/if}}
   {{helper_common_gen_ll_code 'LL_I3C_SetBusCharacteristic' @root.ctrl_bus_characteristic}}
 {{/if}}{{!ctrl_adv_timing_config~}}
@@ -537,7 +563,7 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
     * {{@root.current_resource}} timing_reg1 calculated by CubeMX2 with:
 {{#if tgt_adv_timing_config}}
     * Bus available duration = {{tgt_adv_timing_config.bus_available_duration}} ns
-{{else}}
+  {{else if (eq mode 'TGT')}}
     * Bus available duration = 1000 ns
 {{/if}}{{!tgt_adv_timing_config~}}
 {{~!}}
@@ -546,14 +572,14 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
   {{~#if (eq tgt_adv_timing_reg1 0)~}}
     {{~assign 'ctrl_bus_characteristic' '0x00000000U'~}}
   {{~else~}}
-    {{~assign 'ctrl_bus_characteristic' (concat '0x' (uppercase (dec2hex tgt_adv_timing_reg1)) 'U')~}}
+    {{~assign 'ctrl_bus_characteristic' (concat '0x' (helper_i3c_dec2hex tgt_adv_timing_reg1) 'U')~}}
   {{~/if}}
   {{helper_common_gen_ll_code 'LL_I3C_SetBusCharacteristic' @root.ctrl_bus_characteristic}}
 {{else}}
   {{~#if (eq tgt_timing_reg1 0)~}}
     {{~assign 'ctrl_bus_characteristic' '0x00000000U'~}}
   {{~else~}}
-    {{~assign 'ctrl_bus_characteristic' (concat '0x' (uppercase (dec2hex tgt_timing_reg1)) 'U')~}}
+    {{~assign 'ctrl_bus_characteristic' (concat '0x' (helper_i3c_dec2hex tgt_timing_reg1) 'U')~}}
   {{~/if}}
   {{helper_common_gen_ll_code 'LL_I3C_SetBusCharacteristic' @root.ctrl_bus_characteristic}}
 {{/if}}{{!tgt_adv_timing_config~}}
@@ -562,6 +588,14 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
 {{~assign 'found_SetConfig' true~}}
 {{~!}}
 
+{{#if tgt_i2c}}
+  /* Set the static I2C address */
+  {{~#if tgt_i2c_config.min_address}}{{assign 'll_i2c_min_address' 'LL_I3C_TARGET_I2C_MIN_ADDRESS_VALID'}}{{else}}{{assign 'll_i2c_min_address' '0U'}}{{/if}}
+  {{~#if tgt_i2c_config.analog_filter}}{{assign 'll_i2c_analog_filter' 'LL_I3C_TARGET_I2C_ANALOG_FILTER'}}{{else}}{{assign 'll_i2c_analog_filter' '0U'}}{{/if}}
+  {{~#if tgt_i2c_config.fast_mode_plus}}{{assign 'll_i2c_fast_mode_plus' 'LL_I3C_TARGET_I2C_FAST_MODE_PLUS'}}{{else}}{{assign 'll_i2c_fast_mode_plus' '0U'}}{{/if}}
+  LL_I3C_ConfigI2CTarget({{@root.current_resource}}, ({{tgt_i2c_config.static_address}}U << 1U), {{@root.ll_i2c_min_address}} | {{@root.ll_i2c_analog_filter}} | {{@root.ll_i2c_fast_mode_plus}});
+
+{{/if}}{{!tgt_i2c~}}
 {{/with}}{{!basic~}}
 {{#with additional}}
 {{#if (eq ../basic.mode 'CTRL')}}
@@ -608,7 +642,7 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
 {{/if}}{{!ctrl_reset_pattern~}}
 {{~!}}
   /* Set the FIFO configuration */
-  {{helper_common_gen_ll_code 'LL_I3C_ConfigCtrlFifo' (concat 'LL_I3C_RXFIFO_THRESHOLD_' ctrl_fifo_config.rx_fifo_threshold) (concat 'LL_I3C_TXFIFO_THRESHOLD_' ctrl_fifo_config.tx_fifo_threshold) (concat 'LL_I3C_CTRL_FIFO_' ctrl_fifo_config.ctrl_fifo)}}
+  {{helper_common_gen_ll_code 'LL_I3C_ConfigCtrlFifo' (concat 'LL_I3C_TXFIFO_THRESHOLD_' ctrl_fifo_config.tx_fifo_threshold) (concat 'LL_I3C_RXFIFO_THRESHOLD_' ctrl_fifo_config.rx_fifo_threshold) (concat 'LL_I3C_CTRL_FIFO_' ctrl_fifo_config.ctrl_fifo)}}
 
 {{else}}{{!eq ../basic.mode 'CTRL')}}
   /* Set the identifier value in DCR register */
@@ -682,7 +716,7 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
   {{helper_common_gen_ll_code 'LL_I3C_SetConfigGETMXDS' @root.ll_getmxds_handoff_activity @root.ll_getmxds_format @root.ll_getmxds_turnaround_duration @root.ll_getmxds_max_read_turnaround}}
 
   /* Set the FIFO configuration */
-  {{helper_common_gen_ll_code 'LL_I3C_ConfigTgtFifo' (concat 'LL_I3C_RXFIFO_THRESHOLD_' tgt_fifo_config.rx_fifo_threshold) (concat 'LL_I3C_TXFIFO_THRESHOLD_' tgt_fifo_config.tx_fifo_threshold)}}
+  {{helper_common_gen_ll_code 'LL_I3C_ConfigTgtFifo' (concat 'LL_I3C_TXFIFO_THRESHOLD_' tgt_fifo_config.tx_fifo_threshold) (concat 'LL_I3C_RXFIFO_THRESHOLD_' tgt_fifo_config.rx_fifo_threshold)}}
 
 {{/if}}{{!eq ../basic.mode 'CTRL')}}
 {{/with}}{{!additional}}
@@ -690,35 +724,40 @@ I3C_TypeDef *{{@root.fct_name}}_init(void)
   /* Enable the I3C peripheral */
   LL_I3C_Enable({{@root.current_resource}});
 
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0'}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 
 {{#with system}}
 {{#with dma}}
 {{~#if dma_config_tx}}
   /* Configure the Tx DMA for 1-byte transfers (FIFO threshold = 1_8) */
-{{> DMA_LL fct='init' needs=dma_config_tx.needs}}
+{{> DMA_LL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
 {{/if}}{{!dma_config_tx~}}
 {{~#if dma_config_tx_4bytes}}
   /* Configure the TX DMA for 1-word (4-byte) transfers (FIFO threshold = 1_2) */
-{{> DMA_LL fct='init' needs=dma_config_tx_4bytes.needs}}
+{{> DMA_LL fct='init' needs=dma_config_tx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
 {{/if}}{{!dma_config_tx_4bytes~}}
 {{~#if dma_config_rx}}
   /* Configure the RX DMA for 1-byte transfers (FIFO threshold = 1_8) */
-{{> DMA_LL fct='init' needs=dma_config_rx.needs}}
+{{> DMA_LL fct='init' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
 {{/if}}{{!dma_config_rx~}}
 {{~#if dma_config_rx_4bytes}}
   /* Configure the RX DMA for 1-word (4-byte) transfers (FIFO threshold = 1_2) */
-{{> DMA_LL fct='init' needs=dma_config_rx_4bytes.needs}}
+{{> DMA_LL fct='init' needs=dma_config_rx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
 {{/if}}{{!dma_config_rx_4bytes~}}
 {{~#if enable_dma_tc}}
   /* Configure the Transmit Control DMA for 1 word (4 bytes) transfers */
-{{> DMA_LL fct='init' needs=dma_config_tc.needs}}
+{{> DMA_LL fct='init' needs=dma_config_tc.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 
 {{/if}}{{!enable_dma_tc~}}
+{{~#if enable_dma_rs}}
+  /* Configure the Receive Status DMA for 1 word (4 bytes) transfers */
+{{> DMA_LL fct='init' needs=dma_config_rs.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
+
+{{/if}}{{!enable_dma_rs~}}
 {{/with}}{{!dma~}}
 {{~!}}
 
@@ -769,11 +808,67 @@ void {{@root.fct_name}}_deinit(void)
 {{#if dma_config_rx}}{{> DMA_LL fct='deinit' needs=dma_config_rx.needs}}{{/if}}
 {{#if dma_config_rx_4bytes}}{{> DMA_LL fct='deinit' needs=dma_config_rx_4bytes.needs}}{{/if}}
 {{#if enable_dma_tc}}{{> DMA_LL fct='deinit' needs=dma_config_tc.needs}}{{/if}}
+{{#if enable_dma_rs}}{{> DMA_LL fct='deinit' needs=dma_config_rs.needs}}{{/if}}
 {{/with}}{{!dma~}}
 {{/with}}{{!system~}}
 }
 
 {{/if}}
+{{/with}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{#with system}}
+{{#with dma}}
+{{#if dma_config_tx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
+
+{{#if dma_config_tx_4bytes}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_tx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_tx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
+
+{{#if dma_config_rx}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_rx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
+
+{{#if dma_config_rx_4bytes}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_rx_4bytes.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
+
+{{#if enable_dma_tc}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_tc.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_tc.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
+{{#if enable_dma_rs}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_rs.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{else}}
+{{> DMA_LL fct='init_independently' needs=dma_config_rs.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+{{/if}}
+{{/if}}
+{{/with}}
 {{/with}}
 {{/each}}
 {{#unless (eq @root.handles 'undefined')}}
@@ -790,36 +885,6 @@ hal_i3c_handle_t *{{@root.fct_name}}_gethandle(void)
 {{/unless}}
 
 {{#with @root.configs}}
-{{#with security_privilege}}
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-    Full access security path:
-    - Enable clock for RIF/RCC peripherals
-    - Configure the security/privilege items for I3C peripheral
-    - other I3C systems security/privilege configuration if any (DMA/GPIO/EXTI)
-    */
-
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/RIF}}
-{{#> GTZC fct='gtzc_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/GTZC}}
-
-  {{#if (eq @root.current_layer 'HAL')~}}
-{{#> DMA_HAL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_HAL}}
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-  {{else}}
-{{#> DMA_LL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_LL}}
-{{#> GPIO_LL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_LL}}
-  {{/if}}
-
-  return SYSTEM_OK;
-}
-
-{{/with}}
 {{/with}}{{!root.configs~}}
 
 {{> CORTEX fct='generate_irqhandler' type='implementation' component='I3C'}}

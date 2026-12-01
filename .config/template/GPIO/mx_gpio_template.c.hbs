@@ -267,7 +267,7 @@ system_status_t {{@root.fct_name}}_init(void)
     {{#if output_init_state}}
   /* Initialize the output state */
   {{~assign 'lut_table'   (helper_gpio_get_lut_table 'common_lut')~}}
-  {{#if (lookup aliases.master_label 0)}}
+  {{#if (and (eq (length pin) 1) (lookup aliases.master_label 0))}}
   {{~helper_common_initialize_ll_code @root.optim_enable @root.lut_table (concat (lookup aliases.master_label 0) '_PORT')~}}
   {{else}}
   {{~helper_common_initialize_ll_code @root.optim_enable @root.lut_table (concat 'GPIO' port)~}}

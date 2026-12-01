@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema",
   "version": "0.0.1",
-  "componentid": "::Device:STM32 MX Config:OPAMP",
+  "componentid": "::Device:STM32CubeMX2 Config:OPAMP",
   "grammarVersion": "3.8",
   "type": "object",
   "functions": [
@@ -111,7 +111,14 @@
               "oneOf": [
                 {
                   "title": "Standalone",
-                  "const": "STANDALONE"
+                  "const": "STANDALONE",
+                  "actions": [
+                    {
+                      "type": "enable",
+                      "condition": "$common.helper_opamp_has_available_vinm_gpio($resource, $get)",
+                      "message": "Standalone mode is not available because no VINM pin can be mapped on this device."
+                    }
+                  ]
                 },
                 {
                   "title": "PGA",
@@ -122,7 +129,22 @@
                   "const": "FOLLOWER"
                 }
               ],
-              "default": "STANDALONE"
+              "actions": [
+                {
+                  "type": "set",
+                  "condition": "!$common.helper_opamp_has_available_vinm_gpio($resource, $get) && $value === 'STANDALONE'",
+                  "attributes": {
+                    "const": "FOLLOWER"
+                  }
+                },
+                {
+                  "type": "set",
+                  "condition": "true",
+                  "computed": {
+                    "default": "$common.helper_opamp_get_default_mode($resource, $get)"
+                  }
+                }
+              ]
             },
             "config": {
               "type": "object",
@@ -276,7 +298,6 @@
                   "type": "string",
                   "title": "Inverting input",
                   "description": "Select the source for the inverting input, depending on the OPAMP mode: external GPIO pins or an internal connection.",
-                  "default": "0",
                   "oneOf": [
                     {
                       "title": "GPIO VINM0",
@@ -354,9 +375,16 @@
                   "actions": [
                     {
                       "type": "set",
-                      "condition": "$basic.opamp_mode === 'FOLLOWER' || $basic.opamp_mode === 'PGA'",
+                      "condition": "!$common.helper_opamp_has_available_vinm_gpio($resource, $get) || $basic.opamp_mode === 'FOLLOWER' || $basic.opamp_mode === 'PGA'",
                       "attributes": {
                         "const": "INT"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "true",
+                      "computed": {
+                        "default": "$common.helper_opamp_get_default_inverting_input($resource, $get)"
                       }
                     }
                   ]
@@ -365,7 +393,6 @@
                   "type": "string",
                   "title": "Non-inverting input",
                   "description": "Select the source for the non-inverting input, either an external GPIO pin or an internal DAC channel.",
-                  "default": "0",
                   "oneOf": [
                     {
                       "title": "GPIO VINP0",
@@ -412,11 +439,39 @@
                       "const": "DAC",
                       "actions": [
                         {
-
                           "type": "include",
-                          "condition": "true"
+                          "condition": "!/^STM32C5[QPKJ]/.test($get('hwPlatform.device').variant)"
                         }
                       ]
+                    },
+                   {
+                      "title": "DAC2 channel 1",
+                      "const": "DAC2_1",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "/^STM32C5[QPKJ]/.test($get('hwPlatform.device').variant)"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "DAC2 channel 2",
+                      "const": "DAC2_2",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "/^STM32C5[QP]/.test($get('hwPlatform.device').variant)"
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "true",
+                      "computed": {
+                        "default": "$common.helper_opamp_get_default_non_inverting_input($resource, $get, 3)"
+                      }
                     }
                   ]
                 }
@@ -516,7 +571,14 @@
                   "oneOf": [
                     {
                       "title": "Standalone",
-                      "const": "STANDALONE"
+                      "const": "STANDALONE",
+                      "actions": [
+                        {
+                          "type": "enable",
+                          "condition": "$common.helper_opamp_has_available_vinm_gpio($resource, $get)",
+                          "message": "Secondary standalone mode is not available because no VINM pin can be mapped on this device."
+                        }
+                      ]
                     },
                     {
                       "title": "PGA",
@@ -527,7 +589,22 @@
                       "const": "FOLLOWER"
                     }
                   ],
-                  "default": "STANDALONE"
+                  "actions": [
+                    {
+                      "type": "set",
+                      "condition": "!$common.helper_opamp_has_available_vinm_gpio($resource, $get) && $value === 'STANDALONE'",
+                      "attributes": {
+                        "const": "FOLLOWER"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "condition": "true",
+                      "computed": {
+                        "default": "$common.helper_opamp_get_default_mode($resource, $get)"
+                      }
+                    }
+                  ]
                 },
                 "pga_secondary_config": {
                   "type": "object",
@@ -704,7 +781,6 @@
                       "type": "string",
                       "title": "Secondary inverting input",
                       "description": "Select the source for the inverting input, depending on the OPAMP mode: external GPIO pins or an internal connection.",
-                      "default": "0",
                       "oneOf": [
                         {
                           "title": "GPIO VINM0",
@@ -782,9 +858,16 @@
                       "actions": [
                         {
                           "type": "set",
-                          "condition": "$additional.secondary_configuration.opamp_secondary_mode === 'FOLLOWER' || $additional.secondary_configuration.opamp_secondary_mode === 'PGA'",
+                          "condition": "!$common.helper_opamp_has_available_vinm_gpio($resource, $get) || $additional.secondary_configuration.opamp_secondary_mode === 'FOLLOWER' || $additional.secondary_configuration.opamp_secondary_mode === 'PGA'",
                           "attributes": {
                             "const": "INT"
+                          }
+                        },
+                        {
+                          "type": "set",
+                          "condition": "true",
+                          "computed": {
+                            "default": "$common.helper_opamp_get_default_inverting_input($resource, $get)"
                           }
                         }
                       ]
@@ -793,7 +876,6 @@
                       "type": "string",
                       "title": "Secondary non-inverting input",
                       "description": "Select the source for the non-inverting input in the secondary configuration, either an external GPIO pin or an internal DAC channel.",
-                      "default": "0",
                       "oneOf": [
                         {
                           "title": "GPIO VINP0",
@@ -845,9 +927,44 @@
                             }
                           ]
                         },
+                    {
+                      "title": "DAC channel",
+                      "const": "DAC",
+                      "actions": [
                         {
-                          "title": "DAC channel",
-                          "const": "DAC"
+                          "type": "include",
+                          "condition": "!/^STM32C5[QPKJ]/.test($get('hwPlatform.device').variant)"
+                        }
+                      ]
+                    },
+                   {
+                      "title": "DAC2 channel 1",
+                      "const": "DAC2_1",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "/^STM32C5[QPKJ]/.test($get('hwPlatform.device').variant)"
+                        }
+                      ]
+                    },
+                    {
+                      "title": "DAC2 channel 2",
+                      "const": "DAC2_2",
+                      "actions": [
+                        {
+                          "type": "include",
+                          "condition": "/^STM32C5[QP]/.test($get('hwPlatform.device').variant)"
+                        }
+                      ]
+                    }
+                      ],
+                      "actions": [
+                        {
+                          "type": "set",
+                          "condition": "true",
+                          "computed": {
+                            "default": "$common.helper_opamp_get_default_non_inverting_input($resource, $get, 4)"
+                          }
                         }
                       ]
                     },
@@ -885,6 +1002,12 @@
             "gpio": {
               "type": "object",
               "title": "GPIO",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$common.helper_opamp_show_gpio_section($basic, $additional, $resource, $get)"
+                }
+              ],
               "properties": {
                 "gpio_opamp_vinm_0": {
                   "type": "object",

@@ -179,6 +179,32 @@
               "unit": "kHz",
               "default": 12500
             },
+            "actual_freq_i3c": {
+              "title": "Actual I3C frequency",
+              "description": "Programmed I3C push-pull SCL frequency after timing constraints and whole-clock-cycle rounding. Calculated from Timing register 0 as kernel clock frequency / (SCLH_I3C + SCLL_PP + 2), converted to kHz and rounded to the nearest whole kHz. This is the register-derived value, not a measurement of the physical signal.",
+              "type": "integer",
+              "readOnly": true,
+              "unit": "kHz",
+              "default": 0,
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$basic.mode == 'CTRL'"
+                },
+                {
+                  "type": "disable",
+                  "condition": "true",
+                  "message": "Calculated from the kernel clock frequency and the programmed SCL high and low durations."
+                },
+                {
+                  "type": "set",
+                  "condition": "true",
+                  "computed": {
+                    "const": "Number.isInteger($basic.ctrl_timing_reg0) && ($basic.ctrl_timing_reg0 != 0) && Number.isFinite($basic.clock_frequency) && ($basic.clock_frequency > 0) ? Math.round($basic.clock_frequency / (1000 * ((($basic.ctrl_timing_reg0 >>> 8) & 255) + ($basic.ctrl_timing_reg0 & 255) + 2))) : 0"
+                  }
+                }
+              ]
+            },
             "freq_i2c": {
               "title": "I2C frequency",
               "actions": [
@@ -194,9 +220,36 @@
               "unit": "kHz",
               "default": 1000
             },
+            "actual_freq_i2c": {
+              "title": "Actual I2C frequency",
+              "description": "Programmed SCL frequency during I2C transfers on a mixed I3C/I2C bus, after timing constraints and whole-clock-cycle rounding. Calculated from Timing register 0 as kernel clock frequency / (SCLH_I2C + SCLL_OD + 2), converted to kHz and rounded to the nearest whole kHz. This does not describe I3C push-pull transfers and is not a measurement of the physical signal.",
+              "type": "integer",
+              "readOnly": true,
+              "unit": "kHz",
+              "default": 0,
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.mode == 'CTRL') && ($basic.bus_usage == 'UTILS_I3C_I2C_MIXED_BUS')"
+                },
+                {
+                  "type": "disable",
+                  "condition": "true",
+                  "message": "Calculated from the kernel clock frequency and the programmed I2C SCL high and low durations."
+                },
+                {
+                  "type": "set",
+                  "condition": "true",
+                  "computed": {
+                    "const": "Number.isInteger($basic.ctrl_timing_reg0) && ($basic.ctrl_timing_reg0 != 0) && Number.isFinite($basic.clock_frequency) && ($basic.clock_frequency > 0) ? Math.round($basic.clock_frequency / (1000 * ((($basic.ctrl_timing_reg0 >>> 24) & 255) + (($basic.ctrl_timing_reg0 >>> 16) & 255) + 2))) : 0"
+                  }
+                }
+              ]
+            },
             "duty_cycle_i3c": {
               "title": "Duty cycle I3C (%)",
               "type": "integer",
+              "unit": "%",
               "description": "Duty cycle I3C. It must be between 0% and 50%.",
               "minimum": 0,
               "maximum": 50,
@@ -208,9 +261,36 @@
                 }
               ]
             },
+            "actual_duty_cycle_i3c": {
+              "title": "Actual duty cycle I3C (%)",
+              "description": "Programmed I3C push-pull SCL duty cycle after timing constraints and whole-clock-cycle rounding. Calculated from Timing register 0 as 100 x (SCLH_I3C + 1) / (SCLH_I3C + SCLL_PP + 2), rounded to the nearest whole percent. This is the register-derived value, not a measurement of the physical signal.",
+              "type": "integer",
+              "readOnly": true,
+              "unit": "%",
+              "default": 0,
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.mode == 'CTRL') && ($basic.bus_usage == 'UTILS_I3C_PURE_I3C_BUS')"
+                },
+                {
+                  "type": "disable",
+                  "condition": "true",
+                  "message": "Calculated from the programmed SCL high and low durations."
+                },
+                {
+                  "type": "set",
+                  "condition": "true",
+                  "computed": {
+                    "const": "Number.isInteger($basic.ctrl_timing_reg0) && ($basic.ctrl_timing_reg0 != 0) ? Math.round(100 * ((($basic.ctrl_timing_reg0 >>> 8) & 255) + 1) / ((($basic.ctrl_timing_reg0 >>> 8) & 255) + ($basic.ctrl_timing_reg0 & 255) + 2)) : 0"
+                  }
+                }
+              ]
+            },
             "duty_cycle_i2c": {
               "title": "Duty cycle I3C and I2C (%)",
               "type": "integer",
+              "unit": "%",
               "description": "Duty cycle I3C and I2C. It must be between 0% and 50%.",
               "minimum": 0,
               "maximum": 50,
@@ -219,6 +299,32 @@
                 {
                   "type": "include",
                   "condition": "$basic.bus_usage == 'UTILS_I3C_I2C_MIXED_BUS'"
+                }
+              ]
+            },
+            "actual_duty_cycle_i2c": {
+              "title": "Actual duty cycle I3C and I2C (%)",
+              "description": "Programmed SCL duty cycle during I2C transfers on a mixed I3C/I2C bus, after timing constraints and whole-clock-cycle rounding. Calculated from Timing register 0 as 100 x (SCLH_I2C + 1) / (SCLH_I2C + SCLL_OD + 2), rounded to the nearest whole percent. This does not describe I3C push-pull transfers and is not a measurement of the physical signal.",
+              "type": "integer",
+              "readOnly": true,
+              "unit": "%",
+              "default": 0,
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.mode == 'CTRL') && ($basic.bus_usage == 'UTILS_I3C_I2C_MIXED_BUS')"
+                },
+                {
+                  "type": "disable",
+                  "condition": "true",
+                  "message": "Calculated from the programmed I2C SCL high and low durations."
+                },
+                {
+                  "type": "set",
+                  "condition": "true",
+                  "computed": {
+                    "const": "Number.isInteger($basic.ctrl_timing_reg0) && ($basic.ctrl_timing_reg0 != 0) ? Math.round(100 * ((($basic.ctrl_timing_reg0 >>> 24) & 255) + 1) / ((($basic.ctrl_timing_reg0 >>> 24) & 255) + (($basic.ctrl_timing_reg0 >>> 16) & 255) + 2)) : 0"
+                  }
                 }
               ]
             },
@@ -237,7 +343,8 @@
                 },
                 {
                   "type": "disable",
-                  "condition": "\"true\""
+                  "condition": "\"true\"",
+                  "message": "This timing register is calculated automatically by CubeMX2."
                 },
                 {
                   "type": "set",
@@ -252,8 +359,104 @@
                 }
               ]
             },
+            "ctrl_timing_reg0_fields": {
+              "type": "object",
+              "title": "Timing register 0 fields",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.mode == 'CTRL') && ($basic.ctrl_adv_timing == true)"
+                }
+              ],
+              "properties": {
+                "scll_pp": {
+                  "title": "SCLL_PP [7:0]",
+                  "description": "SCL low duration during I3C push-pull phases. Raw 8-bit field (0-255). Duration = (SCLL_PP + 1) x T, where T is the I3C kernel clock period. The duration is quantized in whole clock cycles.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "$basic.ctrl_timing_reg0 != null",
+                      "computed": {
+                        "const": "$basic.ctrl_timing_reg0 & 255"
+                      }
+                    }
+                  ]
+                },
+                "sclh_i3c": {
+                  "title": "SCLH_I3C [15:8]",
+                  "description": "SCL high duration during I3C push-pull and open-drain phases. Raw 8-bit field (0-255). Duration = (SCLH_I3C + 1) x T, where T is the I3C kernel clock period. The helper enforces a minimum of 32 ns; clock-cycle rounding can make several requested duty cycles produce the same field value.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "$basic.ctrl_timing_reg0 != null",
+                      "computed": {
+                        "const": "($basic.ctrl_timing_reg0 >>> 8) & 255"
+                      }
+                    }
+                  ]
+                },
+                "scll_od": {
+                  "title": "SCLL_OD [23:16]",
+                  "description": "SCL low duration during I3C open-drain phases and I2C transfers. Raw 8-bit field (0-255). Duration = (SCLL_OD + 1) x T, where T is the I3C kernel clock period. This field accounts for the applicable bus timing constraints and the SDA rise-time allowance used by the calculation.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "$basic.ctrl_timing_reg0 != null",
+                      "computed": {
+                        "const": "($basic.ctrl_timing_reg0 >>> 16) & 255"
+                      }
+                    }
+                  ]
+                },
+                "sclh_i2c": {
+                  "title": "SCLH_I2C [31:24]",
+                  "description": "SCL high duration during I2C transfers on a mixed I3C/I2C bus. Raw 8-bit field (0-255). Duration = (SCLH_I2C + 1) x T, where T is the I3C kernel clock period. Not used for transfers on a pure I3C bus; the helper sets this field to zero in that mode.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "$basic.ctrl_timing_reg0 != null",
+                      "computed": {
+                        "const": "($basic.ctrl_timing_reg0 >>> 24) & 255"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
             "ctrl_adv_timing": {
-              "title": "Advanced timing register 1 calculation",
+              "title": "Advanced timing calculation",
               "actions": [
                 {
                   "type": "include",
@@ -265,7 +468,7 @@
             },
             "ctrl_adv_timing_config": {
               "type": "object",
-              "title": "Advanced timing register 1 calculation",
+              "title": "Advanced timing calculation",
               "actions": [
                 {
                   "type": "include",
@@ -283,9 +486,13 @@
                 },
                 "sda_hold_time": {
                   "title": "SDA hold time",
-                  "description": "SDA hold time in terms of the number of kernel clock periods.",
+                  "description": "SDA hold time in kernel clock periods. Automatic uses the clock-dependent selection: 0.5 cycle if the calculated kernel clock period (rounded to 10 ps) is greater than 6 ns, otherwise 1.5 cycles (around 166.7 MHz and above, depending on rounding).",
                   "type": "string",
                   "oneOf": [
+                    {
+                      "title": "Automatic",
+                      "const": "-1"
+                    },
                     {
                       "title": "0.5 kernel clock period",
                       "const": "LL_I3C_SDA_HOLD_TIME_0_5"
@@ -295,7 +502,59 @@
                       "const": "LL_I3C_SDA_HOLD_TIME_1_5"
                     }
                   ],
-                  "default": "LL_I3C_SDA_HOLD_TIME_0_5"
+                  "default": "-1"
+                },
+                "actual_sda_hold_cycles": {
+                  "title": "Actual SDA hold time in clock periods",
+                  "description": "Resolved controller SDA hold setting decoded from Timing register 1, including Automatic: SDA_HD = 0 selects 0.5 kernel clock period and SDA_HD = 1 selects 1.5 periods. Displays 0 when the timing is unavailable or the encoding is reserved.",
+                  "type": "number",
+                  "readOnly": true,
+                  "unit": "cycles",
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($basic.mode == 'CTRL') && ($basic.ctrl_adv_timing == true)"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the programmed SDA hold setting."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "true",
+                      "computed": {
+                        "const": "Number.isInteger($basic.ctrl_adv_timing_reg1) && ($basic.ctrl_adv_timing_reg1 != 0) && ((($basic.ctrl_adv_timing_reg1 >>> 28) & 3) < 2) ? (($basic.ctrl_adv_timing_reg1 >>> 28) & 3) + 0.5 : 0"
+                      }
+                    }
+                  ]
+                },
+                "actual_sda_hold_time": {
+                  "title": "Actual SDA hold time",
+                  "description": "Programmed controller SDA hold duration: (SDA_HD + 0.5) x kernel clock period, for SDA_HD encodings 0 and 1. Includes the resolved Automatic setting. Rounded to two decimal places in ns; not a physical signal measurement. Displays 0 when the timing or clock is invalid or unavailable.",
+                  "type": "number",
+                  "readOnly": true,
+                  "unit": "ns",
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($basic.mode == 'CTRL') && ($basic.ctrl_adv_timing == true)"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Calculated from the programmed SDA hold setting and kernel clock frequency."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "true",
+                      "computed": {
+                        "const": "Number.isInteger($basic.ctrl_adv_timing_reg1) && ($basic.ctrl_adv_timing_reg1 != 0) && ((($basic.ctrl_adv_timing_reg1 >>> 28) & 3) < 2) && Number.isFinite($basic.clock_frequency) && ($basic.clock_frequency > 0) ? Math.round((((($basic.ctrl_adv_timing_reg1 >>> 28) & 3) + 0.5) * 100000000000) / $basic.clock_frequency) / 100 : 0"
+                      }
+                    }
+                  ]
                 },
                 "wait_time": {
                   "title": "Activity state of the new controller (ASNCR)",
@@ -338,6 +597,32 @@
                   "maximum": 205601,
                   "unit": "ns",
                   "default": 200000
+                },
+                "actual_bus_idle_duration": {
+                  "title": "Actual bus idle duration",
+                  "description": "Programmed controller bus-idle duration decoded from Timing register 1: (AVAL + 2) x 200 x kernel clock period. Rounded to two decimal places in ns; not a physical signal measurement. Displays 0 when the timing or clock is invalid or unavailable. A raw AVAL field of 0 represents two base clock cycles, not an error.",
+                  "type": "number",
+                  "readOnly": true,
+                  "unit": "ns",
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($basic.mode == 'CTRL') && ($basic.ctrl_adv_timing == true)"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Calculated from the programmed AVAL field and kernel clock frequency."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "true",
+                      "computed": {
+                        "const": "Number.isInteger($basic.ctrl_adv_timing_reg1) && ($basic.ctrl_adv_timing_reg1 != 0) && Number.isFinite($basic.clock_frequency) && ($basic.clock_frequency > 0) ? Math.round((($basic.ctrl_adv_timing_reg1 & 255) + 2) * 200 * 100000000000 / $basic.clock_frequency) / 100 : 0"
+                      }
+                    }
+                  ]
                 }
               }
             },
@@ -356,7 +641,8 @@
                 },
                 {
                   "type": "disable",
-                  "condition": "\"true\""
+                  "condition": "\"true\"",
+                  "message": "This timing register is calculated automatically by CubeMX2."
                 },
                 {
                   "type": "set",
@@ -381,19 +667,170 @@
                 },
                 {
                   "type": "disable",
-                  "condition": "\"true\""
+                  "condition": "\"true\"",
+                  "message": "This timing register is calculated automatically by CubeMX2."
                 },
                 {
                   "type": "set",
                   "condition": "$basic.ctrl_adv_timing_config != null",
                   "computed": {
-                    "const": "$common.helper_i3c_compute_timing_ctrl($get('clock.frequency',$resource.id), $basic.freq_i3c, $basic.freq_i2c, $basic.duty_cycle_i3c, $basic.duty_cycle_i2c, $basic.bus_usage, 'LL_I3C_OWN_ACTIVITY_STATE_0', -1, '-1', -1, -1, 'I3C_TIMINGR1')"
+                    "const": "$common.helper_i3c_compute_timing_ctrl($get('clock.frequency',$resource.id), $basic.freq_i3c, $basic.freq_i2c, $basic.duty_cycle_i3c, $basic.duty_cycle_i2c, $basic.bus_usage, $basic.ctrl_adv_timing_config.wait_time, $basic.ctrl_adv_timing_config.sda_rise_time, $basic.ctrl_adv_timing_config.sda_hold_time, $basic.ctrl_adv_timing_config.bus_free_duration, $basic.ctrl_adv_timing_config.bus_idle_duration, 'I3C_TIMINGR1')"
                   }
+                },
+                {
+                  "type": "error",
+                  "condition": "$common.helper_i3c_compute_timing_ctrl_error() != 'NO_ERROR'",
+                  "message": "Advanced timing calculation failed. Check the clock, SDA rise/hold times and durations: FREE must fit in 7 bits (0-127) and AVAL in 8 bits (0-255)."
                 }
               ]
             },
+            "ctrl_timing_reg1_fields": {
+              "type": "object",
+              "title": "Timing register 1 fields",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.mode == 'CTRL') && ($basic.ctrl_adv_timing == true)"
+                }
+              ],
+              "properties": {
+                "aval": {
+                  "title": "AVAL [7:0]",
+                  "description": "Time base for bus-available, bus-idle and internal timers. Raw 8-bit field (0-255). With T the I3C kernel clock period, bus-available time = (AVAL + 2) x T and bus-idle time = (AVAL + 2) x 200 x T. Controller timing calculation derives this field from the requested bus-idle duration. It also affects clock-stall and controller hand-off timers.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) != null",
+                      "computed": {
+                        "const": "($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) & 255"
+                      }
+                    }
+                  ]
+                },
+                "asncr": {
+                  "title": "ASNCR [9:8]",
+                  "description": "Activity state of the new controller after a controller-role hand-off. Raw 2-bit field (0-3). Selects the waiting time before a new START: (AVAL + 1) x T multiplied by 1, 100, 1000 or 50000 for values 0, 1, 2 or 3 respectively, where T is the I3C kernel clock period.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) != null",
+                      "computed": {
+                        "const": "(($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) >>> 8) & 3"
+                      }
+                    }
+                  ]
+                },
+                "free": {
+                  "title": "FREE [22:16]",
+                  "description": "Controller bus-free and START/STOP timing. Raw 7-bit field (0-127), not a duration in ns. With T the I3C kernel clock period, the internal START/repeated-START delay is (2 x (FREE + 1) - (SDA_HD + 0.5)) x T; the STOP/pre-repeated-START delay is (FREE + 1) x T. The helper also accounts for SDA rise time and applicable bus minimum durations.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) != null",
+                      "computed": {
+                        "const": "(($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) >>> 16) & 127"
+                      }
+                    }
+                  ]
+                },
+                "sda_hd": {
+                  "title": "SDA_HD [29:28]",
+                  "description": "SDA hold duration during controller I3C push-pull phases. Raw 2-bit encoding: 0 selects 0.5 kernel clock period; 1 selects 1.5 kernel clock periods. Automatic chooses 0 or 1 from the kernel clock frequency; this field displays that resolved encoding, not the Automatic sentinel -1.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) != null",
+                      "computed": {
+                        "const": "(($basic.ctrl_adv_timing ? $basic.ctrl_adv_timing_reg1 : $basic.ctrl_timing_reg1) >>> 28) & 3"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "tgt_i2c": {
+              "type": "boolean",
+              "title": "Static I2C address",
+              "description": "Configure 7-bit I2C static address.",
+              "default": false,
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.mode == 'TGT') && ($resource.peripheralVersionNum >= 1.4)"
+                }
+              ]
+            },
+            "tgt_i2c_config": {
+              "type": "object",
+              "title": "Static I2C address",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "$basic.tgt_i2c == true"
+                }
+              ],
+              "properties": {
+                "static_address": {
+                  "title": "7-bit static address",
+                  "description": "The address value must be between 0 and 127.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127,
+                  "default": 0
+                },
+                "min_address": {
+                  "title": "Minimum I3C target address 7’h01",
+                  "type": "boolean",
+                  "default": false
+                },
+                "analog_filter": {
+                  "title": "I2C analog filter",
+                  "description": "Enable the I2C analog filter for 50 ns spikes.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "fast_mode_plus": {
+                  "title": "I2C fast-mode plus",
+                  "description": "Enable I2C fast-mode plus with 20 mA I/O drive capability.",
+                  "type": "boolean",
+                  "default": false
+                }
+              }
+            },
             "tgt_adv_timing": {
-              "title": "Advanced timing register 1 calculation",
+              "title": "Advanced timing calculation",
               "actions": [
                 {
                   "type": "include",
@@ -405,7 +842,7 @@
             },
             "tgt_adv_timing_config": {
               "type": "object",
-              "title": "Advanced timing register 1 calculation",
+              "title": "Advanced timing calculation",
               "actions": [
                 {
                   "type": "include",
@@ -421,6 +858,32 @@
                   "maximum": 2008,
                   "unit": "ns",
                   "default": 1000
+                },
+                "actual_bus_available_duration": {
+                  "title": "Actual bus available duration",
+                  "description": "Programmed target bus-available duration decoded from Timing register 1: (AVAL + 2) x kernel clock period. Rounded to two decimal places in ns; not a physical signal measurement. Displays 0 when the timing or clock is invalid or unavailable. A target Timing register 1 value of 0 is a valid AVAL encoding and represents two clock cycles.",
+                  "type": "number",
+                  "readOnly": true,
+                  "unit": "ns",
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "($basic.mode == 'TGT') && ($basic.tgt_adv_timing == true)"
+                    },
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Calculated from the programmed AVAL field and kernel clock frequency."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "true",
+                      "computed": {
+                        "const": "Number.isInteger($basic.tgt_adv_timing_reg1) && ($basic.tgt_adv_timing_reg1 >= 0) && ($basic.tgt_adv_timing_reg1 <= 255) && Number.isFinite($basic.clock_frequency) && ($basic.clock_frequency > 0) ? Math.round((($basic.tgt_adv_timing_reg1 & 255) + 2) * 100000000000 / $basic.clock_frequency) / 100 : 0"
+                      }
+                    }
+                  ]
                 }
               }
             },
@@ -439,7 +902,8 @@
                 },
                 {
                   "type": "disable",
-                  "condition": "\"true\""
+                  "condition": "\"true\"",
+                  "message": "This timing register is calculated automatically by CubeMX2."
                 },
                 {
                   "type": "set",
@@ -464,7 +928,8 @@
                 },
                 {
                   "type": "disable",
-                  "condition": "\"true\""
+                  "condition": "\"true\"",
+                  "message": "This timing register is calculated automatically by CubeMX2."
                 },
                 {
                   "type": "set",
@@ -473,6 +938,39 @@
                   }
                 }
               ]
+            },
+            "tgt_timing_reg1_fields": {
+              "type": "object",
+              "title": "Timing register 1 fields",
+              "actions": [
+                {
+                  "type": "include",
+                  "condition": "($basic.mode == 'TGT') && ($basic.tgt_adv_timing == true)"
+                }
+              ],
+              "properties": {
+                "aval": {
+                  "title": "AVAL [7:0]",
+                  "description": "Target bus-available time before an IBI or controller-role request. Raw 8-bit field (0-255). With T the I3C kernel clock period, bus-available time = (AVAL + 2) x T and bus-idle time for Hot-Join = (AVAL + 2) x 200 x T. Target timing calculation derives this field from the requested bus-available duration. The controller-only fields ASNCR, FREE and SDA_HD are not configured by this target calculation.",
+                  "type": "integer",
+                  "readOnly": true,
+                  "default": 0,
+                  "actions": [
+                    {
+                      "type": "disable",
+                      "condition": "true",
+                      "message": "Decoded from the calculated timing register."
+                    },
+                    {
+                      "type": "set",
+                      "condition": "($basic.tgt_adv_timing ? $basic.tgt_adv_timing_reg1 : $basic.tgt_timing_reg1) != null",
+                      "computed": {
+                        "const": "($basic.tgt_adv_timing ? $basic.tgt_adv_timing_reg1 : $basic.tgt_timing_reg1) & 255"
+                      }
+                    }
+                  ]
+                }
+              }
             }
           }
         },
@@ -906,7 +1404,7 @@
               ],
               "properties": {
                 "ta_duration": {
-                  "title": "Clock to data turn-around time (tSCO)",
+                  "title": "Clock to data turn-around time (tsco)",
                   "description": "Minimum interval between the falling edge of SCL and the moment when SDA changes state.",
                   "type": "string",
                   "default": "LESS_12NS",
@@ -972,136 +1470,6 @@
                   ]
                 }
               }
-            }
-          }
-        },
-        "security_privilege": {
-          "title": "Security and privilege",
-          "description": "Manage security and privileged access levels attributes.",
-          "type": "object",
-          "actions": [
-            {
-              "type": "exclude",
-              "condition": "($get('swproject.getCurrentEngine') === null) || ($get('swproject.getCurrentEngine').secure === 'TZ-disabled')"
-            },
-            {
-              "type": "set",
-              "condition": "$get('swproject.getCurrentEngine').secure === 'Non-secure'",
-              "attributes": {
-                "title": "Privileged",
-                "description": "Manage privileged access levels attributes."
-              }
-            }
-          ],
-          "properties": {
-            "security": {
-              "type": "string",
-              "title": "Security attribute",
-              "description": "Set the security attribute of the securable peripheral.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "SEC"
-                  },
-                  "condition": "$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "set",
-                  "attributes": {
-                    "const": "NSEC"
-                  },
-                  "condition": "!$get('peripheral.isBound', $resource.id)"
-                },
-                {
-                  "type": "disable",
-                  "condition": "$get('peripheral.isBound', $resource.id)",
-                  "message": "The security attribute of the peripheral is automatically set to secure when the peripheral is bound to a secure resource and to non-secure when it is not. Manual configuration is not allowed."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-sec-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Secure",
-                  "const": "SEC"
-                },
-                {
-                  "title": "Non-secure",
-                  "const": "NSEC"
-                }
-              ],
-              "default": "NSEC"
-            },
-            "privilege": {
-              "type": "string",
-              "title": "Privileged attribute",
-              "description": "Manage the privileged attribute of a securable RISC peripheral.",
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-priv-attr",
-                "custom": "$resource.id"
-              },
-              "oneOf": [
-                {
-                  "title": "Privileged",
-                  "const": "PRIV"
-                },
-                {
-                  "title": "Unprivileged",
-                  "const": "NPRIV"
-                }
-              ],
-              "default": "PRIV"
-            },
-            "lock": {
-              "type": "boolean",
-              "title": "Lock",
-              "description": "Optional. Lock security and privilege attributes to prevent changes.",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-risc-peripheral-lock-attr",
-                "custom": "$resource.id"
-              },
-              "default": false
-            },
-            "illegal_access": {
-              "title": "Illegal access interrupt",
-              "actions": [
-                {
-                  "type": "include",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure') || ($get('swproject.getCurrentEngine').secure === 'Secure-only')"
-                },
-                {
-                  "type": "disable",
-                  "condition": "($get('swproject.getCurrentEngine').secure === 'Secure-only')",
-                  "message": "Secure-only mode: Illegal access interrupt is forced to disabled."
-                }
-              ],
-              "synchronize": true,
-              "synchronizeOn": {
-                "component": "ST-HAL",
-                "path": "rif-iac-peripheral",
-                "custom": "$resource.id"
-              },
-              "type": "boolean",
-              "default": false
             }
           }
         },
@@ -1446,6 +1814,62 @@
                         },
                         "dest_data_width": {
                           "const": "WORD"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "enable_dma_rs": {
+                  "type": "boolean",
+                  "title": "DMA receive status (RS)",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$basic.mode == 'CTRL'"
+                    }
+                  ],
+                  "default": false
+                },
+                "dma_config_rs": {
+                  "title": "DMA receive status (RS)",
+                  "actions": [
+                    {
+                      "type": "include",
+                      "condition": "$system.dma.enable_dma_rs"
+                    }
+                  ],
+                  "type": "object",
+                  "objectType": "need.dma.channels",
+                  "variables": [
+                    {
+                      "on": "update-value",
+                      "name": "HAL_DMA_PROJECT_USE_HAL",
+                      "condition": "$info.layer === 'HAL'",
+                      "semaphore": true
+                    }
+                  ],
+                  "owner": "$resource.id",
+                  "needs": [
+                    {
+                      "selector": "RS",
+                      "constraints": {
+                        "dma_mode": {
+                          "const": 0
+                        },
+                        "direction": {
+                          "const": "PERIPH_TO_MEMORY"
+                        },
+                        "src_inc": {
+                          "const": "FIXED"
+                        },
+                        "src_data_width": {
+                          "const": "WORD"
+                        },
+                        "dest_inc": {
+                          "default": "INCREMENTED"
+                        },
+                        "dest_data_width": {
+                          "default": "WORD"
                         }
                       }
                     }

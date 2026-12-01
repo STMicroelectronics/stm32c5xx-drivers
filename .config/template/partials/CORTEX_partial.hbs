@@ -16,20 +16,25 @@
 {{! > CORTEX fct='init' layer=@root.current_layer needs=System.nvicConfig.needs}}
 {{! }}
 {{!log "CORTEX fct='init': layer=" layer " needs=" needs~}}
-{{assign 'layer' layer~}}
-{{#each needs}}
-{{assign 'nvic_config' (@root.NvicAPI.getNeedById id)~}}
-{{log "CORTEX fct='init': nvic_config=" @root.nvic_config~}}
-{{/each}}
-{{#with @root.nvic_config}}
-{{#if (eq @root.layer 'HAL')}}
+{{~assign 'layer' layer~}}
+{{~assign 'single_interrupt_file' (@root.EnvVarAPI.getVariableValue 'SYSTEM_SINGLE_INTERRUPT_FILE')~}}
+{{~#if @root.single_interrupt_file}}
+  /* NVIC configuration done in mx_cortex_nvic.c */
+{{~else}}
+{{~#each needs}}
+{{~assign 'nvic_config' (@root.NvicAPI.getNeedById id)}}
+{{~log "CORTEX fct='init': nvic_config=" @root.nvic_config}}
+{{~/each}}{{!needs}}
+{{~#with @root.nvic_config}}
+{{~#if (eq @root.layer 'HAL')}}
   HAL_CORTEX_NVIC_SetPriority({{name}}_IRQn, HAL_CORTEX_NVIC_PREEMP_PRIORITY_{{priority}}, HAL_CORTEX_NVIC_SUB_PRIORITY_{{subpriority}});
   HAL_CORTEX_NVIC_EnableIRQ({{name}}_IRQn);
-{{else}}
+{{~else}}
   NVIC_SetPriority({{name}}_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(), {{priority}}, {{subpriority}}));
   NVIC_EnableIRQ({{name}}_IRQn);
-{{/if}}
-{{/with}}
+{{~/if}}{{!nvic_config}}
+{{~/with}}{{!nvic_config}}
+{{~/if}}{{!single_interrupt_file}}
 {{else if (eq fct 'deinit')}}
 {{! }}
 {{! Generate the CORTEX HAL or ARM CMSIS code de-initialization inside the PPPi init function}}
@@ -80,24 +85,17 @@
 {{! > CORTEX fct='cortex_system_lines' system_line='SysTick'}}
 {{! }}
 {{~log "CORTEX fct='cortex_system_lines'"}}
+{{~assign 'single_interrupt_file' (@root.EnvVarAPI.getVariableValue 'SYSTEM_SINGLE_INTERRUPT_FILE')~}}
+{{#if (eq @root.single_interrupt_file 'TRUE')}}
+  /* All exception configuration are done in mx_cortex_nvic.c */
+{{else}}
 {{~assign 'layer' @root.current_layer}}
 {{~assign 'system_line' system_line}}
 {{~assign 'getSystemLines' (@root.NvicAPI.getSystemLines)}}
 {{~assign 'getPriorityGrouping' (@root.NvicAPI.getPriorityGrouping)}}
 {{~log "[INFO] cortex_system_lines : getSystemLines =" (toJSON @root.getSystemLines)}}
 {{~log "[INFO] cortex_system_lines : getPriorityGrouping =" (toJSON @root.getPriorityGrouping)}}
-
-{{#if (eq @root.system_line 'NVIC')}}
-  /* Configure the Priority grouping */
-  {{~#if (eq @root.layer 'HAL')}}
-    {{~assign "hal_group_prio" (helper_cortex_nvic_retrieve_hal_priority_grouping @root.getPriorityGrouping)}}
-  HAL_CORTEX_NVIC_SetPriorityGrouping(HAL_CORTEX_NVIC_PRIORITY_GROUP_{{@root.hal_group_prio}});
-  {{~else}}
-    {{~assign "ll_group_prio" (helper_cortex_nvic_retrieve_ll_priority_grouping @root.getPriorityGrouping)}}
-  NVIC_SetPriorityGrouping({{@root.ll_group_prio}});
-  {{~/if}}
-{{/if}}
-{{assign 'system_lines_list' (helper_cortex_nvic_convert_system_lines @root.getSystemLines system_line)}}
+{{~assign 'system_lines_list' (helper_cortex_nvic_convert_system_lines @root.getSystemLines system_line)}}
 {{~#each @root.system_lines_list}}
 
 
@@ -108,6 +106,7 @@
   NVIC_SetPriority({{alias}}_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(), {{priority}}, {{subpriority}}));
   {{/if}}
 {{/each}}
+{{/if}}{{! single_interrupt_file}}
 {{else if (eq fct 'generate_irqhandler')}}
 {{! }}
 {{! Generate HAL or ARM CMSIS code for IRQ Handler }}
@@ -184,8 +183,10 @@ __WEAK {{return_type}} {{#if (and shared is_interruption)}}{{resource_hw}}{{else
   {{#each @root.irq_info_list}}
 
 
+{{assign "is_default_exception" (helper_cortex_nvic_is_default_handler_exception @root.SWConfigurationAPI line)}}
+
 /******************************************************************************/
-{{~assign 'text' (helper_cortex_nvic_generate_comment_block description generate_handler)}}
+{{~assign 'text' (helper_cortex_nvic_generate_comment_block description generate_handler @root.is_default_exception)}}
 {{@root.text}}
 /******************************************************************************/
     {{~#if generate_handler}}

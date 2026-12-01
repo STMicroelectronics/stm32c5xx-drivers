@@ -96,7 +96,7 @@ function UTILS_I3C_CtrlGetTiming(config) {
   let ti3cclk = 0;
   let ti3c_pp_min = 0;
   let ti2c_od_min = 0;
-  let tcapa = TCAPA;
+  let tcapa = config.adv_tcapa === -100 ? TCAPA : config.adv_tcapa;
 
   let sclhi3c;
   let scllpp;
@@ -105,6 +105,13 @@ function UTILS_I3C_CtrlGetTiming(config) {
   let oneus;
   let free;
   let sdahold;
+
+  if (!Number.isFinite(tcapa) || tcapa < 0 ||
+      [config.adv_bus_free_duration, config.adv_bus_idle_duration].some(
+        duration => duration !== -100 && (!Number.isFinite(duration) || duration < 0))) {
+    compute_timing_ctrl_log_error('Advanced timing durations must be non-negative finite values or -1 for automatic calculation');
+    status = 1;
+  }
 
   if (config.clock_src_freq > I3C_FREQUENCY_MAX) {
     compute_timing_ctrl_log_error('clock_src_freq is greater than I3C_FREQUENCY_MAX');
@@ -244,13 +251,36 @@ function UTILS_I3C_CtrlGetTiming(config) {
       sdahold = I3C_TIMINGR1_SDA_HD_0;
     }
 
-    oneus = divRoundClosest(100000, ti3cclk) - 2;
+    if (config.adv_sda_hold_time !== -1) {
+      sdahold = config.adv_sda_hold_time;
+    }
+
+    const timingr1_period = Number(SEC210PSEC) / config.clock_src_freq;
+    const sda_hold_cycles = (sdahold >>> I3C_TIMINGR1_SDA_HD_POS) + 0.5;
+    const bus_free_min = config.bus_type === UTILS_I3C_PURE_I3C_BUS ?
+      TI3C_CAS_MIN : (scllod + 1) * timingr1_period;
+    const requested_bus_free = config.adv_bus_free_duration === -100 ?
+      bus_free_min : Math.max(config.adv_bus_free_duration, bus_free_min);
+    const minimum_free = Math.max(
+      Math.ceil(((requested_bus_free + tcapa) / timingr1_period + sda_hold_cycles) / 2) - 1,
+      Math.ceil((TI3C_CAS_MIN / 2) / timingr1_period) - 1
+    );
+    free = Math.max(free, minimum_free);
+
+    const bus_idle_duration = config.adv_bus_idle_duration === -100 ? 20000000 : config.adv_bus_idle_duration;
+    oneus = Math.ceil(bus_idle_duration / (200 * timingr1_period)) - 2;
 
     logDebug(`free=${free} sdahold=${sdahold} oneus=${oneus} scllpp=${scllpp} sclhi3c=${sclhi3c} scllod=${scllod} sclhi2c=${sclhi2c} ti3cclk=${ti3cclk} ti3c_pp_min=${ti3c_pp_min} ti2c_od_min=${ti2c_od_min} tcapa=${tcapa}`);
 
     // Safety: ensure all computed timing segments are within unsigned 8-bit range
-    if ([scllpp, sclhi3c, scllod, sclhi2c, free, oneus].some(v => v < 0 || v > 0xFF)) {
+    if ([scllpp, sclhi3c, scllod, sclhi2c].some(v => !Number.isInteger(v) || v < 0 || v > 0xFF)) {
       compute_timing_ctrl_log_error('A timing value is out of 0..255 range. Possible cause: clock source too high for requested bus clocks.');
+      status = 1;
+    } else if (!Number.isInteger(free) || free < 0 || free > 0x7F) {
+      compute_timing_ctrl_log_error('TIMINGR1 FREE is out of 0..127 range for the requested bus-free duration and SDA rise/hold times');
+      status = 1;
+    } else if (!Number.isInteger(oneus) || oneus < 0 || oneus > 0xFF) {
+      compute_timing_ctrl_log_error('TIMINGR1 AVAL is out of 0..255 range for the requested bus-idle duration');
       status = 1;
     } else {
       raw_timing.scl_pp_low_duration = scllpp;
@@ -263,26 +293,9 @@ function UTILS_I3C_CtrlGetTiming(config) {
         (raw_timing.scl_od_low_duration << I3C_TIMINGR0_SCLL_OD_POS) |
         (raw_timing.scl_i2c_high_duration << I3C_TIMINGR0_SCLH_I2C_POS)) >>> 0;
 
-      if (config.adv_bus_free_duration === -100) {
-        raw_timing.bus_free_duration = free;
-      } else {
-        raw_timing.bus_free_duration = config.adv_bus_free_duration;
-      }
-
-      if (config.adv_bus_idle_duration === -100) {
-        raw_timing.bus_idle_duration = oneus;
-      } else {
-        raw_timing.bus_idle_duration = config.adv_bus_idle_duration;
-      }
-
-      if (config.adv_sda_hold_time === -1) {
-        raw_timing.sda_hold_time = sdahold;
-      } else {
-        raw_timing.sda_hold_time = config.adv_sda_hold_time;
-      }
-
-
-
+      raw_timing.bus_free_duration = free;
+      raw_timing.bus_idle_duration = oneus;
+      raw_timing.sda_hold_time = sdahold;
       raw_timing.wait_time = config.wait_time;
 
       timing_reg1 = (raw_timing.sda_hold_time |
@@ -333,7 +346,13 @@ function UTILS_I3C_TgtGetTiming(clock_src_freq, bus_available_duration) {
 }
 
 function toHex(value) {
-  return '0x' + value.toString(16).padStart(8, '0').toUpperCase();
+  const integerValue = Number(value);
+  if (!Number.isInteger(integerValue)) {
+    throw new TypeError('I3C timing register value must be an integer');
+  }
+
+  const unsignedValue = integerValue < 0 ? integerValue >>> 0 : integerValue;
+  return unsignedValue.toString(16).padStart(8, '0').toUpperCase();
 }
 
 function UTILS_I3C_CtrlGetRawTiming(p_timing_reg0, p_timing_reg1, raw_timing) {
@@ -505,18 +524,19 @@ module.exports = {
 
 
       let adv_sda_hold_time_value;
-      switch (bus_type) {
+      switch (adv_sda_hold_time) {
+        case -1:
         case "-1":
-          bus_type_value = -1;
+          adv_sda_hold_time_value = -1;
           break;
         case "LL_I3C_SDA_HOLD_TIME_0_5":
-          bus_type_value = 0;
+          adv_sda_hold_time_value = 0;
           break;
         case "LL_I3C_SDA_HOLD_TIME_1_5":
-          bus_type_value = I3C_TIMINGR1_SDA_HD_0;
+          adv_sda_hold_time_value = I3C_TIMINGR1_SDA_HD_0;
           break;
         default:
-
+          throw new Error("Invalid adv_sda_hold_time value");
       }
 
       console.info(``);
@@ -536,7 +556,7 @@ module.exports = {
         adv_bus_idle_duration*100
     );
       const timings = UTILS_I3C_CtrlGetTiming(ctrl_Config);
-      console.info(`helper_i3c_compute_timing_ctrl: status=${timings.status}, timing_reg0=${toHex(timings.timing_reg0)}, timing_reg1=${toHex(timings.timing_reg1)}`
+      console.info(`helper_i3c_compute_timing_ctrl: status=${timings.status}, timing_reg0=0x${toHex(timings.timing_reg0)}, timing_reg1=0x${toHex(timings.timing_reg1)}`
       );
       if (reg_name === "I3C_TIMINGR0"){
         return timings.timing_reg0;
@@ -575,6 +595,29 @@ module.exports = {
   helper_i3c_compute_timing_ctrl_error() {
     // Return latest error (empty string means no error)
     return COMPUTE_TIMING_CTRL_LAST_ERROR; // Return the actual error variable
+  },
+
+  /**
+   * Convert an integer to uppercase hexadecimal with at least 8 digits.
+   * @param {number} value Decimal integer to convert
+   * @returns {string} Uppercase hexadecimal digits without a prefix
+   */
+  helper_i3c_dec2hex(value) {
+    return toHex(value);
+  },
+
+  helper_i3c_get_sda_hold_time(timing_reg1) {
+    if (!Number.isInteger(timing_reg1)) return "Unavailable";
+
+    const sda_hold_time = (timing_reg1 & I3C_TIMINGR1_SDA_HD_MSK) >>> I3C_TIMINGR1_SDA_HD_POS;
+    switch (sda_hold_time) {
+      case 0:
+        return "LL_I3C_SDA_HOLD_TIME_0_5";
+      case 1:
+        return "LL_I3C_SDA_HOLD_TIME_1_5";
+      default:
+        return `Reserved (SDA_HD = ${sda_hold_time})`;
+    }
   },
 
   /**

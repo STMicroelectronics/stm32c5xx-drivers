@@ -1,8 +1,15 @@
 {{~log "PWR_HAL_partial generation started"~}}
 {{~log "PWR root="@root~}}
 {{~helper_pwr_globalize_API @root~}}
-{{~assign 'context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:PWR')~}}
-{{~log "PWR_HAL_partial generate_main_supply_config: context="@root.context~}}
+{{~assign 'pwr_context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:PWR')~}}
+{{~log "PWR_HAL_partial generate_main_supply_config: pwr_context="@root.pwr_context~}}
+{{~assign "hal_pwr_partial_modules_activated" (helper_pwr_add_analog_module (@root.peripheralsResourceManagerAPI.getPeripheralsBoundToSoftwareInstances))~}}
+{{#if (not (inArray @root.hal_pwr_partial_modules_activated 'PWR'))}}
+  {{~assign 'rcc_context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:RCC')~}}
+  {{~log "PWR_HAL_partial generate_main_supply_config: rcc_context="@root.rcc_context~}}
+  {{~assign 'ucpd_context' (helper_pwr_get_context 'STMicroelectronics::Device:STM32CubeMX2 Config:UCPD')~}}
+  {{~log "PWR_HAL_partial generate_main_supply_config: ucpd_context="@root.ucpd_context~}}
+{{/if}}
 {{!
   * @file Partial used to generate HAL code for PWR:
   * @license
@@ -27,11 +34,11 @@
 {{!
  Generate the PWR HAL code to configure the main supply
 ~}}
-{{~log "PWR_HAL_partial generate_main_supply_config: supply="@root.context.additional.main_supply_configuration.mcu_main_supply~}}
-  {{#unless (eq @root.context.additional.main_supply_configuration.mcu_main_supply 'NOT_BYPASSED')}}
+  {{~log "PWR_HAL_partial generate_main_supply_config: supply="@root.pwr_context.additional.main_supply_configuration.mcu_main_supply~}}
+  {{#unless (eq @root.pwr_context.additional.main_supply_configuration.mcu_main_supply 'NOT_BYPASSED')}}
     {{~log "PWR_HAL_partial generate_main_supply_config: in condition"}}
   /* Configure the Power Supply source */
-  if (HAL_PWR_SetMainRegulatorSupply(HAL_PWR_REGULATOR_{{@root.context.additional.main_supply_configuration.mcu_main_supply}}) != HAL_OK)
+  if (HAL_PWR_SetMainRegulatorSupply(HAL_PWR_REGULATOR_{{@root.pwr_context.additional.main_supply_configuration.mcu_main_supply}}) != HAL_OK)
   {{else}}
   /* Internal regulator is selected by default */
   {{/unless}}
@@ -40,57 +47,75 @@
 {{!
  Generate the PWR HAL code to configure the voltage scaling
 ~}}
-  {{~#if context}}
-    {{~log "PWR_HAL_partial generate_vos_config: context="@context}}
-    {{~assign 'voltage_scaling' context}}
-  {{~else}}
-    {{~log "PWR_HAL_partial generate_vos_config: context="@root.context.additional.main_supply_configuration.voltage_scaling}}
-    {{~assign 'voltage_scaling' (lookup (helper_pwr_get_voltage_scaling) @root)}}
-  {{~/if}} 
-  {{~log "PWR_HAL_partial generate_vos_config: context="@root.context.additional.main_supply_configuration.voltage_scaling}}
+  {{#if (inArray @root.hal_pwr_partial_modules_activated 'PWR')}}
   /* Configure the Voltage scaling level */
-  if (HAL_PWR_SetMainRegulatorVoltageScalingRange(HAL_PWR_{{voltage_scaling}}) != HAL_OK)
+  if (HAL_PWR_SetMainRegulatorVoltageScalingRange(HAL_PWR_{{@root.pwr_context.additional.main_supply_configuration.voltage_scaling}}) != HAL_OK)
+  {
+    return SYSTEM_POWER_ERROR;
+  }
+  {{else}}
+  /* Configure the Voltage scaling level */
+  if (HAL_PWR_SetMainRegulatorVoltageScalingRange(HAL_PWR_{{@root.rcc_context.basic.voltage_scaling}}) != HAL_OK)
+  {
+    return SYSTEM_POWER_ERROR;
+  }
+  {{/if}}
 {{else if (eq fct 'generate_write_protection_disable')}}
 {{!
  Generate the PWR HAL code to disable the RTC Domain Write protection
 ~}}
-{{!> RCC fct='generate_peripheral_clock_activation' resource=@root.current_resource}}
-
+{{!> PWR_HAL fct='generate_write_protection_disable'}}
   /* Disable RTC Domain Write Protection */
   HAL_PWR_DisableRTCDomainWriteProtection();
 
-{{!> RCC fct='generate_peripheral_clock_deactivation' resource=@root.current_resource}}
 {{else if (eq fct 'generate_write_protection_enable')}}
 {{!
  Generate the PWR HAL code to enable the RTC Domain Write protection
 ~}}
-{{!> RCC fct='generate_peripheral_clock_activation' resource=@root.current_resource}}
-
+{{!> PWR_HAL fct='generate_write_protection_enable'}}
   /* In order to simplify the code generation and management for the user, the write protection is not enabled by
      default. In real case application, we advise to enable it once all the necessary configurations are done. */
   /* Enable RTC Domain Write Protection */
   /* HAL_PWR_EnableRTCDomainWriteProtection(); */
 
-{{!> RCC fct='generate_peripheral_clock_deactivation' resource=@root.current_resource}}
-{{~else if (eq fct 'generate_peripheral_supply_activation')~}}
+{{else if (eq fct 'generate_peripheral_supply_activation')}}
 {{!~ Generate the PWR HAL peripheral independent supply activation function ~}}
 {{!~> PWR_HAL fct='generate_peripheral_supply_activation' hw_resource=@root.current_resource ~}}
-{{~assign 'independent_supply_activation_count' (lookup (helper_pwr_isPeriph_independent_supply_activated hw_resource "activate") hw_resource)~}}
-{{#if (and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 1))}}
-{{else if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 1))}}
-{{/if}}{{!(and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 1))~}}
-{{~else if (eq fct 'generate_peripheral_supply_deactivation')~}}
+  {{~assign 'independent_supply_activation_count' (lookup (helper_pwr_is_periph_independent_supply_activated hw_resource "activate") hw_resource)~}}
+  {{~assign 'is_analog_resource' (helper_pwr_is_periph_analog_resource hw_resource)~}}
+  {{#if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 1))}}
+  {{else if (eq @root.is_analog_resource true)}}
+  {{/if}}
+{{else if (eq fct 'generate_peripheral_supply_deactivation')}}
 {{!~ Generate the PWR HAL peripheral independent supply deactivation function ~}}
 {{!~> PWR_HAL fct='generate_peripheral_supply_deactivation' hw_resource=@root.current_resource ~}}
-{{~assign 'independent_supply_activation_count' (lookup (helper_pwr_isPeriph_independent_supply_activated hw_resource "deactivate") hw_resource)~}}
-{{#if (and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 0))}}
-{{else if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 0))}}
-{{/if}}{{!(and (eq hw_resource 'XSPI1') (eq @root.independent_supply_activation_count 0))~}}
-{{else if (eq fct 'generate_analog_io_switch_supply')}}
-{{!
- Generate the PWR HAL code to set the analog IO switch supply
-~}}
-{{!> PWR_HAL fct='generate_analog_io_switch_supply'}}
+  {{~assign 'independent_supply_activation_count' (lookup (helper_pwr_is_periph_independent_supply_activated hw_resource "deactivate") hw_resource)~}}
+  {{#if (and (eq hw_resource 'USB') (eq @root.independent_supply_activation_count 0))}}
+  {{/if}}
+{{else if (eq fct 'manage_dead_battery')}}
+{{!~ Generate the PWR HAL code to manage dead battery ~}}
+{{!~> PWR_HAL fct='manage_dead_battery' ~}}
+  {{#if (inArray @root.hal_pwr_partial_modules_activated 'PWR')}}
+    {{#if @root.pwr_context.additional.ucpd_configuration.enable_dead_battery_mode}}
+  /* Enable Dead Battery mode */
+  HAL_PWR_LP_EnableUCPDDeadBattery();
+
+    {{else}}
+  /* Disable Dead Battery mode */
+  HAL_PWR_LP_DisableUCPDDeadBattery();
+
+    {{/if}}
+  {{else}}
+    {{#if @root.ucpd_context.additional.dead_battery}}
+  /* Enable Dead Battery mode */
+  HAL_PWR_LP_EnableUCPDDeadBattery();
+
+    {{else}}
+  /* Disable Dead Battery mode */
+  HAL_PWR_LP_DisableUCPDDeadBattery();
+
+    {{/if}}
+  {{/if}}
 {{else}}
 {{!
  Default case which should not occur

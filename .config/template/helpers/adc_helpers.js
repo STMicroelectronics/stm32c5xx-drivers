@@ -1,13 +1,16 @@
-/*
- * @file Helpers functions used for ADC SW component
- * @license
- * Copyright (c) 2024 STMicroelectronics.
- * All rights reserved.
- *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- */
+/**
+  * @file Helpers functions used for ADC SW component
+  * @license
+  * @attention
+  *
+  * Copyright (c) 2026 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  */
 
 /**
  * Get first character of adc post processing config
@@ -16,9 +19,7 @@
  */
 function helper_adc_post_processing_get_firstChar (str) {
   try {
-    console.info(`helper_adc_post_processing_get_firstChar: left_bit_shift=${str}}`);
     if (typeof str === 'string' && str.length > 0) {
-      console.info(`helper_adc_post_processing_get_firstChar: left_bit_shift : ${str}`);
       return str.charAt(0);
     } else {
       return '';
@@ -34,9 +35,7 @@ function helper_adc_post_processing_get_firstChar (str) {
  */
 function helper_adc_removeUnderscore (str) {
   try {
-    console.info(`helper_adc_removeUnderscore: ${str}}`);
     if (typeof str === 'string' && str.length > 0) {
-      console.info(`helper_adc_removeUnderscore: ${str}`);
       return str.replace(/_/g, '');
     } else {
       return '';
@@ -115,9 +114,6 @@ function helper_adc_compute_frequency(
  */
 function helper_adc_find_channel_enable(channels, channel_id) {
   try {
-    console.info(`helper_tim_find_channel_config_in_input: channels=${JSON.stringify(
-        channels)}, channel_id=${channel_id}`
-    );
     if (channels === undefined) {
       return false;
     }
@@ -291,6 +287,37 @@ function helper_adc_is_mappable_external_source(entry, resource, getValue) {
 }
 
 /**
+ * Check whether the differential input mode can be proposed for a channel tab.
+ * Internal sources such as VREFINT, VSENSE, VCORE or OPAMP inputs do not have an INP number.
+ * @param {object} item - Current channel item.
+ * @param {object} resource - Current ADC resource.
+ * @param {Function} getValue - Getter function provided by the template engine.
+ * @returns {boolean} True when the matching INN pin can be mapped.
+ */
+function helper_adc_can_enable_differential_input(item, resource, getValue) {
+  try {
+    if (!item || !resource?.name || typeof getValue !== 'function') {
+      return false;
+    }
+
+    const channelSource = item._foreignKey || item.source || item.id;
+    if (typeof channelSource !== 'string') {
+      return false;
+    }
+
+    const channelMatch = channelSource.match(/INP(\d+)$/i);
+    if (!channelMatch) {
+      return false;
+    }
+
+    return getValue('pinout.peripheralCanBeMapped', resource.name, `INN${channelMatch[1]}`) === true;
+  } catch (e) {
+    console.error(`helper_adc_can_enable_differential_input: ${e}`);
+    return false;
+  }
+}
+
+/**
  * Keep only the first occurrence of each source name.
  * This avoids duplicate channel tabs when several interconnect entries point
  * to the same ADC source.
@@ -325,7 +352,7 @@ function helper_adc_get_v8_channel_sources(resource) {
 
 /**
  * Return the channel source list used by the standard ADC templates.
- * The filtering rules are intentionally split into small helpers so future
+ * The selection rules are intentionally split into small helpers so future
  * updates can be done without touching the JSON expression.
  * @param {object} resource - Current ADC resource.
  * @param {Function} getValue - Getter function provided by the template engine.
@@ -344,6 +371,254 @@ function helper_adc_get_standard_channel_sources(resource, getValue) {
   } catch (e) {
     console.error(`helper_adc_get_standard_channel_sources: ${e}`);
     return [];
+  }
+}
+
+/**
+ * Check whether the multimode uses regular conversions.
+ * @param {string} mode - ADC multimode selection.
+ * @returns {boolean} True when regular multimode settings apply.
+ */
+function helper_adc_mm_is_regular_mode(mode) {
+  return [
+    'DUAL_REG_SIMULT',
+    'DUAL_REG_INTERL',
+    'DUAL_REG_SIM_INJ_SIM',
+    'DUAL_REG_SIM_INJ_ALT',
+    'DUAL_REG_INT_INJ_SIM'
+  ].includes(mode);
+}
+
+/**
+ * Check whether the multimode uses injected conversions.
+ * @param {string} mode - ADC multimode selection.
+ * @returns {boolean} True when injected multimode settings apply.
+ */
+function helper_adc_mm_is_injected_mode(mode) {
+  return [
+    'DUAL_INJ_SIMULT',
+    'DUAL_INJ_ALTERN',
+    'DUAL_REG_SIM_INJ_SIM',
+    'DUAL_REG_SIM_INJ_ALT',
+    'DUAL_REG_INT_INJ_SIM'
+  ].includes(mode);
+}
+
+/**
+ * Check whether the multimode uses interleaved regular conversions.
+ * @param {string} mode - ADC multimode selection.
+ * @returns {boolean} True when interleaved delay applies.
+ */
+function helper_adc_mm_is_interleaved_mode(mode) {
+  return ['DUAL_REG_INTERL', 'DUAL_REG_INT_INJ_SIM'].includes(mode);
+}
+
+/**
+ * Check whether the current ADC instance is the multimode slave.
+ * @param {string} instanceRole - ADC multimode instance role.
+ * @returns {boolean} True when the instance role is SLAVE.
+ */
+function helper_adc_mm_is_slave(instanceRole) {
+  return instanceRole === 'SLAVE';
+}
+
+/**
+ * Check whether the current ADC instance is a slave in regular multimode.
+ * @param {string} instanceRole - ADC multimode instance role.
+ * @param {string} mode - ADC multimode selection.
+ * @returns {boolean} True when regular slave multimode rules apply.
+ */
+function helper_adc_mm_is_slave_regular_mode(instanceRole, mode) {
+  return helper_adc_mm_is_slave(instanceRole) && helper_adc_mm_is_regular_mode(mode);
+}
+
+/**
+ * Check whether the current ADC instance is a slave in injected multimode.
+ * @param {string} instanceRole - ADC multimode instance role.
+ * @param {string} mode - ADC multimode selection.
+ * @returns {boolean} True when injected slave multimode rules apply.
+ */
+function helper_adc_mm_is_slave_injected_mode(instanceRole, mode) {
+  return helper_adc_mm_is_slave(instanceRole) && helper_adc_mm_is_injected_mode(mode);
+}
+
+/**
+ * Check whether the current ADC instance is a slave in interleaved multimode.
+ * @param {string} instanceRole - ADC multimode instance role.
+ * @param {string} mode - ADC multimode selection.
+ * @returns {boolean} True when interleaved slave multimode rules apply.
+ */
+function helper_adc_mm_is_slave_interleaved_mode(instanceRole, mode) {
+  return helper_adc_mm_is_slave(instanceRole) && helper_adc_mm_is_interleaved_mode(mode);
+}
+
+/**
+ * Check whether the interleaved delay is compatible with the ADC resolution.
+ * @param {string|number} interlDelay - Interleaved delay in ADC clock cycles.
+ * @param {number} resolution - ADC resolution in bits.
+ * @returns {number} 1 when valid, 0 when invalid.
+ */
+function helper_adc_interl_delay_assert(interlDelay, resolution) {
+  const delay = Number(interlDelay);
+  const maxDelayByResolution = {
+    6: 7,
+    8: 9,
+    10: 11,
+    12: 13
+  };
+  const maxDelay = maxDelayByResolution[Number(resolution)] ?? 13;
+
+  return Number.isInteger(delay) && delay >= 1 && delay <= maxDelay ? 1 : 0;
+}
+
+/**
+ * Check whether Nadc simultaneous trigger is sourced from another ADC instance.
+ * @param {string} multiadcTrigger - Nadc simultaneous trigger selection.
+ * @returns {boolean} True when the selection is an ADCx source, not disabled or master.
+ */
+function helper_adc_is_multiadc_trigger_from_other(multiadcTrigger) {
+  return typeof multiadcTrigger === 'string' && multiadcTrigger !== 'DISABLE' && multiadcTrigger !== 'MASTER';
+}
+
+/**
+ * Return the ADC pair corresponding to a single ADC instance name.
+ * This helper maps instance names to the common-pair grouping used by multimode logic.
+ * @param {string} resourceName - ADC instance name, for example ADC1, ADC2, ADC3, ADC4 or ADC5.
+ * @returns {Array<string>|null} Pair resources such as ['ADC1', 'ADC2'], or null when unsupported.
+ */
+function helper_adc_get_pair_resources(resourceName) {
+  const normalized = typeof resourceName === 'string' ? resourceName.toUpperCase() : '';
+
+  if (normalized === 'ADC1' || normalized === 'ADC2') {
+    return ['ADC1', 'ADC2'];
+  }
+
+  if (normalized === 'ADC3' || normalized === 'ADC4') {
+    return ['ADC3', 'ADC4'];
+  }
+
+  if (normalized === 'ADC5') {
+    return ['ADC4', 'ADC5'];
+  }
+
+  return null;
+}
+
+/**
+ * Extract a pair of consecutive ADC instances from a compact parent name.
+ * Examples: ADC45 -> ['ADC4', 'ADC5'], ADC910 -> ['ADC9', 'ADC10'].
+ * @param {string} parentResource - Compact parent resource name that ends with concatenated ADC indexes.
+ * @returns {Array<string>|null} Two consecutive ADC instance names, or null when no valid split is found.
+ */
+function helper_adc_get_pair_resources_from_parent(parentResource) {
+  const normalized = typeof parentResource === 'string' ? parentResource.toUpperCase() : '';
+  const parentMatch = normalized.match(/ADC(\d+)$/);
+
+  if (!parentMatch || parentMatch[1].length < 2) {
+    return null;
+  }
+
+  const digits = parentMatch[1];
+
+  for (let splitIndex = 1; splitIndex < digits.length; splitIndex += 1) {
+    const left = Number(digits.slice(0, splitIndex));
+    const right = Number(digits.slice(splitIndex));
+
+    if (!Number.isInteger(left) || !Number.isInteger(right)) {
+      continue;
+    }
+
+    if (right === left + 1) {
+      return [`ADC${left}`, `ADC${right}`];
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Resolve the ADC query parent used by peripheralBlock trigger queries.
+ * @param {object|string} resourceOrName - Current ADC resource, or its resource name.
+ * @returns {string|null} ADC common parent name, or the resource itself when no common parent applies.
+ */
+function helper_adc_get_query_parent(resourceOrName) {
+  try {
+    if (resourceOrName && typeof resourceOrName === 'object') {
+      const parent = resourceOrName.parent;
+
+      if (typeof parent === 'string') {
+        const parentMatch = parent.toUpperCase().match(/(?:^|\.)((?:ADC)\d+)$/);
+
+        if (parentMatch) {
+          return parentMatch[1];
+        }
+      }
+
+      return typeof resourceOrName.name === 'string' ? resourceOrName.name.toUpperCase() : null;
+    }
+
+    if (typeof resourceOrName !== 'string') {
+      return null;
+    }
+
+    const resourceName = resourceOrName.toUpperCase();
+    const pairResources = helper_adc_get_pair_resources(resourceName);
+
+    if (pairResources?.[0] === 'ADC1') {
+      return 'ADC12';
+    }
+
+    if (pairResources?.[0] === 'ADC3') {
+      return 'ADC34';
+    }
+
+    if (pairResources?.[0] === 'ADC4') {
+      return 'ADC45';
+    }
+
+    return resourceName;
+  } catch (e) {
+    console.error(`helper_adc_get_query_parent: ${e}`);
+    return null;
+  }
+}
+
+/**
+ * Resolve the other ADC instance participating in multimode.
+ * @param {*} instancesOrParentResource - Parent resource context used to identify the ADC pair.
+ * @param {string} currentResource - Current ADC instance name.
+ * @returns {string|null} The other ADC instance name, or null if none was found.
+ */
+function helper_adc_get_multimode_other_instance(instancesOrParentResource, currentResource) {
+  try {
+    const current = typeof currentResource === 'string' ? currentResource.toUpperCase() : '';
+    const pairResources = helper_adc_get_pair_resources(current);
+
+    if (typeof instancesOrParentResource === 'string') {
+      const normalizedParent = instancesOrParentResource.toUpperCase();
+      const parentMatch = normalizedParent.match(/ADC(\d+)\.ADC(\d+)$/);
+
+      if (parentMatch) {
+        const parentResources = parentMatch[1].split('').map((digit) => `ADC${digit}`);
+        const otherResource = parentResources.find((resource) => resource !== current);
+
+        if (otherResource) {
+          return otherResource;
+        }
+      }
+    }
+
+    if (pairResources) {
+      return pairResources.find((resource) => resource !== current) ?? null;
+    }
+
+    const parentAsText = JSON.stringify(instancesOrParentResource ?? '');
+    const matches = [...parentAsText.matchAll(/ADC\d+/gi)].map((match) => match[0].toUpperCase());
+
+    return matches.find((resource) => resource !== current) ?? null;
+  } catch (e) {
+    console.error(`helper_adc_get_multimode_other_instance: ${e}`);
+    return null;
   }
 }
 
@@ -382,6 +657,320 @@ function helper_adc_absolute_value(value) {
 }
 
 /**
+ * Normalize a GPIO port/pin pair into the compact pin identifier used by remap rules.
+ * Accepted inputs include ('E', 7), ('GPIOE', 'GPIO_PIN_7') and a pin string such as 'PE7'.
+ * @param {*} port - GPIO port value or object.
+ * @param {*} pin - GPIO pin value or object.
+ * @returns {string|null} Normalized pin name such as 'PE7', or null when it cannot be resolved.
+ */
+function helper_adc_normalize_gpio_pin(port, pin) {
+  if ((port === undefined || port === null) && (pin === undefined || pin === null)) {
+    return null;
+  }
+
+  const pinText = typeof pin === 'object' ? JSON.stringify(pin) : String(pin ?? '');
+  const pinWithPortMatch = pinText.toUpperCase().match(/P([A-Z])\s*_?\s*(\d+)/);
+
+  if (pinWithPortMatch) {
+    return `P${pinWithPortMatch[1]}${pinWithPortMatch[2]}`;
+  }
+
+  const portText = typeof port === 'object' ? JSON.stringify(port) : String(port ?? '');
+  const portMatch = portText.toUpperCase().match(/(?:GPIO)?([A-Z])$/);
+  const pinMatch = pinText.toUpperCase().match(/(\d+)$/);
+
+  if (!portMatch || !pinMatch) {
+    return null;
+  }
+
+  return `P${portMatch[1]}${pinMatch[1]}`;
+}
+
+/**
+ * Add a normalized GPIO pin string to a list when it is already in compact form.
+ * @param {Array} pins - Destination list of normalized pins.
+ * @param {*} value - Candidate value to normalize.
+ */
+function helper_adc_add_normalized_gpio_pin(pins, value) {
+  if (typeof value !== 'string') {
+    return;
+  }
+
+  const normalizedValue = value.toUpperCase();
+  if (/^P[A-Z][0-9]+$/.test(normalizedValue) && !pins.includes(normalizedValue)) {
+    pins.push(normalizedValue);
+  }
+}
+
+/**
+ * Recursively collect allocated GPIO pins from the structure returned by GPIO helpers.
+ * The exact object shape can vary between generators, so this scans common fields and nested values.
+ * @param {*} value - GPIO allocation data or nested value.
+ * @param {Array} pins - Destination list of normalized pins.
+ */
+function helper_adc_collect_allocated_gpio_pins(value, pins) {
+  if (value === undefined || value === null) {
+    return;
+  }
+
+  if (typeof value === 'string') {
+    helper_adc_add_normalized_gpio_pin(pins, value);
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    value.forEach((entry) => helper_adc_collect_allocated_gpio_pins(entry, pins));
+    return;
+  }
+
+  if (typeof value !== 'object') {
+    return;
+  }
+
+  ['id', 'name', 'connectionInstance'].forEach((key) => {
+    helper_adc_add_normalized_gpio_pin(pins, value[key]);
+  });
+
+  if (value.port !== undefined && value.pin !== undefined) {
+    const configPins = Array.isArray(value.pin) ? value.pin : [value.pin];
+
+    configPins.forEach((pin) => {
+      const normalizedPin = helper_adc_normalize_gpio_pin(value.port, pin);
+
+      if (normalizedPin && !pins.includes(normalizedPin)) {
+        pins.push(normalizedPin);
+      }
+    });
+  }
+
+  Object.keys(value).forEach((key) => helper_adc_collect_allocated_gpio_pins(value[key], pins));
+}
+
+/**
+ * Extract every allocated GPIO pin from the GPIO configuration context.
+ * @param {object} gpioConfigs - Allocated GPIO configuration returned by helper_gpio_get_allocated_resource_needs().
+ * @returns {Array} List of normalized GPIO pins, for example ['PE7'].
+ */
+function helper_adc_get_allocated_gpio_pins(gpioConfigs) {
+  try {
+    const pins = [];
+
+    helper_adc_collect_allocated_gpio_pins(gpioConfigs, pins);
+
+    return pins;
+  } catch (e) {
+    console.error(`helper_adc_get_allocated_gpio_pins: ${e}`);
+    return [];
+  }
+}
+
+function helper_adc_has_sbs_input_pin_remap(peripheralsResourceManagerAPI) {
+  try {
+    const sbs = peripheralsResourceManagerAPI.getHardwareIpDescription('SBS');
+    const enabled = sbs?.features?.input_pin_remap === true;
+    return enabled;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Build the SBS ADC input pin remap flags for allocated GPIO pins.
+ * @param {object} gpioConfigs - Allocated GPIO configuration.
+ * @param {string} layer - HAL or LL software layer.
+ * @returns {string} SBS remap flags, or an empty string when no remap is needed.
+ */
+function helper_adc_get_sbs_pin_remap_flags(gpioConfigs, layer) {
+  try {
+    const allocatedPins = helper_adc_get_allocated_gpio_pins(gpioConfigs);
+    const prefix = layer === 'LL' ? 'LL' : 'HAL';
+    const remapFlags = {
+      PC5: `${prefix}_SBS_REMAP_ADC_IN5_TO_PC5`,
+      PC4: `${prefix}_SBS_REMAP_ADC_IN2_TO_PC4`,
+      PB1: `${prefix}_SBS_REMAP_ADC_IN7_TO_PB1`,
+      PB0: `${prefix}_SBS_REMAP_ADC_IN6_TO_PB0`,
+    };
+    const remappedPins = Object.keys(remapFlags).filter((pin) => allocatedPins.includes(pin));
+
+    if (remappedPins.length === Object.keys(remapFlags).length) {
+      return `${prefix}_SBS_REMAP_ADC_IN_ALL`;
+    }
+
+    return remappedPins.map((pin) => remapFlags[pin]).join(' | ');
+  } catch (e) {
+    console.error(`helper_adc_get_sbs_pin_remap_flags: ${e}`);
+    return '';
+  }
+}
+
+/**
+ * Normalize an ADC channel source to the form used in remap rules.
+ * Examples: 'ADC3_INP3' and 'ADC3_IN3' both become 'ADC3_IN3'.
+ * @param {*} source - Candidate channel source.
+ * @returns {string|null} Normalized source name, or null when not a string.
+ */
+function helper_adc_normalize_channel_source(source) {
+  if (typeof source !== 'string') {
+    return null;
+  }
+
+  const normalizedSource = source.toUpperCase();
+  const channelMatch = normalizedSource.match(/^ADC(\d+)_INP?(\d+)$/);
+
+  if (channelMatch) {
+    return `ADC${channelMatch[1]}_IN${channelMatch[2]}`;
+  }
+
+  return normalizedSource;
+}
+
+/**
+ * Normalize and append an ADC channel source to the given list.
+ * @param {Array} sources - Destination list of normalized channel sources.
+ * @param {*} source - Candidate channel source.
+ */
+function helper_adc_push_normalized_channel_source(sources, source) {
+  const normalizedSource = helper_adc_normalize_channel_source(source);
+
+  if (normalizedSource) {
+    sources.push(normalizedSource);
+  }
+}
+
+/**
+ * Return normalized channel sources from the enabled ADC channel configuration list.
+ * @param {Array} channels - ADC channel configuration list.
+ * @returns {Array} Normalized channel sources.
+ */
+function helper_adc_get_enabled_channel_sources(channels) {
+  try {
+    const sources = [];
+
+    (channels || []).forEach((channel) => {
+      if (!channel?.use_channel) {
+        return;
+      }
+
+      [channel._foreignKey, channel.source, channel.id].forEach((source) => {
+        helper_adc_push_normalized_channel_source(sources, source);
+      });
+    });
+
+    return sources;
+  } catch (e) {
+    console.error(`helper_adc_get_enabled_channel_sources: ${e}`);
+    return [];
+  }
+}
+
+/**
+ * Return normalized channel sources referenced by regular or injected sequencers.
+ * This catches generated channels even when the channel tab state is not enough to infer usage.
+ * @param {Array} sequencers - List containing regular and injected sequencer arrays.
+ * @returns {Array} Normalized channel sources.
+ */
+function helper_adc_get_sequencer_channel_sources(sequencers) {
+  try {
+    const sources = [];
+
+    (sequencers || []).forEach((sequencer) => {
+      (sequencer || []).forEach((entry) => {
+        helper_adc_push_normalized_channel_source(sources, entry?._foreignKey);
+        helper_adc_push_normalized_channel_source(sources, entry?.source);
+        helper_adc_push_normalized_channel_source(sources, entry?.id);
+        helper_adc_push_normalized_channel_source(sources, entry?.channel?._foreignKey);
+        helper_adc_push_normalized_channel_source(sources, entry?.channel?.source);
+        helper_adc_push_normalized_channel_source(sources, entry?.channel?.id);
+      });
+    });
+
+    return sources;
+  } catch (e) {
+    console.error(`helper_adc_get_sequencer_channel_sources: ${e}`);
+    return [];
+  }
+}
+
+/**
+ * Build the ADC option-register channel pin remap flag combination.
+ * GPIO remaps are selected when the alternate pin is allocated to this ADC,
+ * independently of sequencer usage. OPAMP remaps are selected from the enabled
+ * internal source because they do not have a GPIO target pin.
+ * @param {Array} channels - ADC channel configuration list.
+ * @param {object} gpioConfigs - Allocated GPIO configuration returned by helper_gpio_get_allocated_resource_needs().
+ * @param {string} resourceName - Current ADC resource name.
+ * @param {string} layer - Software layer prefix, either HAL or LL.
+ * @param {Array} regularSequencer - Regular sequencer channel list.
+ * @param {Array} injectedSequencer - Injected sequencer channel list.
+ * @returns {string} Flag combination, or an empty string when no remap is needed.
+ */
+function helper_adc_get_channel_pin_remap_flags(channels, gpioConfigs, resourceName, layer, regularSequencer, injectedSequencer) {
+  try {
+    const resource = typeof resourceName === 'string' ? resourceName.toUpperCase() : '';
+    const prefix = layer === 'LL' ? 'LL' : 'HAL';
+    const enabledSources = [
+      ...helper_adc_get_enabled_channel_sources(channels),
+      ...helper_adc_get_sequencer_channel_sources([regularSequencer, injectedSequencer])
+    ];
+    const allocatedPins = helper_adc_get_allocated_gpio_pins(gpioConfigs);
+    const remapRules = [
+      {
+        resource: 'ADC1',
+        sources: ['OPAMP3_INT', 'OPAMP3_INST', 'OPAMP3_OPAMPINT'],
+        halFlag: 'HAL_ADC_REMAP_ADC1_IN7_PA7_TO_OPAMP3',
+        llFlag: 'LL_ADC_REMAP_ADC1_IN7_PA7_TO_OPAMP3'
+      },
+      {
+        resource: 'ADC1',
+        sources: ['OPAMP2_INT', 'OPAMP2_OPAMPINT'],
+        halFlag: 'HAL_ADC_REMAP_ADC1_IN10_PC2_TO_OPAMP2',
+        llFlag: 'LL_ADC_REMAP_ADC1_IN10_PC2_TO_OPAMP2'
+      },
+      {
+        resource: 'ADC3',
+        sources: ['ADC3_IN3'],
+        pin: 'PE7',
+        halFlag: 'HAL_ADC_REMAP_ADC3_IN3_PB13_TO_PE7',
+        llFlag: 'LL_ADC_REMAP_ADC3_IN3_PB13_TO_PE7'
+      },
+      {
+        resource: 'ADC3',
+        sources: ['ADC3_IN6'],
+        pin: 'PE10',
+        halFlag: 'HAL_ADC_REMAP_ADC3_IN6_PB14_TO_PE10',
+        llFlag: 'LL_ADC_REMAP_ADC3_IN6_PB14_TO_PE10'
+      },
+      {
+        resource: 'ADC3',
+        sources: ['ADC3_IN7'],
+        pin: 'PE11',
+        halFlag: 'HAL_ADC_REMAP_ADC3_IN7_PC3_TO_PE11',
+        llFlag: 'LL_ADC_REMAP_ADC3_IN7_PC3_TO_PE11'
+      },
+      {
+        resource: 'ADC3',
+        sources: ['ADC3_IN10'],
+        pin: 'PF12',
+        halFlag: 'HAL_ADC_REMAP_ADC3_IN10_PB15_TO_PF12',
+        llFlag: 'LL_ADC_REMAP_ADC3_IN10_PB15_TO_PF12'
+      }
+    ];
+
+    return remapRules
+      .filter((rule) => rule.resource === resource)
+      .filter((rule) => rule.pin
+        ? allocatedPins.includes(rule.pin)
+        : rule.sources.some((source) => enabledSources.includes(source)))
+      .map((rule) => (prefix === 'LL' ? rule.llFlag : rule.halFlag))
+      .filter((flag, index, flags) => flags.indexOf(flag) === index)
+      .join(' | ');
+  } catch (e) {
+    console.error(`helper_adc_get_channel_pin_remap_flags: ${e}`);
+    return '';
+  }
+}
+
+/**
  * Transform the channel name to its corresponding ADC channel name.
  * @param {string} channel - The channel name to be transformed.
  * @returns {string} The transformed channel name.
@@ -399,37 +988,23 @@ function helper_adc_transform_channel_name(channel) {
       'VBAT/4': 'ADC_CHANNEL_VBAT',
       'VCORE': 'ADC_CHANNEL_VDDCORE',
       'VDDCORE': 'ADC_CHANNEL_VDDCORE',
-      'OPAMP1_INT': 'ADC_CHANNEL_OPAMP1_OUT',
-      'OPAMP2_INT': 'ADC_CHANNEL_OPAMP2_OUT',
-      'OPAMP3_INST': 'ADC_CHANNEL_OPAMP3_OUT',
       'DAC_INT1': 'ADC_CHANNEL_DAC1CH1',
       'DAC1_OUT1': 'ADC_CHANNEL_DAC1CH1',
       'DAC1_OUT2': 'ADC_CHANNEL_DAC1CH2',
+      'VDDARRAY': 'ADC_CHANNEL_VDDARRAY',
     };
     if (specialCases[channelUpper]) {
       return specialCases[channelUpper];
     }
 
-    // Regular expressions to test against the original channel string
-    const patterns = [
-      /ADC1_IN(\d+)/,
-      /ADC2_IN(\d+)/,
-      /ADC3_IN(\d+)/,
-      /ADC4_IN(\d+)/,
-      /ADC1_INP(\d+)/,
-      /ADC2_INP(\d+)/,
-      /ADC3_INP(\d+)/,
-      /ADC4_INP(\d+)/,
-      /ADC12_INP(\d+)/,
-      /ADC123_INP(\d+)/
-    ];
+    const opampMatch = channelUpper.match(/^OPAMP(\d+)_(?:INT|INST|OPAMPINT)$/);
+    if (opampMatch) {
+      return `ADC_CHANNEL_OPAMP${opampMatch[1]}_OUT`;
+    }
 
-    // Iterate over patterns and return transformed channel if matched
-    for (const pattern of patterns) {
-      const match = channel.match(pattern);
-      if (match) {
-        return `ADC_CHANNEL_${match[1]}`;
-      }
+    const adcChannelMatch = channelUpper.match(/^ADC\d+_INP?(\d+)$/);
+    if (adcChannelMatch) {
+      return `ADC_CHANNEL_${adcChannelMatch[1]}`;
     }
 
     // Default case: return the original channel string
@@ -544,6 +1119,12 @@ function helper_adc_transform_trigger_name(trigger) {
     let match = trigger.match(/^EXT_IT\[(\d+)\]$/);
     if (match) {
       trigger = 'EXTI' + match[1];
+    }
+
+    // LPTIMn_CHx -> LPTIMn_OCx
+    match = trigger.match(/^(LPTIM\d+)_CH(\d+)$/);
+    if (match) {
+      trigger = match[1] + '_OC' + match[2];
     }
 
     // Manage triggers from HRTIM
@@ -717,9 +1298,6 @@ function helper_adc_remove_suffix(input) {
 function helper_adc_get_irq_handler(nvic_api, exti_api, resource, config) {
   let result = [];
   try {
-    console.info(`helper_adc_get_irq_handler: resource= ${resource}, config=${JSON.stringify(config)}`
-    );
-
     /** Reference all the elements which enable the ADC interruptions
      * @type {Array} List of interruptions available for the ADC
      * @property {string} enable Name of the property which enables the interruption
@@ -806,8 +1384,19 @@ module.exports = {
   helper_adc_compute_frequency,
   helper_adc_get_param_in_channel_config,
   helper_adc_find_channel_enable,
+  helper_adc_can_enable_differential_input,
   helper_adc_get_v8_channel_sources,
   helper_adc_get_standard_channel_sources,
+  helper_adc_get_query_parent,
+  helper_adc_mm_is_slave,
+  helper_adc_mm_is_regular_mode,
+  helper_adc_mm_is_injected_mode,
+  helper_adc_mm_is_interleaved_mode,
+  helper_adc_mm_is_slave_regular_mode,
+  helper_adc_mm_is_slave_injected_mode,
+  helper_adc_mm_is_slave_interleaved_mode,
+  helper_adc_interl_delay_assert,
+  helper_adc_get_multimode_other_instance,
   helper_adc_is_v8_query_channel,
   helper_adc_is_standard_query_channel,
   helper_adc_boolean_to_enable_disable,
@@ -816,5 +1405,17 @@ module.exports = {
   helper_adc_is_sequencer_not_empty,
   helper_adc_remove_suffix,
   helper_adc_get_irq_handler,
-  helper_adc_get_ll_gain_value
+  helper_adc_get_ll_gain_value,
+  helper_adc_get_channel_pin_remap_flags,
+  helper_adc_normalize_gpio_pin,
+  helper_adc_add_normalized_gpio_pin,
+  helper_adc_collect_allocated_gpio_pins,
+  helper_adc_get_allocated_gpio_pins,
+  helper_adc_has_sbs_input_pin_remap,
+  helper_adc_get_sbs_pin_remap_flags,
+  helper_adc_normalize_channel_source,
+  helper_adc_push_normalized_channel_source,
+  helper_adc_get_enabled_channel_sources,
+  helper_adc_get_sequencer_channel_sources,
+  helper_adc_is_multiadc_trigger_from_other,
 };

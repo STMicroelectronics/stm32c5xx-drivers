@@ -102,15 +102,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   /* Timer configuration with external clock */
 {{/unless}}
   hal_tim_config_t config;
-  config.prescaler              = {{clock_source_configuration.prescaler}};
-  config.counter_mode           = HAL_TIM_COUNTER_{{counter.counter_mode}};
-  {{assign 'period_value_hex' (uppercase (dec2hex counter.period))~}}
-  config.period                 = 0x{{#if (eq counter.period 0)}}00000000{{else}}{{@root.period_value_hex}}{{/if}};
-{{#if counter.repetition_counter}}
-  config.repetition_counter     = {{counter.repetition_counter}};
-{{else}}
-  config.repetition_counter     = 0;
-{{/if}}
 {{#with clock_source_configuration}}
 {{#if (eq clock_source 'ENCODER_MODE')}}
   config.clock_sel.clock_source = HAL_TIM_CLK_{{encoder_mode}};
@@ -124,12 +115,24 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   config.clock_sel.trigger      = HAL_TIM_TRIG_{{uppercase trigger_input}};
 {{/if}}
 {{/if}}
-  {{assign 'found_SetConfig' true~}}
+  config.prescaler              = {{prescaler}};
+{{/with}}
+{{#with counter}}
+  config.counter_mode           = HAL_TIM_COUNTER_{{counter_mode}};
+  {{assign 'period_value_hex' (uppercase (dec2hex period))~}}
+  config.period                 = 0x{{#if (eq period 0)}}00000000{{else}}{{@root.period_value_hex}}{{/if}};
+{{#if repetition_counter}}
+  config.repetition_counter     = {{repetition_counter}};
+{{else}}
+  config.repetition_counter     = 0;
+{{/if}}
+{{/with}}
   if (HAL_TIM_SetConfig(&h{{@root.current_resource}}, &config) != HAL_OK)
   {
     return NULL;
   }
 
+{{#with clock_source_configuration}}
 {{#if external_trigger}}
   /* Configure the external trigger input */
   hal_tim_ext_trig_config_t ext_trig;
@@ -140,14 +143,12 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#if clock_sync_prescaler}}
   ext_trig.sync_prescaler = HAL_TIM_EXT_TRIG_SYNC_DIV{{clock_sync_prescaler}};
 {{/if}}
-  {{assign 'found_SetExternalTriggerInput_Clock' true~}}
   HAL_TIM_SetExternalTriggerInput(&h{{@root.current_resource}}, &ext_trig);
 
 {{/if}}{{!external_trigger~}}
 {{/with}}{{!clock_source_configuration~}}
 {{#with counter}}
 {{#if one_pulse_mode}}
-  {{assign 'found_SetOnePulseMode' true~}}
   if (HAL_TIM_EnableOnePulseMode(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -156,7 +157,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!one_pulse_mode~}}
 {{#if dithering}}
   {{assign 'IsEnableDithering' true~}}
-  {{assign 'found_EnableDithering' true~}}
   if (HAL_TIM_EnableDithering(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -186,7 +186,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!clock_division2}}
 {{/with}}{{!sampling_clock~}}
 {{#if autoreload_preload}}
-  {{assign 'found_EnableAutoReloadPreload' true~}}
   if (HAL_TIM_EnableAutoReloadPreload(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -204,7 +203,7 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   hal_tim_oc_channel_config_t oc_config;
 
 {{/if}}
-{{#if (and (eq channel_direction 'Input')(not @root.found_input_channel))}}
+{{#if (and (and (eq channel_direction 'Input') input_configuration.icx_channel_configuration.use_channel)(not @root.found_input_channel))}}
   {{assign 'found_input_channel' true~}}
   hal_tim_ic_channel_config_t ic_config;
 
@@ -222,7 +221,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#if break_mode}}
   oc_config.break_mode     = HAL_TIM_OC_BREAKMODE_{{break_mode}};
 {{/if}}
-  {{assign 'found_OC_SetConfigChannel' true~}}
   if (HAL_TIM_OC_SetConfigChannel(&h{{@root.current_resource}}, HAL_TIM_CHANNEL_{{helper_tim_convert_channel ../../_foreignKey}}, &oc_config) != HAL_OK)
   {
     return NULL;
@@ -242,7 +240,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#if break_mode}}
   oc_config.break_mode     = HAL_TIM_OC_BREAKMODE_{{break_mode}};
 {{/if}}
-  {{assign 'found_OCxN_SetConfigChannelMode' true~}}
   if (HAL_TIM_OC_SetConfigChannel(&h{{@root.current_resource}}, HAL_TIM_CHANNEL_{{helper_tim_convert_channel ../../_foreignKey}}N, &oc_config) != HAL_OK)
   {
     return NULL;
@@ -298,7 +295,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{assign 'group' (append @root.group 'HAL_TIM_GROUP_OR_OC4REFC')~}}
 {{/if}}
 {{#if (not (eq @root.group ''))}}
-  {{assign 'found_OC_SetGroupChannel' true~}}
   if (HAL_TIM_OC_SetGroupChannel(&h{{@root.current_resource}}, {{@root.group}}) != HAL_OK)
   {
     return NULL;
@@ -315,7 +311,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   oc_compare_unit_config.mode  = HAL_TIM_OC_{{mode}};
   {{assign 'pulse_value_hex' (uppercase (dec2hex pulse))~}}
   oc_compare_unit_config.pulse = 0x{{#if (eq pulse 0)}}00000000{{else}}{{@root.pulse_value_hex}}{{/if}};
-  {{assign 'found_OC_SetConfigCompareUnit' true~}}
   if (HAL_TIM_OC_SetConfigCompareUnit(&h{{@root.current_resource}}, HAL_TIM_OC_COMPARE_UNIT_{{helper_tim_convert_channel ../../_foreignKey}},
                                       &oc_compare_unit_config) != HAL_OK)
   {
@@ -331,7 +326,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}
 {{#if preload}}
-  {{assign 'found_OC_EnableChannelComparePreload' true~}}
   if (HAL_TIM_OC_EnableComparePreload(&h{{@root.current_resource}}, HAL_TIM_OC_COMPARE_UNIT_{{helper_tim_convert_channel ../../_foreignKey}}) != HAL_OK)
   {
     return NULL;
@@ -339,7 +333,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}
 {{#if ocref_clear}}
-  {{assign 'found_EnableChannelOCRefClear' true~}}
   if (HAL_TIM_EnableCompareUnitOCRefClear(&h{{@root.current_resource}}, HAL_TIM_OC_COMPARE_UNIT_{{helper_tim_convert_channel ../../_foreignKey}}) != HAL_OK)
   {
     return NULL;
@@ -347,7 +340,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}
 {{#if fast_mode}}
-  {{assign 'found_OC_EnableChannelFastMode' true~}}
   if (HAL_TIM_OC_EnableCompareFastMode(&h{{@root.current_resource}}, HAL_TIM_OC_COMPARE_UNIT_{{helper_tim_convert_channel ../../_foreignKey}}) != HAL_OK)
   {
     return NULL;
@@ -357,15 +349,14 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/with}}{{!compare_unit_configuration~}}
 {{/with}}{{!output_configuration~}}
 {{#with input_configuration}}
-{{assign 'found_input_channel' true~}}
 {{#with icx_channel_configuration}}
-{{assign 'ic_clock_source' (helper_tim_input_channel_clock_source ../../_foreignKey ../../../basic/clock_source_configuration.trigger_input)~}}
+{{assign 'ic_clock_source' (helper_tim_input_channel_clock_source ../../_foreignKey ../../../basic.time_base.clock_source_configuration.trigger_input)~}}
 {{#if (eq @root.ic_clock_source "PF")}}
-{{assign 'input_polarity' ../../../basic/clock_source_configuration.clock_polarity~}}
-{{assign 'input_filter' ../../../basic/clock_source_configuration.clock_filter~}}
+{{assign 'input_polarity' ../../../basic.time_base.clock_source_configuration.clock_polarity~}}
+{{assign 'input_filter' ../../../basic.time_base.clock_source_configuration.clock_filter~}}
 {{else if (eq @root.ic_clock_source "F")}}
 {{assign 'input_polarity' polarity~}}
-{{assign 'input_filter' ../../../basic/clock_source_configuration.clock_filter~}}
+{{assign 'input_filter' ../../../basic.time_base.clock_source_configuration.clock_filter~}}
 {{else}}
 {{assign 'input_polarity' polarity~}}
 {{assign 'input_filter' filter_ic~}}
@@ -378,7 +369,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#if (not (eq capture_unit_configuration.source 'INDIRECT'))}}
   ic_config.filter    = HAL_TIM_{{@root.input_filter}};
 {{/if}}
-  {{assign 'found_IC_SetConfigChannel' true~}}
   if (HAL_TIM_IC_SetConfigChannel(&h{{@root.current_resource}}, HAL_TIM_CHANNEL_{{helper_tim_convert_channel ../../_foreignKey}}, &ic_config) != HAL_OK)
   {
     return NULL;
@@ -398,7 +388,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   ic_capture_unit_config.source     = HAL_TIM_IC_{{uppercase source}};
 {{/if}}
   ic_capture_unit_config.prescaler  = HAL_TIM_IC_DIV{{prescaler}};
-  {{assign 'found_IC_SetConfigCaptureUnit' true~}}
   if (HAL_TIM_IC_SetConfigCaptureUnit(&h{{@root.current_resource}}, HAL_TIM_IC_CAPTURE_UNIT_{{helper_tim_convert_channel ../../_foreignKey}}, &ic_capture_unit_config) != HAL_OK)
   {
     return NULL;
@@ -411,7 +400,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#with update_event}}
   /* Update Event Management */
 {{#if update_event_generation}}
-  {{assign 'found_SetUpdateSource' true~}}
   if (HAL_TIM_SetUpdateSource(&h{{@root.current_resource}}, HAL_TIM_UPDATE_{{update_event_source}}) != HAL_OK)
   {
     return NULL;
@@ -421,15 +409,13 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
     return NULL;
   }
 {{#if update_flag_remap}}
-  {{assign 'found_EnableUpdateFlagRemap' true~}}
   if (HAL_TIM_EnableUpdateFlagRemap(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
   }
-{{/if}}{{!update_flag_remap~}}
+{{/if}}
 
 {{else}}
-  {{assign 'found_DisableUpdateGeneration' true~}}
   if (HAL_TIM_DisableUpdateGeneration(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -452,7 +438,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#if sync_prescaler}}
   ext_trig.sync_prescaler = HAL_TIM_EXT_TRIG_SYNC_DIV{{sync_prescaler}};
 {{/if}}
-  {{assign 'found_SetExternalTriggerInput' true~}}
   if (HAL_TIM_SetExternalTriggerInput(&h{{@root.current_resource}}, &ext_trig) != HAL_OK)
   {
     return NULL;
@@ -467,7 +452,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   hal_tim_slave_config_t slave_config;
   slave_config.mode     = HAL_TIM_SLAVE_{{mode}};
   slave_config.trigger  = HAL_TIM_TRIG_{{#if internal_trigger}}{{uppercase internal_trigger.ip_signal}}{{else}}{{uppercase trigger_input}}{{/if}};
-  {{assign 'found_SetSynchroSlave' true~}}
   if (HAL_TIM_SetSynchroSlave(&h{{@root.current_resource}}, &slave_config) != HAL_OK)
   {
     return NULL;
@@ -476,11 +460,10 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/unless}}
 {{/with}}{{!slave_mode~}}
 {{#with master_mode}}
-{{#if (or (or (not (eq trigger_output_source 'DISABLED')) (not (eq trigger_output2_source 'DISABLED'))) master_slave_mode)}}
+{{#if (or (or (and trigger_output_source (not (eq trigger_output_source 'DISABLED'))) (and trigger_output2_source (not (eq trigger_output2_source 'DISABLED')))) master_slave_mode)}}
   /* Master Mode Configuration */
 {{/if}}{{!check for comment generation~}}
 {{#if (and trigger_output_source (not (eq trigger_output_source 'DISABLED')))}}
-  {{assign 'found_SetTriggerOutput' true~}}
   if (HAL_TIM_SetTriggerOutput(&h{{@root.current_resource}}, HAL_TIM_TRGO_{{trigger_output_source}}) != HAL_OK)
   {
     return NULL;
@@ -488,7 +471,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}{{!trigger_output_source~}}
 {{#if (and trigger_output2_source (not (eq trigger_output2_source 'DISABLED')))}}
-{{assign 'found_SetTriggerOutput2' true~}}
 {{#unless (eq trigger_output2_postscaler undefined)}}
   hal_tim_trigger_output2_config_t trigger_output2_config;
   trigger_output2_config.trgo2_src  = HAL_TIM_TRGO2_{{trigger_output2_source}};
@@ -506,7 +488,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}{{!trigger_output2_source~}}
 {{#if master_slave_mode}}
-  {{assign 'found_EnableMasterSlaveMode' true~}}
   if (HAL_TIM_EnableMasterSlaveMode(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -516,11 +497,10 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/with}}{{!master_mode~}}
 {{/with}}{{!synchronization~}}
 {{#with encoder_interface}}
-{{#if (eq ../../basic/clock_source_configuration/clock_source 'ENCODER_MODE')}}
+{{#if (and (eq ../../basic.time_base.clock_source_configuration.clock_source 'ENCODER_MODE') (or slave_mode_preload encoder_index))}}
   /* Encoder Interface Configuration */
 {{/if}}{{!check for comment generation~}}
 {{#if slave_mode_preload}}
-  {{assign 'found_EnableSlaveModePreload' true~}}
   if (HAL_TIM_EnableSlaveModePreload(&h{{@root.current_resource}}, HAL_TIM_SLAVE_MODE_PRELOAD_{{slave_mode_preload_source}}) != HAL_OK)
   {
     return NULL;
@@ -535,14 +515,11 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   encoder_index.pos       = HAL_TIM_ENCODER_INDEX_POS_{{index_positioning}};
   encoder_index.blanking  = HAL_TIM_ENCODER_INDEX_BLANK_{{index_blanking}};
   encoder_index.idx       = HAL_TIM_ENCODER_INDEX_{{counter_reset_trigger}};
-  {{assign 'found_SetConfigEncoderIndex' true~}}
   if (HAL_TIM_SetConfigEncoderIndex(&h{{@root.current_resource}}, &encoder_index) != HAL_OK)
   {
     return NULL;
   }
 {{/with}}{{!encoder_index_configuration}}
-  {{assign 'found_EnableEncoderIndex' true~}}
-
   if (HAL_TIM_EnableEncoderIndex(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -553,7 +530,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#with hall_sensor_interface}}
 {{#with xor_gate}}
 {{#if enable_xor_gate}}
-  {{assign 'found_EnableXORGate' true~}}
   if (HAL_TIM_IC_EnableXORGate(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -587,7 +563,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/with}}
 {{#with commutation_event}}
 {{#if commutation}}
-  {{assign 'found_EnableCommutation' true~}}
   if (HAL_TIM_EnableCommutation(&h{{@root.current_resource}}, HAL_TIM_COMMUTATION_{{commutation_source}}) != HAL_OK)
   {
     return NULL;
@@ -603,7 +578,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   hal_tim_pulse_generator_config_t pulse_generator;
   pulse_generator.pulse_width = {{pulse_width}};
   pulse_generator.prescaler = HAL_TIM_PULSE_DIV{{prescaler}};
-  {{assign 'found_SetPulseGenerator' true~}}
   if (HAL_TIM_OC_SetPulseGenerator(&h{{@root.current_resource}}, &pulse_generator) != HAL_OK)
   {
     return NULL;
@@ -612,33 +586,25 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!pulse_width~}}
 {{/with}}{{!pulse_generator_configuration~}}
 {{#with ocref_clear}}
-{{#if use_ocref_clear}}
+{{#if (and use_ocref_clear ocref_clear_source)}}
 {{#if ocref_clear_source_etr}}
-  /* OCRef Clear Source Configuration */
-  {{assign 'found_SetOCRefClearSourceETR' true~}}
-  if (HAL_TIM_SetOCRefClearSource(&h{{@root.current_resource}}, HAL_TIM_OCREF_CLR_{{@root.current_resource}}_ETR) != HAL_OK)
-  {
-    return NULL;
-  }
-
+  {{~assign 'ocref_clr_src' (concat 'HAL_TIM_OCREF_CLR_' @root.current_resource '_ETR')~}}
 {{else}}
-{{#if ocref_clear_source}}
-  {{assign 'found_SetOCRefClearSource' true~}}
-  if (HAL_TIM_SetOCRefClearSource(&h{{@root.current_resource}}, HAL_TIM_OCREF_CLR_{{@root.current_resource}}_{{uppercase ocref_clear_source.source}}) != HAL_OK)
+  {{~assign 'ocref_clr_src' (concat 'HAL_TIM_OCREF_CLR_' @root.current_resource '_' (uppercase ocref_clear_source.source))~}}
+{{/if}}
+  /* OCRef Clear Source Configuration */
+  if (HAL_TIM_SetOCRefClearSource(&h{{@root.current_resource}}, {{@root.ocref_clr_src}}) != HAL_OK)
   {
     return NULL;
   }
 
-{{/if}}
-{{/if}}
-{{/if}}{{!use_ocref_clear~}}
+{{/if}}{{!use_ocref_clear and ocref_clear_source~}}
 {{/with}}{{!ocref_clear~}}
 {{#with break_configuration}}
 {{#if use_break_function}}
   /* Break Configuration */
 {{assign 'found_break_input' false~}}
 {{#if automatic_output}}
-  {{assign 'found_EnableAutomaticOutput' true~}}
   if (HAL_TIM_BREAK_EnableAutomaticOutput(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -649,7 +615,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
   off_states.off_state_run  = HAL_TIM_OFF_STATE_RUN_{{#if off_state_run_mode}}ENABLE{{else}}DISABLE{{/if}};
   off_states.off_state_idle = HAL_TIM_OFF_STATE_IDLE_{{#if off_state_idle_mode}}ENABLE{{else}}DISABLE{{/if}};
-  {{assign 'found_SetOutputOffStates' true~}}
   if (HAL_TIM_BREAK_SetOutputOffStates(&h{{@root.current_resource}}, &off_states) != HAL_OK)
   {
     return NULL;
@@ -676,7 +641,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#if mode}}
   break_input.mode      = HAL_TIM_BREAK_INPUT_MODE_{{mode}};
 {{/if}}
-  {{assign 'found_SetConfigInput' true~}}
   if (HAL_TIM_BREAK_SetConfigInput(&h{{@root.current_resource}}, HAL_TIM_BREAK_INPUT_{{../_foreignKey}}, &break_input) != HAL_OK)
   {
     return NULL;
@@ -702,7 +666,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/unless}}{{!delayed_2_break_duration~}}
 {{/with}}{{!break_input_configuration~}}
 {{#each break_input_sources_configuration}}
-{{assign 'found_SetInputSource' true~}}
 {{#if enable_break_input_source}}
   /* {{helper_tim_convert_break_input _foreignKey}} Break{{../_foreignKey}} Input Source Configuration */
 {{#if polarity}}
@@ -713,7 +676,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   }
 
 {{/if}}
-  {{assign 'found_EnableInputSource' true~}}
   if (HAL_TIM_BREAK_EnableInputSource(&h{{@root.current_resource}}, HAL_TIM_BREAK_INPUT_{{../_foreignKey}}, HAL_TIM_BRK{{@root.break_number}}_{{@root.current_resource}}_{{helper_tim_convert_break_input _foreignKey}}) != HAL_OK)
   {
     return NULL;
@@ -722,7 +684,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!enable_break_input_source~}}
 {{/each}}{{!break_input_sources_configuration~}}
 {{#if enable_break_input}}
-  {{assign 'found_EnableBreakInput' true~}}
   if (HAL_TIM_BREAK_EnableInput(&h{{@root.current_resource}}, HAL_TIM_BREAK_INPUT_{{_foreignKey}}) != HAL_OK)
   {
     return NULL;
@@ -737,7 +698,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#if use_deadtime}}
   /* Deadtime Configuration */
 {{#if deadtime_preload}}
-  {{assign 'found_EnableDeadtimePreload' true~}}
   if (HAL_TIM_EnableDeadtimePreload(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
@@ -745,20 +705,16 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}
 {{#if asymmetrical_deadtime}}
-  {{assign 'found_SetDeadtime' true~}}
   if (HAL_TIM_SetDeadtime(&h{{@root.current_resource}}, {{deadtime_rising}}, {{deadtime_falling}}) != HAL_OK)
   {
     return NULL;
   }
-  {{assign 'found_EnableAsymmetricalDeadtime' true~}}
-
   if (HAL_TIM_EnableAsymmetricalDeadtime(&h{{@root.current_resource}}) != HAL_OK)
   {
     return NULL;
   }
 
 {{else}}
-  {{assign 'found_SetDeadtime' true~}}
   if (HAL_TIM_SetDeadtime(&h{{@root.current_resource}}, {{deadtime_rising}}, {{deadtime_rising}}) != HAL_OK)
   {
     return NULL;
@@ -777,7 +733,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
   dmaburst.source = HAL_TIM_DMABURST_{{burst_source}};
 {{/if}}
   dmaburst.length = HAL_TIM_DMABURST_{{burst_length}};
-  {{assign 'found_SetDmaBurst' true~}}
   if (HAL_TIM_SetConfigDMABurst(&h{{@root.current_resource}}, &dmaburst) != HAL_OK)
   {
     return NULL;
@@ -785,8 +740,7 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 
 {{/if}}
 {{/with}}{{!dma_burst_configuration~}}
-{{#if (helper_tim_check_if_at_least_one_cc_dma_channel ../system/dma)}}
-  {{assign 'found_SetCaptureCompareDMAReqSource' true~}}
+{{#if (helper_tim_check_if_at_least_one_cc_dma_channel ../system.dma)}}
   /* Capture/Compare DMA request selection */
   if (HAL_TIM_SetCaptureCompareDMAReqSource(&h{{@root.current_resource}}, HAL_TIM_CC_DMAREQ_{{ccdma_request_selection}}) != HAL_OK)
   {
@@ -796,7 +750,6 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!helper_tim_check_if_at_least_one_cc_dma_channel~}}
 {{#if lock_level}}
 {{#unless (eq lock_level 'OFF')}}
-  {{assign 'found_SetLockLevel' true~}}
   if (HAL_TIM_SetLockLevel(&h{{@root.current_resource}}, HAL_TIM_LOCK_{{lock_level}}) != HAL_OK)
   {
     return NULL;
@@ -806,7 +759,7 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}{{!lock_level~}}
 {{/with}}{{!additional~}}
 {{#with system}}
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with nvic}}
 {{#if enable_interruption_global}}
   /* Enable the Timer global interrupt */
@@ -842,9 +795,8 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{#with dma}}
 {{#if enable_dma_upd}}
   /* Timer Update DMA Request Configuration */
-{{> DMA_HAL fct='init' needs=dma_config_upd.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_upd.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   /* Link Update DMA request handle to the TIM handle */
-  {{assign 'found_dma_req_upd' true~}}
   if (HAL_TIM_SetDMA(&h{{@root.current_resource}}, HAL_TIM_DMA_ID_UPD, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
@@ -853,9 +805,8 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{#if enable_dma_cc1}}
   /* Timer Capture/Compare 1 DMA Request Configuration */
-{{> DMA_HAL fct='init' needs=dma_config_cc1.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_cc1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   /* Link Capture/Compare 1 DMA request handle to the TIM handle */
-  {{assign 'found_dma_req_cc1' true~}}
   if (HAL_TIM_SetDMA(&h{{@root.current_resource}}, HAL_TIM_DMA_ID_CC1, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
@@ -864,9 +815,8 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{#if enable_dma_cc2}}
   /* Timer Capture/Compare 2 DMA Request Configuration */
-{{> DMA_HAL fct='init' needs=dma_config_cc2.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_cc2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   /* Link Capture/Compare 2 DMA request handle to the TIM handle */
-  {{assign 'found_dma_req_cc2' true~}}
   if (HAL_TIM_SetDMA(&h{{@root.current_resource}}, HAL_TIM_DMA_ID_CC2, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
@@ -875,9 +825,8 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{#if enable_dma_cc3}}
   /* Timer Capture/Compare 3 DMA Request Configuration */
-{{> DMA_HAL fct='init' needs=dma_config_cc3.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_cc3.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   /* Link Capture/Compare 3 DMA request handle to the TIM handle */
-  {{assign 'found_dma_req_cc3' true~}}
   if (HAL_TIM_SetDMA(&h{{@root.current_resource}}, HAL_TIM_DMA_ID_CC3, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
@@ -886,9 +835,8 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{#if enable_dma_cc4}}
   /* Timer Capture/Compare 4 DMA Request Configuration */
-{{> DMA_HAL fct='init' needs=dma_config_cc4.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_cc4.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   /* Link Capture/Compare 4 DMA request handle to the TIM handle */
-  {{assign 'found_dma_req_cc4' true~}}
   if (HAL_TIM_SetDMA(&h{{@root.current_resource}}, HAL_TIM_DMA_ID_CC4, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
@@ -897,9 +845,8 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{#if enable_dma_trgi}}
   /* Timer Trigger DMA Request Configuration */
-{{> DMA_HAL fct='init' needs=dma_config_trgi.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_trgi.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   /* Link Trigger DMA request handle to the TIM handle */
-  {{assign 'found_dma_req_trg' true~}}
   if (HAL_TIM_SetDMA(&h{{@root.current_resource}}, HAL_TIM_DMA_ID_TRGI, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
@@ -908,9 +855,8 @@ hal_tim_handle_t *{{@root.fct_name}}_init(void)
 {{/if}}
 {{#if enable_dma_com}}
   /* Timer Commutation DMA Request Configuration */
-{{> DMA_HAL fct='init' needs=dma_config_com.needs}}
+{{> DMA_HAL fct='init' needs=dma_config_com.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   /* Link Commutation DMA request handle to the TIM handle */
-  {{assign 'found_dma_req_com' true~}}
   if (HAL_TIM_SetDMA(&h{{@root.current_resource}}, HAL_TIM_DMA_ID_COM, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
     return NULL;
@@ -1201,6 +1147,25 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 
   /* Channel {{helper_tim_convert_channel ../_foreignKey}} Configuration */
 {{#with icx_channel_configuration}}
+{{assign 'ic_clock_source' (helper_tim_input_channel_clock_source ../../_foreignKey ../../../basic.time_base.clock_source_configuration.trigger_input)~}}
+{{#if (eq @root.ic_clock_source "PF")}}
+{{assign 'input_polarity' ../../../basic.time_base.clock_source_configuration.clock_polarity~}}
+{{assign 'input_filter' ../../../basic.time_base.clock_source_configuration.clock_filter~}}
+{{else if (eq @root.ic_clock_source "F")}}
+{{assign 'input_polarity' polarity~}}
+{{assign 'input_filter' ../../../basic.time_base.clock_source_configuration.clock_filter~}}
+{{else}}
+{{#if use_channel}}
+{{assign 'input_polarity' polarity~}}
+{{assign 'input_filter' filter_ic~}}
+{{else if (and (not use_channel) (eq ../capture_unit_configuration.source 'INDIRECT'))}}
+{{assign 'input_polarity' polarity~}}
+{{assign 'input_filter' 'FDIV1'~}}
+{{else}}{{!(and (not use_channel) (eq ../capture_unit_configuration.source 'TRC'))~}}
+{{assign 'input_polarity' 'RISING'~}}
+{{assign 'input_filter' 'FDIV1'~}}
+{{/if}}
+{{/if}}
 {{#if use_channel}}
 {{#if input_selection.source}}
   {{helper_common_gen_ll_code 'LL_TIM_IC_SetSource' (concat 'LL_TIM_' @root.current_resource '_' (helper_tim_convert_input_src ../../_foreignKey input_selection.source))}}
@@ -1209,17 +1174,6 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
   {{helper_common_gen_ll_code 'LL_TIM_IC_EnableHSE32'}}
 {{/if}}{{!helper_tim_input_source_is_hse_div32~}}
 {{/if}}{{!input_selection.source~}}
-{{assign 'ic_clock_source' (helper_tim_input_channel_clock_source ../../_foreignKey ../../../basic/clock_source_configuration.trigger_input)~}}
-{{#if (eq @root.ic_clock_source "PF")}}
-{{assign 'input_polarity' ../../../basic/clock_source_configuration.clock_polarity~}}
-{{assign 'input_filter' ../../../basic/clock_source_configuration.clock_filter~}}
-{{else if (eq @root.ic_clock_source "F")}}
-{{assign 'input_polarity' polarity~}}
-{{assign 'input_filter' ../../../basic/clock_source_configuration.clock_filter~}}
-{{else}}
-{{assign 'input_polarity' polarity~}}
-{{assign 'input_filter' filter_ic~}}
-{{/if}}
 {{/if}}{{!use_channel~}}
 {{/with}}{{!icx_channel_configuration~}}
 {{#with capture_unit_configuration}}
@@ -1231,15 +1185,29 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{#with update_event}}
 
 
+  /* Disable update interrupt with update generation (UG)
+     by changing update request source (URS) to avoid update flag (UIF) */
+  LL_TIM_SetUpdateSource({{@root.current_resource}}, LL_TIM_UPDATESOURCE_COUNTER);
+  /* Generate an update event to reload the prescaler
+     and the repetition counter (if applicable) values immediately */
+  LL_TIM_GenerateEvent_UPDATE({{@root.current_resource}});
+
   /* Update Event Management */
 {{#if update_event_generation}}
-  {{helper_common_gen_ll_code 'LL_TIM_SetUpdateSource' (concat 'LL_TIM_UPDATESOURCE_' update_event_source)}}
+{{#if (eq update_event_source 'REGULAR')}}
+  LL_TIM_SetUpdateSource({{@root.current_resource}}, LL_TIM_UPDATESOURCE_REGULAR);
+{{else}}
+{{!Already at LL_TIM_UPDATESOURCE_COUNTER (cf. above for preload)~}}
+{{/if}}
   {{helper_common_gen_ll_code 'LL_TIM_EnableUpdateEvent'}}
 {{#if update_flag_remap}}
   {{helper_common_gen_ll_code 'LL_TIM_EnableUIFRemap'}}
 {{/if}}{{!update_flag_remap~}}
 {{else}}
   {{helper_common_gen_ll_code 'LL_TIM_DisableUpdateEvent'}}
+
+  /* Put back the default update request source */
+  LL_TIM_SetUpdateSource({{@root.current_resource}}, LL_TIM_UPDATESOURCE_REGULAR);
 {{/if}}{{!update_event_generation~}}
 {{/with}}{{!update_event~}}
 {{#with external_trigger_configuration}}
@@ -1288,7 +1256,7 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{/with}}{{!master_mode~}}
 {{/with}}{{!synchronization~}}
 {{#with encoder_interface}}
-{{#if (eq ../../basic/clock_source_configuration/clock_source 'ENCODER_MODE')}}
+{{#if (and (eq ../../basic.time_base.clock_source_configuration.clock_source 'ENCODER_MODE') (or slave_mode_preload encoder_index))}}
 
 
   /* Encoder Interface Configuration */
@@ -1296,10 +1264,10 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{#if slave_mode_preload}}
   {{helper_common_gen_ll_code 'LL_TIM_SetSMSPreloadSource' (concat 'LL_TIM_SLAVE_MODE_PRELOAD_' slave_mode_preload_source)}}
   {{helper_common_gen_ll_code 'LL_TIM_EnableSMSPreload'}}
+
 {{/if}}{{!encoder_interface~}}
 {{#if encoder_index}}
 {{#with encoder_index_configuration}}
-
   /* Encoder Index Configuration */
 {{#if index_blanking}}
 {{assign 'index_config' (concat 'LL_TIM_INDEX_' index_direction ' | LL_TIM_INDEX_BLANK_' index_blanking ' | LL_TIM_INDEX_' counter_reset_trigger ' | LL_TIM_INDEX_POSITION_'index_positioning)~}}
@@ -1307,7 +1275,7 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{assign 'index_config' (concat 'LL_TIM_INDEX_' index_direction ' | LL_TIM_INDEX_' counter_reset_trigger ' | LL_TIM_INDEX_POSITION_'index_positioning)~}}
 {{/if}}
   {{helper_common_gen_ll_code 'LL_TIM_ConfigEncoderIndex' @root.index_config}}
-{{/with}}{{!encoder_index_configuration}}
+{{/with}}
   {{helper_common_gen_ll_code 'LL_TIM_EnableEncoderIndex'}}
 {{/if}}{{!encoder_index~}}
 {{/with}}{{!encoder_interface~}}
@@ -1353,19 +1321,19 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{/if}}{{!pulse_width~}}
 {{/with}}{{!pulse_generator_configuration~}}
 {{#with ocref_clear}}
-{{#if use_ocref_clear}}
+{{#if (and use_ocref_clear ocref_clear_source)}}
 
 
   /* OCRef Clear Source Configuration */
 {{#if ocref_clear_source_etr}}
-  {{~assign 'ocref_clear_input_source' (concat 'LL_TIM_' @root.current_resource '_OCREF_CLR_INT_ETR')~}}
+  {{~assign 'ocref_clr_src' (concat 'LL_TIM_' @root.current_resource '_OCREF_CLR_INT_ETR')~}}
 {{else}}
   {{#if ocref_clear_source}}
-    {{~assign 'ocref_clear_input_source' (concat 'LL_TIM_' @root.current_resource '_OCREF_CLR_INT_' (uppercase ocref_clear_source.source))~}}
+    {{~assign 'ocref_clr_src' (concat 'LL_TIM_' @root.current_resource '_OCREF_CLR_INT_' (uppercase ocref_clear_source.source))~}}
   {{/if}}
 {{/if}}
-  {{helper_common_gen_ll_code 'LL_TIM_SetOCRefClearInputSource' @root.ocref_clear_input_source}}
-{{/if}}{{!use_ocref_clear~}}
+  {{helper_common_gen_ll_code 'LL_TIM_SetOCRefClearInputSource' @root.ocref_clr_src}}
+{{/if}}{{!use_ocref_clear and ocref_clear_source~}}
 {{/with}}{{!ocref_clear~}}
 {{#with break_configuration}}
 {{#if use_break_function}}
@@ -1385,7 +1353,7 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{else}}
   {{~assign 'idle_mode' 'DISABLE'}}
 {{/if}}
-  {{helper_common_gen_ll_code 'LL_TIM_SetOffStates' (concat 'LL_TIM_OSSI_' @root.run_mode) (concat 'LL_TIM_OSSR_' @root.idle_mode)}}
+  {{helper_common_gen_ll_code 'LL_TIM_SetOffStates' (concat 'LL_TIM_OSSI_' @root.idle_mode) (concat 'LL_TIM_OSSR_' @root.run_mode)}}
 {{#each breaks}}
 {{#if use_break_line}}
 {{#if (eq _foreignKey 1)}}
@@ -1483,7 +1451,7 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{/if}}{{!burst_source~}}
 {{/if}}{{!use_dma_burst~}}
 {{/with}}{{!dma_burst_configuration~}}
-{{#if (helper_tim_check_if_at_least_one_cc_dma_channel ../system/dma)}}
+{{#if (helper_tim_check_if_at_least_one_cc_dma_channel ../system.dma)}}
 
 
   /* Capture/Compare DMA request selection */
@@ -1501,7 +1469,7 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{#with system}}
 
 
-{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0'}}
+{{> GPIO_LL fct='init_resource' resource=@root.current_resource return_if_failed='0' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 {{#with nvic}}
 {{#if enable_interruption_global}}
 
@@ -1536,25 +1504,25 @@ TIM_TypeDef *{{@root.fct_name}}_init(void)
 {{/with}}{{!nvic~}}
 {{#with dma}}
 {{#if enable_dma_upd}}
-{{> DMA_LL fct='init' needs=dma_config_upd.needs}}
+{{> DMA_LL fct='init' needs=dma_config_upd.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{!enable_dma_upd~}}
 {{#if enable_dma_cc1}}
-{{> DMA_LL fct='init' needs=dma_config_cc1.needs}}
+{{> DMA_LL fct='init' needs=dma_config_cc1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{!enable_dma_cc1~}}
 {{#if enable_dma_cc2}}
-{{> DMA_LL fct='init' needs=dma_config_cc2.needs}}
+{{> DMA_LL fct='init' needs=dma_config_cc2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{!enable_dma_cc2~}}
 {{#if enable_dma_cc3}}
-{{> DMA_LL fct='init' needs=dma_config_cc3.needs}}
+{{> DMA_LL fct='init' needs=dma_config_cc3.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{!enable_dma_cc3~}}
 {{#if enable_dma_cc4}}
-{{> DMA_LL fct='init' needs=dma_config_cc4.needs}}
+{{> DMA_LL fct='init' needs=dma_config_cc4.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{!enable_dma_cc4~}}
 {{#if enable_dma_trgi}}
-{{> DMA_LL fct='init' needs=dma_config_trgi.needs}}
+{{> DMA_LL fct='init' needs=dma_config_trgi.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{!enable_dma_trgi~}}
 {{#if enable_dma_com}}
-{{> DMA_LL fct='init' needs=dma_config_com.needs}}
+{{> DMA_LL fct='init' needs=dma_config_com.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
 {{/if}}{{!enable_dma_com~}}
 {{/with}}{{!dma~}}
 {{/with}}{{!system}}
@@ -1624,35 +1592,75 @@ void {{@root.fct_name}}_deinit(void)
 
 {{> DMA_LL fct='get_dma_lli_reg' resource=@root.dma_resource strategy=@root.strategy type='implementation'}}
 {{/if}}{{!HAL}}
-{{#with security_privilege}}
+{{#with system}}
+{{#if (eq @root.current_layer 'HAL')}}
+{{> GPIO_HAL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 
-  {{~assign 'getCurrentEngine' (@root.SwComposerAPI.getCurrentEngine)~}}
-  {{#if (eq @root.getCurrentEngine.secure 'Non-secure')}}
-system_status_t {{@root.fct_name}}_config_privilege(void)
-  {{else}}
-system_status_t {{@root.fct_name}}_config_security_privilege(void)
-  {{/if}}
-{
-  /*
-    Full access security path:
-    - Enable clock for RIF/RCC peripherals
-    - Configure the security/privilege items for TIM peripheral
-    - other TIM systems security/privilege configuration if any (DMA/GPIO/EXTI)
-    */
-{{#> RIF fct='rif_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/RIF}}
-{{#> GTZC fct='gtzc_config_security' layer=@root.current_layer resource=@root.current_resource}}{{/GTZC}}
+{{#with dma}}
+{{#if enable_dma_upd}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_upd.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 
-  {{#if (eq @root.current_layer 'HAL')~}}
-{{#> DMA_HAL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_HAL}}
-{{#> GPIO_HAL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_HAL}}
-  {{else}}
-{{#> DMA_LL fct='dma_config_security' resource=@root.current_resource}}{{/DMA_LL}}
-{{#> GPIO_LL fct='gpio_config_security' resource=@root.current_resource}}{{/GPIO_LL}}
-  {{/if}}
-  return SYSTEM_OK;
-}
+{{/if}}
+{{#if enable_dma_cc1}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_cc1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
 
-{{/with}}{{!security_privilege}}
+{{/if}}
+{{#if enable_dma_cc2}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_cc2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_cc3}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_cc3.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_cc4}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_cc4.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_trgi}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_trgi.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_com}}
+{{> DMA_HAL fct='init_independently' needs=dma_config_com.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{/with}}{{! dma ~}}
+{{else}}
+{{> GPIO_LL fct='init_resource_independently' resource=@root.current_resource init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{#with dma}}
+{{#if enable_dma_upd}}
+{{> DMA_LL fct='init_independently' needs=dma_config_upd.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_cc1}}
+{{> DMA_LL fct='init_independently' needs=dma_config_cc1.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_cc2}}
+{{> DMA_LL fct='init_independently' needs=dma_config_cc2.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_cc3}}
+{{> DMA_LL fct='init_independently' needs=dma_config_cc3.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_cc4}}
+{{> DMA_LL fct='init_independently' needs=dma_config_cc4.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_trgi}}
+{{> DMA_LL fct='init_independently' needs=dma_config_trgi.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{#if enable_dma_com}}
+{{> DMA_LL fct='init_independently' needs=dma_config_com.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='implementation'}}
+
+{{/if}}
+{{/with}}{{! dma ~}}
+{{/if}}
+{{/with}}{{! system}}
 {{/with}}{{!@root.tim_cxt}}
 {{/each}}{{!@root.instances}}
 {{> CORTEX fct='generate_irqhandler' type='implementation' component='TIM'}}

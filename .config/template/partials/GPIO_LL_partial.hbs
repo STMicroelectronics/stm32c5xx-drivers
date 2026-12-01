@@ -13,11 +13,20 @@
 {{#if (eq fct 'init_resource')}}
   {{! ~}}
   {{! Generate the GPIO init code in pppi_init function~}}
-  {{! > GPIO_LL fct='init_resource' resource='USART1'~}}
+  {{! selectors is an optional comma-separated string; undefined or 'all_pins' configures every allocated GPIO pin~}}
+  {{! > GPIO_LL fct='init_resource' resource='USART1' selectors='rx,tx' return_if_failed='0' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
   {{! ~}}
-  {{assign 'resource' resource~}}
-  {{assign 'gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI resource)~}}
-  {{!log "GPIO_LL_partial(init) gpio_configs:" @root.gpio_configs~}}
+{{~assign 'resource' resource~}}
+{{~assign 'return_if_failed' return_if_failed~}}
+{{#if (eq @root.return_if_failed undefined)}}
+  {{~assign 'return_if_failed' 'NULL'~}}
+{{/if}}
+{{~assign 'init_model' init_model~}}
+{{#if (eq @root.init_model undefined)}}
+  {{~assign 'init_model' 0~}}
+{{/if}}
+{{#if (eq @root.init_model 0)}}
+  {{~assign 'gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI resource selectors)~}}
   {{#if (gt (length @root.gpio_configs.list_config_pins) 0)}}
   /* ### {{@root.resource}} GPIO Configuration ########################### */
   {{assign 'found_signal' true~}}
@@ -61,7 +70,7 @@
 
       {{#each pin}}
         {{#if @root.labels_found}}
-       {{helper_gpio_add_pad_right (concat "P" ../port this) 4}}    ------>   {{lookup ../signalName @index}}   ------>  {{#if (lookup ../aliases.master_label @index)}}{{uppercase (lookup ../aliases.master_label @index)}}{{#each (lookup ../aliases.other_labels @index)}}, {{uppercase this}}{{/each}}{{/if}}
+       {{helper_gpio_add_pad_right (concat "P" ../port this) 4}}    ------>   {{lookup ../signalName @index}}   ------>  {{uppercase (lookup ../aliases.master_label @index)}}{{#each (lookup ../aliases.other_labels @index)}}, {{this}}{{/each}}
         {{else}}
        {{helper_gpio_add_pad_right (concat "P" ../port this) 4}}    ------>   {{lookup ../signalName @index}}
         {{/if}}
@@ -217,6 +226,44 @@
   {{else}}
   /* No GPIO configuration required for {{@root.resource}} */
   {{/if}}
+{{else if (eq @root.init_model 2)}}
+{{~assign 'fct_name' fct_name}}
+  /* Configure the GPIO pins associated with {{@root.resource}} */
+  if ({{lowercase @root.fct_name}}_gpio_init() != SYSTEM_OK)
+  {
+    return {{@root.return_if_failed}};
+  }
+{{/if}}
+{{else if (eq fct 'init_resource_independently')}}
+  {{! }}
+  {{! Generate the GPIO init code in independent function ~}}
+  {{! }}
+  {{! > GPIO_LL fct='init_resource_independently' resource='USART1' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype/implementation'~}}
+  {{! ~}}
+{{~assign 'resource' resource~}}
+{{~assign 'init_model' init_model~}}
+{{#if (eq @root.init_model undefined)}}
+  {{~assign 'init_model' 0~}}
+{{/if}}
+{{~assign 'fct_name' fct_name~}}
+{{~assign 'type' type~}}
+{{#if (or (eq @root.init_model 1) (eq @root.init_model 2))}}
+{{#if (eq @root.type 'prototype')}}
+/**
+  * @brief {{@root.fct_name}} gpio init function.
+  * This function configures the GPIO pins associated with {{@root.resource}}.
+  * @retval SYSTEM_OK if configured successfully, SYSTEM_PERIPHERAL_ERROR if an error occurred during GPIO configuration
+  */
+system_status_t {{lowercase @root.fct_name}}_gpio_init(void);
+{{else}}
+system_status_t {{lowercase @root.fct_name}}_gpio_init(void)
+{
+{{> GPIO_LL fct='init_resource' resource=@root.resource return_if_failed='SYSTEM_PERIPHERAL_ERROR' init_model=0}}
+
+  return SYSTEM_OK;
+}
+{{/if}}
+{{/if}}
 {{else if (eq fct 'deinit_resource')}}
   {{! ~}}
   {{! Generate the GPIO deinit code in pppi_deinit function~}}
@@ -225,7 +272,7 @@
   {{! ~}}
   {{!log "GPIO_LL_partial deinit: gpio_configs"~}}
   {{assign 'resource' resource~}}
-  {{assign 'gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI resource)~}}
+  {{assign 'gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI resource 'all_pins')~}}
   {{#if (gt (length @root.gpio_configs.list_config_pins) 0)}}
   {{#each @root.gpio_configs.list_config_pins}}
   /* ### GPIO deinitialization of {{@root.resource}}: {{signalName}} ########################### */
@@ -269,7 +316,7 @@
     {{/each}}
 
   /* Reset the IO output state */
-  LL_GPIO_WriteOutputPin({{#if (lookup aliases.master_label 0)}}{{lookup aliases.master_label 0}}_PORT{{else}}GPIO{{port}}{{/if}}, {{@root.gpio_pins}}, LL_GPIO_PIN_RESET);
+  LL_GPIO_WriteOutputPin({{#if (and (eq (length pin) 1) (lookup aliases.master_label 0))}}{{lookup aliases.master_label 0}}_PORT{{else}}GPIO{{port}}{{/if}}, {{@root.gpio_pins}}, LL_GPIO_PIN_RESET);
 
     {{#each exti_cfg}}
         {{#if exti_enabled}}

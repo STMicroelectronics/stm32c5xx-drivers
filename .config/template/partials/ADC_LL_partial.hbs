@@ -36,25 +36,93 @@
                                  ({{@root.adc_common_path_int_ch_combined}}));
   {{/unless}}
 
+{{#with basic.multimode}}
+{{#unless (eq mode "INDEPENDENT")}}
+{{#if @root.adc_mm_other_instance}}
+{{#if (eq instance_role "MASTER")}}
+  /* Multimode:
+     This ADC instance is selected as master instance.
+     Configuration applied to this ADC instance and linked ADC slave instance:
+     {{@root.adc_mm_other_instance}}
+     Some parameters are imposed by ADC master (sequencer regular and-or injected), some others remain instance wise.
+  */
+  /* Initialize other ADC */
+  mx_{{lowercase @root.adc_mm_other_instance}}_init();
+
+  LL_ADC_SetMultimode(ADC_COMMON_INSTANCE({{@root.current_resource}}), LL_ADC_MULTI_{{mode}});
+{{#if (eq reg_data_format "EACH_ADC")}}
+  LL_ADC_SetMultiDMATransfer(ADC_COMMON_INSTANCE({{@root.current_resource}}), LL_ADC_MULTI_REG_DMA_EACH_ADC);
+{{else if (eq reg_data_format "PACK_32_BITS")}}
+  LL_ADC_SetMultiDMATransfer(ADC_COMMON_INSTANCE({{@root.current_resource}}), LL_ADC_MULTI_REG_DMA_RES_32_16B);
+{{else}}
+  LL_ADC_SetMultiDMATransfer(ADC_COMMON_INSTANCE({{@root.current_resource}}), LL_ADC_MULTI_REG_DMA_RES_8B);
+{{/if}}
+{{#if (or (eq mode "DUAL_REG_INTERL") (eq mode "DUAL_REG_INT_INJ_SIM"))}}
+{{#if (eq interl_delay '1')}}
+  LL_ADC_SetMultiTwoSamplingDelay(ADC_COMMON_INSTANCE({{@root.current_resource}}), LL_ADC_MULTI_TWOSMP_DELAY_{{interl_delay}}CYCLE);
+{{else}}
+  LL_ADC_SetMultiTwoSamplingDelay(ADC_COMMON_INSTANCE({{@root.current_resource}}), LL_ADC_MULTI_TWOSMP_DELAY_{{interl_delay}}CYCLES);
+{{/if}}
+{{/if}}
+{{else}}{{!instance_role}}
+  /* Multimode:
+     This ADC instance is selected as slave instance.
+     Configuration performed by ADC master instance:
+     {{@root.adc_mm_other_instance}}
+     Some parameters are imposed by ADC master (sequencer regular and-or injected), some others remain instance wise.
+  */
+{{/if}}{{!instance_role}}
+{{/if}}{{!@root.adc_mm_other_instance}}
+{{/unless}}{{!mode "INDEPENDENT"}}
+{{/with}}{{!basic.multimode}}
+
   /* ==================== ADC instance ==================== */
 {{#with basic}}
   {{helper_common_gen_ll_code 'LL_ADC_SetResolution' (concat 'LL_ADC_RESOLUTION_' resolution 'B')}}
   {{helper_common_gen_ll_code 'LL_ADC_SetSamplingMode' (concat 'LL_ADC_SAMPLING_MODE_' sampling_mode )}}
+
+{{assign 'adc_hw_description' (@root.peripheralsResourceManagerAPI.getHardwareIpDescription @root.current_resource)~}}
+{{assign 'adc_gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI @root.current_resource 'all_pins')~}}
+{{assign 'adc_channel_pin_remap_flags' (helper_adc_get_channel_pin_remap_flags channels @root.adc_gpio_configs @root.current_resource 'LL' @root.regular_sequencer @root.injected_sequencer)~}}
+{{#unless (or (eq @root.adc_channel_pin_remap_flags '') (gt 4 @root.adc_hw_description.features.opbits_gen))}}
+  LL_ADC_SetChannelPinRemap({{@root.current_resource}}, {{@root.adc_channel_pin_remap_flags}});
+{{/unless}}
 {{/with}}
 
 {{#with basic.group_panel}}
 {{#if (eq reg_config_t.grp_reg_sel true)}}
   /* ==================== Group Regular ==================== */
-{{#with reg_config_t}}
+{{#if (eq @root.multimode_slave_regular true)}}
+  /* Note: ADC multimode slave with group regular: parameters mirrored to ADC master configuration */
+{{/if~}}{{!multimode_slave_regular}}
+{{~#with reg_config_t}}
   {{helper_common_gen_ll_code 'LL_ADC_REG_SetContinuousMode' (concat 'LL_ADC_REG_CONV_' continuous)}}
 {{#if (eq trigger_src true)}}
   {{helper_common_gen_ll_code 'LL_ADC_REG_SetTriggerSource' 'LL_ADC_REG_TRIG_SOFTWARE'}}
 {{else}}
+{{#if (helper_adc_is_multiadc_trigger_from_other multiadc_trigger_simult)}}
+  LL_ADC_REG_SetMultiADCTriggerSimult({{@root.current_resource}}, LL_ADC_REG_TRIG_SIMULT_{{multiadc_trigger_simult}});
+  LL_ADC_REG_SetTriggerEdge({{@root.current_resource}}, LL_ADC_REG_TRIG_RISING);
+{{~else}}
+{{#if (eq @root.multimode_slave_regular true)}}
+  {{helper_common_gen_ll_code 'LL_ADC_REG_SetTriggerSource' (concat 'LL_ADC_REG_TRIG_' (helper_adc_transform_trigger_name trigger_src_query_other_inst))}}
+{{~else}}
   {{helper_common_gen_ll_code 'LL_ADC_REG_SetTriggerSource' (concat 'LL_ADC_REG_TRIG_' (helper_adc_transform_trigger_name trigger_src_query.source))}}
+{{~/if}}{{!multimode_slave_regular}}
   LL_ADC_REG_SetTriggerEdge({{@root.current_resource}}, LL_ADC_REG_TRIG_{{trigger_edge}});
-{{/if}}{{! trigger_src true}}
-  {{helper_common_gen_ll_code 'LL_ADC_REG_SetSequencerDiscont' (concat 'LL_ADC_REG_SEQ_DISCONT_' sequencer_discontinuous)}}
+{{#if (eq multiadc_trigger_simult "MASTER")}}
+  LL_ADC_REG_SetMultiADCTriggerSimult({{@root.current_resource}}, LL_ADC_REG_TRIG_SIMULT_{{@root.current_resource}});
+{{/if}}
+{{~/if}}{{!multiadc_trigger_simult}}
+{{/if}}{{!trigger_src true}}
   {{helper_common_gen_ll_code 'LL_ADC_REG_SetOverrun' (concat 'LL_ADC_REG_OVR_DATA_' overrun)}}
+  {{helper_common_gen_ll_code 'LL_ADC_REG_SetSequencerDiscont' (concat 'LL_ADC_REG_SEQ_DISCONT_' sequencer_discontinuous)}}
+{{#if (eq data_transfer "NONE")}}
+  {{helper_common_gen_ll_code 'LL_ADC_REG_SetDataTransferMode' 'LL_ADC_REG_TRANSFER_DR'}}
+{{/if}}
+{{#if (eq data_transfer "MULTI_DR")}}
+  {{helper_common_gen_ll_code 'LL_ADC_REG_SetDataTransferMode' (concat 'LL_ADC_REG_TRANSFER_' data_transfer)}}
+{{/if}}
 {{#if (eq (helper_adc_is_sequencer_not_empty @root.regular_sequencer) 1)}}
 {{#if (eq (helper_adc_get_sequencer_length @root.regular_sequencer) 1)}}
   {{helper_common_gen_ll_code 'LL_ADC_REG_SetSequencerLength' 'LL_ADC_REG_SEQ_SCAN_DISABLE'}}
@@ -89,15 +157,30 @@
 {{/if}}{{! grp_reg_sel true~}}
 {{#if (eq inj_config_t.grp_inj_sel true)}}
   /* ==================== Group Injected ==================== */
-{{#with inj_config_t}}
+{{#if (eq @root.multimode_slave_injected true)}}
+  /* Note: ADC multimode slave with group injected: parameters mirrored to ADC master configuration */
+{{/if~}}{{!multimode_slave_injected}}
+{{~#with inj_config_t}}
 {{#if (eq trigger_src "SOFTWARE")}}
   {{helper_common_gen_ll_code 'LL_ADC_INJ_SetTriggerSource' 'LL_ADC_INJ_TRIG_SOFTWARE'}}
 {{else if (eq trigger_src "TRIG_FROM_GRP_REG")}}
   LL_ADC_INJ_SetTrigAuto({{@root.current_resource}}, LL_ADC_INJ_TRIG_FROM_REGULAR);
 {{else}}
   {{helper_common_gen_ll_code 'LL_ADC_INJ_SetTrigAuto' 'LL_ADC_INJ_TRIG_INDEPENDENT'}}
+{{#if (helper_adc_is_multiadc_trigger_from_other multiadc_trigger_simult)}}
+  LL_ADC_INJ_SetMultiADCTriggerSimult({{@root.current_resource}}, LL_ADC_INJ_TRIG_SIMULT_{{multiadc_trigger_simult}});
+  LL_ADC_INJ_SetTriggerEdge({{@root.current_resource}}, LL_ADC_INJ_TRIG_RISING);
+{{~else}}
+{{#if (eq @root.multimode_slave_injected true)}}
+  {{helper_common_gen_ll_code 'LL_ADC_INJ_SetTriggerSource' (concat 'LL_ADC_INJ_TRIG_' (helper_adc_transform_trigger_name trigger_src_query_other_inst))}}
+{{~else}}
   {{helper_common_gen_ll_code 'LL_ADC_INJ_SetTriggerSource' (concat 'LL_ADC_INJ_TRIG_' (helper_adc_transform_trigger_name trigger_src_query.source))}}
+{{~/if}}{{!multimode_slave_injected}}
   LL_ADC_INJ_SetTriggerEdge({{@root.current_resource}}, LL_ADC_INJ_TRIG_{{trigger_edge}});
+{{#if (eq multiadc_trigger_simult "MASTER")}}
+  LL_ADC_INJ_SetMultiADCTriggerSimult({{@root.current_resource}}, LL_ADC_INJ_TRIG_SIMULT_{{@root.current_resource}});
+{{/if}}
+{{~/if}}{{!multiadc_trigger_simult}}
 {{/if}}{{! trigger_src}}
   {{helper_common_gen_ll_code 'LL_ADC_INJ_SetSequencerDiscont' (concat 'LL_ADC_INJ_SEQ_DISCONT_' sequencer_discontinuous)}}
 {{#if (eq (helper_adc_is_sequencer_not_empty @root.injected_sequencer) 1)}}
@@ -148,11 +231,7 @@
 {{!==================== Low power ====================~}}
 {{#if (eq additional.lowpower_sel true)}}
 {{#with additional.low_power_config_t}}
-{{#if (eq lp_auto_wait true)}}
-  {{helper_common_gen_ll_code 'LL_ADC_SetLowPowerMode' 'LL_ADC_LP_AUTOWAIT'}}
-{{else}}
-  {{helper_common_gen_ll_code 'LL_ADC_SetLowPowerMode' 'LL_ADC_LP_MODE_NONE'}}
-{{/if}}{{!lowpower_sel~}}
+  {{helper_common_gen_ll_code 'LL_ADC_SetLPModeAutoWait' (concat 'LL_ADC_LP_AUTO_WAIT_' (helper_adc_boolean_to_enable_disable lp_auto_wait))}}
 {{/with}}
 {{/if~}}{{!(eq additional.lowpower_sel true)}}
 {{!==================== AWD  ====================~}}

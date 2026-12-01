@@ -33,7 +33,7 @@
     {{#if (helper_opamp_is_number config_input_connection.non_inverting_input)}}
                               | LL_OPAMP_INPUT_NONINVERT_IO{{config_input_connection.non_inverting_input}}
     {{else}}
-                              | LL_OPAMP_INPUT_NONINVERT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer}}
+                              | LL_OPAMP_INPUT_NONINVERT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer config_input_connection.non_inverting_input}}
     {{/if}}
                               | LL_OPAMP_INPUT_INVERT_INT_FOLLOWER
                               | LL_OPAMP_OUTPUT_CONNECT_{{config_output_connection.output}})
@@ -45,7 +45,7 @@
     {{#if (helper_opamp_is_number config_input_connection.non_inverting_input)}}
                               | LL_OPAMP_INPUT_NONINVERT_IO{{config_input_connection.non_inverting_input}}
     {{else}}
-                              | LL_OPAMP_INPUT_NONINVERT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer}}
+                              | LL_OPAMP_INPUT_NONINVERT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer config_input_connection.non_inverting_input}}
     {{/if}}
                               | LL_OPAMP_INPUT_INVERT_INT_PGA
                               | LL_OPAMP_OUTPUT_CONNECT_{{config_output_connection.output}})
@@ -60,7 +60,7 @@
     {{#if (helper_opamp_is_number config_input_connection.non_inverting_input)}}
                               | LL_OPAMP_INPUT_NONINVERT_IO{{config_input_connection.non_inverting_input}}
     {{else}}
-                              | LL_OPAMP_INPUT_NONINVERT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer}}
+                              | LL_OPAMP_INPUT_NONINVERT_{{helper_opamp_get_dac_input @root.current_resource @root.current_layer config_input_connection.non_inverting_input}}
     {{/if}}
                               | LL_OPAMP_INPUT_INVERT_IO{{config_input_connection.inverting_input}}
                               | LL_OPAMP_OUTPUT_CONNECT_{{config_output_connection.output}})
@@ -89,7 +89,7 @@
   {{#if (helper_opamp_is_number non_inverting_input)}}
   {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_IO' non_inverting_input)}}
   {{else}}
-  {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_' (helper_opamp_get_dac_input @root.current_resource @root.current_layer))}}
+  {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_' (helper_opamp_get_dac_input @root.current_resource @root.current_layer non_inverting_input))}}
   {{/if}}
 {{/with}}
 {{else if (eq @root.opamp_mode_sec "PGA")}}
@@ -102,7 +102,7 @@
   {{#if (helper_opamp_is_number non_inverting_input)}}
   {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_IO' non_inverting_input)}}
   {{else}}
-  {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_' (helper_opamp_get_dac_input @root.current_resource @root.current_layer))}}
+  {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_' (helper_opamp_get_dac_input @root.current_resource @root.current_layer non_inverting_input))}}
   {{/if}}
 {{/with}}
 {{else if (eq @root.opamp_mode_sec "STANDALONE")}}
@@ -115,7 +115,7 @@
   {{#if (helper_opamp_is_number non_inverting_input)}}
   {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_IO' non_inverting_input)}}
   {{else}}
-  {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_' (helper_opamp_get_dac_input @root.current_resource @root.current_layer))}}
+  {{helper_common_gen_ll_code 'LL_OPAMP_SetInputMuxNonInvertingSecondary' (concat 'LL_OPAMP_INPUT_NONINVERT_' (helper_opamp_get_dac_input @root.current_resource @root.current_layer non_inverting_input))}}
   {{/if}}
 {{/with}}
 {{/if}}

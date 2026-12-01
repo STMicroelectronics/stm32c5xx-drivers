@@ -1,8 +1,9 @@
 /**
   * @file Helpers functions used for DAC SW component
+  * @license
   * @attention
   *
-  * Copyright (c) 2025 STMicroelectronics.
+  * Copyright (c) 2026 STMicroelectronics.
   * All rights reserved.
   *
   * This software is licensed under terms that can be found in the LICENSE file
@@ -40,17 +41,15 @@ function helper_dac_get_param_in_channel_config(channels, channel_id, path) {
 }
 
 /**
- * Returns 160 if the frequency is higher or equal to 160MHz,
- * 80 if it is between 160MHz and 80MHz, and 0 otherwise.
+ * Returns the highest supported HFSEL step for the given frequency,
+ * then falls back to 80MHz mode, and finally to disabled mode.
  * @param {number} frequency - The frequency in Hz.
  * @returns {number} - The corresponding value based on the frequency.
  */
 function helper_dac_get_frequency_step(frequency) {
   const frequencyMHz = frequency / 1000000; // Convert Hz to MHz
   try {
-    if (frequencyMHz >= 160) {
-      return "ABOVE_160MHZ";
-    } else if (frequencyMHz >= 80) {
+    if (frequencyMHz >= 80) {
       return "ABOVE_80MHZ";
     } else {
       return "DISABLED";
@@ -100,6 +99,9 @@ function helper_dac_rename_trigger(trigger){
   try {
     if(result.startsWith("SW") || result === "") {
       result = "SOFTWARE";
+    } else if (/^LPTIM\d+_CH\d+$/.test(result)) {
+      const lptimChannel = result.match(/^LPTIM(\d+)_CH(\d+)$/);
+      result = "LPTIM" + lptimChannel[1] + "_OC" + lptimChannel[2];
     } else if (result.startsWith("TIM")) {
       if (result.includes("_TGO")) {
         result = result.replace("_TGO", "_TRGO");
@@ -261,6 +263,18 @@ function helper_dac_get_irq_handler(nvic_api, exti_api, resource, config) {
   return result;
 }
 
+function helper_dac_is_fastdac(resource, cpn) {
+  let result = false;
+  let resourceString = String(resource);
+  if (String(cpn).match(/^STM32C5[QPKJ]/)) {
+    if (resourceString === 'DAC2') {
+        result = true;
+      }
+  }
+  return result;
+}
+
+
 module.exports = {
   helper_dac_compute_cycle_time,
   helper_dac_format_sawtooth_reset_value,
@@ -268,5 +282,6 @@ module.exports = {
   helper_dac_get_frequency_step,
   helper_dac_rename_trigger,
   helper_dac_rename_ll_noise,
-  helper_dac_get_irq_handler
+  helper_dac_get_irq_handler,
+  helper_dac_is_fastdac
 };

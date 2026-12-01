@@ -112,7 +112,7 @@ hal_uart_handle_t *{{@root.fct_name}}_init(void)
 {{/if~}}
 {{/with}}
 
-{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL'~}}
+{{> GPIO_HAL fct='init_resource' resource=@root.current_resource return_if_failed='NULL' init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name~}}
 
 {{#with system}}
 {{#with nvic}}
@@ -125,7 +125,7 @@ hal_uart_handle_t *{{@root.fct_name}}_init(void)
 {{#with dma}}
 {{#if enable_dma_tx}}
   /* Configure the DMA TX */
-{{> DMA_HAL fct='init' layer=@root.current_layer needs=dma_config_tx.needs arg3=@root.system_cxt.Clock_activation.dma_clk_enable_model}}
+{{> DMA_HAL fct='init' layer=@root.current_layer needs=dma_config_tx.needs arg3=@root.system_cxt.Clock_activation.dma_clk_enable_model init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link the Transmit DMA handle to the UART handle */
   if (HAL_UART_SetTxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
@@ -135,7 +135,7 @@ hal_uart_handle_t *{{@root.fct_name}}_init(void)
 {{/if~}}
 {{#if enable_dma_rx}}
   /* Configure the DMA RX */
-{{> DMA_HAL fct='init' layer=@root.current_layer needs=dma_config_rx.needs arg3=@root.system_cxt.Clock_activation.dma_clk_enable_model}}
+{{> DMA_HAL fct='init' layer=@root.current_layer needs=dma_config_rx.needs arg3=@root.system_cxt.Clock_activation.dma_clk_enable_model init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name}}
   /* Link the Receive DMA handle to the UART handle */
   if (HAL_UART_SetRxDMA(&h{{@root.current_resource}}, &h{{@root.dma_channel_instance}}) != HAL_OK)
   {
@@ -152,7 +152,7 @@ void {{@root.fct_name}}_deinit(void)
 {
 {{#if system.nvic.enable_interruption}}
   /* Disable interrupt */
-{{> CORTEX fct='deinit' layer=@root.current_layer}}
+{{> CORTEX fct='deinit' layer=@root.current_layer needs=system.nvic.nvic_config.needs}}
 {{/if~}}
   (void)HAL_UART_DeInit(&h{{@root.current_resource}});
 

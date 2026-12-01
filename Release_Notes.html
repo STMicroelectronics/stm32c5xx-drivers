@@ -33,13 +33,200 @@
 <div class="col-sm-12 col-lg-8">
 <h1 id="update-history">Update History</h1>
 <div class="collapse">
-<input type="checkbox" id="collapse-section-2.1.0" checked aria-hidden="true"> <label for="collapse-section-2.1.0" aria-hidden="true"><strong>2.1.0 / 12-June-2026</strong></label>
+<input type="checkbox" id="collapse-section-2.2.0" checked aria-hidden="true"> <label for="collapse-section-2.2.0" aria-hidden="true"><strong>2.2.0 / 27-November-2026</strong></label>
 <div>
 <h2 id="main-changes">Main changes</h2>
-<h3 id="second-official-release-of-stm32c5xx-hal-drivers">Second Official release of <strong>STM32C5xx HAL Drivers</strong></h3>
+<h3 id="third-official-release-of-stm32c5xx-hal-drivers">Third Official release of <strong>STM32C5xx HAL Drivers</strong></h3>
 <p><br />
 </p>
 <h2 id="contents">Contents</h2>
+<ul>
+<li><strong>HAL/LL Drivers</strong> are available for all peripherals:
+<ul>
+<li><strong>System</strong> : CORTEX, CRS, DBGMCU, DMA (Q), ICACHE, IWDG, PWR, RCC, RTC, SBS, WWDG</li>
+<li><strong>I/O</strong> : EXTI, GPIO</li>
+<li><strong>Analog</strong> : ADC, COMP, DAC, OPAMP</li>
+<li><strong>Timers</strong> : TIM, LPTIM</li>
+<li><strong>Connectivity</strong> : FDCAN, I2C, I3C, SMARTCARD, SMBUS, I2S, SPI, UART, LPUART, USART, USB (HCD/PCD), ETH</li>
+<li><strong>Security</strong> : AES, CCB, HASH, PKA, RNG, TAMP</li>
+<li><strong>Computing</strong> : CORDIC, CRC</li>
+<li><strong>Memory</strong> : FLASH, RAMCFG, XSPI (DLYB)</li>
+<li><strong>Logic Array</strong>: PLAy</li>
+<li><strong>Common</strong> : OS, Timebases, Templates</li>
+</ul></li>
+<li><strong>Utils</strong> are available for FDCAN, I2C, I3C peripherals.</li>
+</ul>
+<p><br />
+</p>
+<ul>
+<li><strong>HAL/LL Drivers</strong> updates
+<ul>
+<li>HAL
+<ul>
+<li>Add HAL_UpdateCoreTickPrio() function to update the core tick interrupt priority. Remove USE_HAL_TICK_INT_PRIORITY from the HAL configuration template.</li>
+<li>Add GetInstance() and GetLLInstance() functions for ADC, COMP, DAC, I2C, I2S, I3C, IWDG, LPTIM, OPAMP, SMARTCARD, SMBUS, SPI, UART, USART, and WWDG.</li>
+<li>Add GetInstance() functions for FDCAN and XSPI.</li>
+</ul></li>
+<li>HAL <strong>ADC</strong>
+<ul>
+<li>Add internal ADC channels for VDDCORE, OPAMP outputs, and PLAy triggers for injected conversions.</li>
+</ul></li>
+<li>HAL <strong>COMP</strong>
+<ul>
+<li>Add DAC2 outputs as inverting inputs, and OPAMP and DAC2 outputs as noninverting inputs.</li>
+</ul></li>
+<li>HAL <strong>CORTEX</strong>
+<ul>
+<li>Add APIs to enable and disable DebugMonitor, query the MPU configuration and region count, and control SysTick with or without interrupts.</li>
+</ul></li>
+<li>HAL/LL <strong>DAC</strong>
+<ul>
+<li>Add DAC2 as a HAL instance, and add TIM3, TIM4, TIM20, and PLAy trigger selections in HAL and LL.</li>
+<li>Remove HAL_DAC_HIGH_FREQ_MODE_ABOVE_160MHZ and LL_DAC_HIGH_FREQ_MODE_ABOVE_160MHZ public definitions that do not apply to STM32C5 supported devices.</li>
+</ul></li>
+<li>HAL/LL <strong>DBGMCU</strong>
+<ul>
+<li>Add trace and trace pin controls, and add Device IDs for STM32C5J1/C5K1 and STM32C5P1/C5Q1.</li>
+</ul></li>
+<li>HAL/LL <strong>DMA</strong>
+<ul>
+<li>Add LPDMA request selections for TIM20 in HAL and LL, and for DAC2 in LL.</li>
+<li>Add HAL LPDMA trigger selections for comparator and PLAy outputs.</li>
+</ul></li>
+<li>HAL <strong>ETH</strong>
+<ul>
+<li>Add APIs to configure MAC VLAN settings and transmit queue VLAN settings.</li>
+<li>Extend the transmit packet configuration and receive callback data structures.</li>
+</ul></li>
+<li>HAL/LL <strong>EXTI</strong>
+<ul>
+<li>Remove lines 41, 42, and 43 from the public HAL and LL public definitions that do not apply to STM32C5 supported devices.</li>
+<li>Add LL_EXTI_LINE_40.</li>
+</ul></li>
+<li>HAL <strong>I3C</strong>
+<ul>
+<li>Add HAL_I3C_CTRL_InitTransferCtxRs() and HAL_I3C_SetRsDMA() functions for repeated-start transfers.</li>
+</ul></li>
+<li>HAL/LL <strong>OPAMP</strong>
+<ul>
+<li>Add HAL_OPAMP_SetLinkNextHandle() function to link OPAMP handles.</li>
+<li>Add timer selections for input multiplexing and programmable gain control.</li>
+</ul></li>
+<li>HAL <strong>PCD</strong>
+<ul>
+<li>Add HAL_PCD_GetCurrentFrame() function to read the current USB frame number.</li>
+</ul></li>
+<li>HAL <strong>PLAy</strong>
+<ul>
+<li>Add HAL PLAy support for STM32C5Q1xx, STM32C5P1xx, STM32C5K1xx, and STM32C5J1xx devices.</li>
+</ul></li>
+<li>HAL/LL <strong>RCC</strong>
+<ul>
+<li>Add DAC sample-and-hold clock configuration and HSE and HSIDIV3 readiness interrupts.</li>
+<li>Add HSIDIV4 and PSIDIV4 as CK48 clock source selections.</li>
+<li>Add HAL_RCC_DisableAllKernelClocks() function.</li>
+<li>Change the signature of HAL_RCC_EnableLSCO() function.</li>
+</ul></li>
+<li>HAL <strong>RNG</strong>
+<ul>
+<li>Change the signatures of HAL_RNG_DisableAutoReset(), HAL_RNG_EnableAutoReset(), HAL_RNG_DisableClockErrorDetection(), HAL_RNG_EnableClockErrorDetection(), and HAL_RNG_SetClockDivider() functions.</li>
+</ul></li>
+<li>HAL/LL <strong>RTC</strong>
+<ul>
+<li>Add privilege item definitions for alarms A and B, calibration, initialization, timestamp, and the wakeup timer.</li>
+</ul></li>
+<li>HAL <strong>SBS</strong>
+<ul>
+<li>Add APIs to read and clear the memory erase status, and to set the Ethernet external PHY interrupt polarity.</li>
+<li>Remove HAL_SBS_IsActiveFlag() function and keep the old definitions as compatibility aliases.</li>
+</ul></li>
+<li>HAL <strong>SMBUS</strong>
+<ul>
+<li>Add sequential DMA transmit and receive APIs for master and slave modes, a master alert callback and its registration API, and the first-and-next-frame transfer option.</li>
+</ul></li>
+<li>LL <strong>SYSTEM</strong>
+<ul>
+<li>Update LL_ID_PACKAGE_LQFP64_AF to LL_ID_PACKAGE_LQFP64_AP that does not apply to STM32C5 supported devices.</li>
+<li>Add LL_ID_PACKAGE_UFQFPN48_AF.</li>
+</ul></li>
+<li>HAL/LL <strong>TIM</strong>
+<ul>
+<li>Change the signatures of HAL TIM break functions for automatic output, main output, break inputs, and break input sources.</li>
+<li>Add LL channel index helpers and timer input and break source selections for comparator and PLAy outputs.</li>
+</ul></li>
+</ul></li>
+</ul>
+<p><br />
+</p>
+<h2 id="development-toolchains-and-compilers">Development toolchains and compilers</h2>
+<ul>
+<li>IAR Embedded Workbench for ARM (EWARM) toolchain V9.60.3 + ST-LINK</li>
+<li>MDK-ARM Keil uVision V5.42</li>
+<li>STM32CubeIDE for Visual Studio Code (GCC13 compiler)</li>
+<li>STM32CubeMX2 V1.2.0</li>
+</ul>
+<p><br />
+</p>
+<h2 id="supported-devices-and-boards">Supported devices and boards</h2>
+<ul>
+<li>STM32C551xx, STM32C552xx, STM32C562xx devices</li>
+<li>STM32C531xx, STM32C532xx, STM32C542xx devices</li>
+<li>STM32C591xx, STM32C593xx, STM32C5A3xx devices</li>
+<li>STM32C5Q1xx, STM32C5P1xx devices</li>
+<li>STM32C5K1xx, STM32C5J1xx devices</li>
+<li>NUCLEO-C562RE (RevB02), NUCLEO-C542RC (RevB02), NUCLEO-C5A3ZG (RevB02) boards</li>
+<li>NUCLEO-C5Q1ZG (RevA01), NUCLEO-C5K1RC (RevA01) boards</li>
+</ul>
+<p><br />
+</p>
+<h2 id="known-limitations">Known limitations</h2>
+<ul>
+<li>HAL DAC
+<ul>
+<li>HAL DAC SampleAndHold functions are not available in this driver version for any STM32C5xx device.<br />
+These functions will be available for STM32C5P1xx and STM32C5Q1x devices in a future release.</li>
+</ul></li>
+<li>HAL ETH
+<ul>
+<li>PTP, hardware timestamping and advanced MAC filtering features are not supported in this driver version and will be considered for a future release.</li>
+</ul></li>
+<li>HAL I2C
+<ul>
+<li>As defined by MIPI, I2C stretch mode is not supported in I3C communication.</li>
+</ul></li>
+<li>HAL I2S
+<ul>
+<li>Using the -Oz optimization in ARMCC6.24.0 may reorder peripheral memory accesses causing initialization and execution issues in HAL I2S driver.</li>
+</ul></li>
+<li>HAL I3C
+<ul>
+<li>Acknowledgement issue is observed after 2 consecutive aborts (interrupt race condition).</li>
+</ul></li>
+</ul>
+<p><br />
+</p>
+<h2 id="backward-compatibility">Backward compatibility</h2>
+<ul>
+<li>None</li>
+</ul>
+<p><br />
+</p>
+<h2 id="dependencies">Dependencies</h2>
+<ul>
+<li>STM32C5xx DFP 2.2.0</li>
+</ul>
+<p><br />
+</p>
+</div>
+</div>
+<div class="collapse">
+<input type="checkbox" id="collapse-section-2.1.0" aria-hidden="true"> <label for="collapse-section-2.1.0" aria-hidden="true"><strong>2.1.0 / 12-June-2026</strong></label>
+<div>
+<h2 id="main-changes-1">Main changes</h2>
+<h3 id="second-official-release-of-stm32c5xx-hal-drivers">Second Official release of <strong>STM32C5xx HAL Drivers</strong></h3>
+<p><br />
+</p>
+<h2 id="contents-1">Contents</h2>
 <ul>
 <li><strong>HAL/LL Drivers</strong> are available for all peripherals:
 <ul>
@@ -95,7 +282,7 @@
 </ul>
 <p><br />
 </p>
-<h2 id="development-toolchains-and-compilers">Development toolchains and compilers</h2>
+<h2 id="development-toolchains-and-compilers-1">Development toolchains and compilers</h2>
 <ul>
 <li>IAR Embedded Workbench for ARM (EWARM) toolchain V9.60.3 + ST-LINK</li>
 <li>MDK-ARM Keil uVision V5.42</li>
@@ -104,7 +291,7 @@
 </ul>
 <p><br />
 </p>
-<h2 id="supported-devices-and-boards">Supported devices and boards</h2>
+<h2 id="supported-devices-and-boards-1">Supported devices and boards</h2>
 <ul>
 <li>STM32C551xx, STM32C552xx, STM32C562xx devices</li>
 <li>STM32C531xx, STM32C532xx, STM32C542xx devices</li>
@@ -113,7 +300,7 @@
 </ul>
 <p><br />
 </p>
-<h2 id="known-limitations">Known limitations</h2>
+<h2 id="known-limitations-1">Known limitations</h2>
 <ul>
 <li>HAL ETH
 <ul>
@@ -134,13 +321,13 @@
 </ul>
 <p><br />
 </p>
-<h2 id="backward-compatibility">Backward compatibility</h2>
+<h2 id="backward-compatibility-1">Backward compatibility</h2>
 <ul>
 <li>None</li>
 </ul>
 <p><br />
 </p>
-<h2 id="dependencies">Dependencies</h2>
+<h2 id="dependencies-1">Dependencies</h2>
 <ul>
 <li>STM32C5xx DFP 2.1.0</li>
 </ul>
@@ -151,11 +338,11 @@
 <div class="collapse">
 <input type="checkbox" id="collapse-section-2.0.0" aria-hidden="true"> <label for="collapse-section-2.0.0" aria-hidden="true"><strong>2.0.0 / 13-March-2026</strong></label>
 <div>
-<h2 id="main-changes-1">Main changes</h2>
+<h2 id="main-changes-2">Main changes</h2>
 <h3 id="first-official-release-of-stm32c5xx-hal-drivers">First Official release of <strong>STM32C5xx HAL Drivers</strong></h3>
 <p><br />
 </p>
-<h2 id="contents-1">Contents</h2>
+<h2 id="contents-2">Contents</h2>
 <ul>
 <li><strong>HAL/LL Drivers</strong> are available for all peripherals:
 <ul>
@@ -173,7 +360,7 @@
 </ul>
 <p><br />
 </p>
-<h2 id="development-toolchains-and-compilers-1">Development toolchains and compilers</h2>
+<h2 id="development-toolchains-and-compilers-2">Development toolchains and compilers</h2>
 <ul>
 <li>IAR Embedded Workbench for ARM (EWARM) toolchain V9.60.3 + ST-LINK</li>
 <li>MDK-ARM Keil uVision V5.42</li>
@@ -182,7 +369,7 @@
 </ul>
 <p><br />
 </p>
-<h2 id="supported-devices-and-boards-1">Supported devices and boards</h2>
+<h2 id="supported-devices-and-boards-2">Supported devices and boards</h2>
 <ul>
 <li>STM32C551xx, STM32C552xx, STM32C562xx devices</li>
 <li>STM32C531xx, STM32C532xx, STM32C542xx devices</li>
@@ -191,7 +378,7 @@
 </ul>
 <p><br />
 </p>
-<h2 id="known-limitations-1">Known limitations</h2>
+<h2 id="known-limitations-2">Known limitations</h2>
 <ul>
 <li>HAL ETH
 <ul>
@@ -217,13 +404,13 @@
 </ul>
 <p><br />
 </p>
-<h2 id="backward-compatibility-1">Backward compatibility</h2>
+<h2 id="backward-compatibility-2">Backward compatibility</h2>
 <ul>
 <li>None</li>
 </ul>
 <p><br />
 </p>
-<h2 id="dependencies-1">Dependencies</h2>
+<h2 id="dependencies-2">Dependencies</h2>
 <ul>
 <li>STM32C5xx DFP 2.0.0</li>
 </ul>

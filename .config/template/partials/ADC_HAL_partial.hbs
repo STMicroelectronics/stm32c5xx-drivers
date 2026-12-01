@@ -19,8 +19,43 @@
 --}}
 {{!==================== partial function: init ====================~}}
 {{#if (eq fct 'init')}}
-{{assign 'regular_sequencer' basic.group_panel.reg_config_t.reg_sequencer~}}
-{{assign 'injected_sequencer' basic.group_panel.inj_config_t.inj_sequencer}}
+{{#with basic}}
+{{#unless (eq multimode.mode "INDEPENDENT")}}
+{{#if @root.adc_mm_other_instance}}
+{{#if (eq multimode.instance_role "MASTER")}}
+  /* Multimode:
+     This ADC instance is selected as master instance.
+     Configuration applied to this ADC instance and linked ADC slave instance:
+     {{@root.adc_mm_other_instance}}
+     Some parameters are imposed by ADC master (sequencer regular and-or injected), some others remain instance wise.
+  */
+
+  /* Initialize and get other ADC handle */
+  hal_adc_handle_t *p_handle_other_adc = mx_{{lowercase @root.adc_mm_other_instance}}_init();
+
+  if (p_handle_other_adc == NULL)
+  {
+    return NULL;
+  }
+
+  /* Link ADC handles */
+  if (HAL_ADC_SetLinkNextHandle(&h{{uppercase @root.current_resource}}, p_handle_other_adc) != HAL_OK)
+  {
+    return NULL;
+  }
+{{else}}{{!multimode_instance_role}}
+  /* Multimode:
+     This ADC instance is selected as slave instance.
+     Configuration performed by ADC master instance:
+     {{@root.adc_mm_other_instance}}
+     Some parameters are imposed by ADC master (sequencer regular and-or injected), some others remain instance wise.
+  */
+{{/if}}{{!multimode_instance_role}}
+{{/if}}{{!@root.adc_mm_other_instance}}
+{{/unless}}
+
+{{assign 'regular_sequencer' group_panel.reg_config_t.reg_sequencer~}}
+{{assign 'injected_sequencer' group_panel.inj_config_t.inj_sequencer}}
   hal_adc_config_t adc_config;
 {{#if (eq (helper_adc_is_sequencer_not_empty @root.regular_sequencer) 1)}}
   hal_adc_channel_config_t adc_channel_config;
@@ -30,11 +65,23 @@
 {{/if}}{{!helper_adc_is_sequencer_empty injected_sequencer}}
 {{/if}}{{!helper_adc_is_sequencer_empty regular_sequencer}}
 
-{{#with basic}}
   adc_config.resolution          = HAL_ADC_RESOLUTION_{{resolution}}_BIT;
   adc_config.sampling_mode       = HAL_ADC_SAMPLING_MODE_{{sampling_mode}};
-  HAL_ADC_SetConfig(&h{{uppercase @root.current_resource}}, &adc_config);
-{{/with}}
+  if (HAL_ADC_SetConfig(&h{{uppercase @root.current_resource}}, &adc_config) != HAL_OK)
+  {
+    return NULL;
+  }
+
+{{assign 'adc_hw_description' (@root.peripheralsResourceManagerAPI.getHardwareIpDescription @root.current_resource)~}}
+{{assign 'adc_gpio_configs' (helper_gpio_get_allocated_resource_needs @root.pinoutAPI @root.current_resource 'all_pins')~}}
+{{assign 'adc_channel_pin_remap_flags' (helper_adc_get_channel_pin_remap_flags channels @root.adc_gpio_configs @root.current_resource 'HAL' @root.regular_sequencer @root.injected_sequencer)~}}
+{{#unless (or (eq @root.adc_channel_pin_remap_flags '') (gt 4 @root.adc_hw_description.features.opbits_gen))}}
+  if (HAL_ADC_SetChannelPinRemap(&h{{uppercase @root.current_resource}}, {{@root.adc_channel_pin_remap_flags}}) != HAL_OK)
+  {
+    return NULL;
+  }
+{{/unless}}
+{{/with}}{{!basic}}
 
 {{!==================== Features basic (mandatory) ====================}}
   /****************************************************************************/
@@ -42,24 +89,42 @@
   /****************************************************************************/
 {{assign 'available_channels' basic.channels}}
 {{#with basic.group_panel}}
-/* ==================== Group Regular ====================*/
 {{#if (eq reg_config_t.grp_reg_sel true)}}
-{{#with reg_config_t}}
+  /* ==================== Group Regular ====================*/
+{{#if (eq @root.multimode_slave_regular true)}}
+  /* Note: ADC multimode slave with group regular: parameters mirrored to ADC master configuration */
+{{/if~}}{{!multimode_slave_regular}}
+{{~#with reg_config_t}}
   hal_adc_reg_config_t reg_config;
-  {{#if (eq trigger_src true)}}
+{{#if (eq trigger_src true)}}
   reg_config.trigger_src        = HAL_ADC_REG_TRIG_SOFTWARE;
-  {{else}}
+{{else}}
+{{#if (helper_adc_is_multiadc_trigger_from_other multiadc_trigger_simult)}}
+  reg_config.trigger_src        = HAL_ADC_REG_TRIG_SIMULT_{{multiadc_trigger_simult}};
+{{~else}}
+{{#if (eq @root.multimode_slave_regular true)}}
+  reg_config.trigger_src        = HAL_ADC_REG_TRIG_{{helper_adc_transform_trigger_name trigger_src_query_other_inst}};
+{{~else}}
   reg_config.trigger_src        = HAL_ADC_REG_TRIG_{{helper_adc_transform_trigger_name trigger_src_query.source}};
+{{~/if}}{{!multimode_slave_regular}}
+{{~/if}}{{!multiadc_trigger_simult}}
   reg_config.trigger_edge       = HAL_ADC_REG_TRIG_EDGE_{{trigger_edge}};
-  {{/if}}
+{{/if}}
   reg_config.sequencer_length   = {{helper_adc_get_sequencer_length @root.regular_sequencer}};
   reg_config.sequencer_discont  = HAL_ADC_REG_SEQ_DISCONT_{{sequencer_discontinuous}};
   reg_config.continuous         = HAL_ADC_REG_CONV_{{continuous}};
   reg_config.overrun            = HAL_ADC_REG_OVR_DATA_{{overrun}};
-  {{#if data_transfer}}
-  reg_config.data_transfer      = HAL_ADC_REG_DATA_TRANSFER_{{data_transfer}};
-  {{/if}}
-  HAL_ADC_REG_SetConfig(&h{{uppercase @root.current_resource}}, &reg_config);
+  if (HAL_ADC_REG_SetConfig(&h{{uppercase @root.current_resource}}, &reg_config) != HAL_OK)
+  {
+    return NULL;
+  }
+{{#if (eq multiadc_trigger_simult "MASTER")}}
+
+  if (HAL_ADC_REG_SetMultiADCTriggerSimult(&h{{uppercase @root.current_resource}}, HAL_ADC_MULTIADC_TRIG_SIMULT_ENABLE) != HAL_OK)
+  {
+    return NULL;
+  }
+{{/if}}
 
 {{#if (eq (helper_adc_is_sequencer_not_empty @root.regular_sequencer) 1)}}
 {{#each reg_sequencer}}
@@ -69,7 +134,10 @@
   adc_channel_config.sampling_time   = HAL_ADC_SAMPLING_TIME_{{channel.sampling_time}};
   adc_channel_config.input_mode      = HAL_ADC_IN_{{channel.single_diff}};
   {{/with}}
-  HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_{{helper_adc_transform_channel_name channel.source}}, &adc_channel_config);
+  if (HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_{{helper_adc_transform_channel_name channel.source}}, &adc_channel_config) != HAL_OK)
+  {
+    return NULL;
+  }
 
 {{/each}}
 {{else}}
@@ -78,26 +146,47 @@
   adc_channel_config.sequencer_rank  = ...; // Channel has not been added in sequencer
   adc_channel_config.sampling_time   = ...; // Channel has not been added in sequencer
   adc_channel_config.input_mode      = ...; // Channel has not been added in sequencer
-  HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_CHANNEL_x , &adc_channel_config);
+  if (HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_CHANNEL_x , &adc_channel_config) != HAL_OK)
+  {
+    return NULL;
+  }
 */
 {{/if}}{{!helper_adc_is_sequencer_not_empty}}
-{{/with}}
+{{/with}}{{!reg_config_t}}
 {{/if}}{{! grp_reg_sel true}}
 {{#if (eq inj_config_t.grp_inj_sel true)}}
-/* ==================== Group Injected ====================*/
-{{#with inj_config_t}}
+  /* ==================== Group Injected ====================*/
+{{#if (eq @root.multimode_slave_injected true)}}
+  /* Note: ADC multimode slave with group injected: parameters mirrored to ADC master configuration */
+{{/if~}}{{!multimode_slave_injected}}
+{{~#with inj_config_t}}
   hal_adc_inj_config_t inj_config;
-  {{#if (eq trigger_src "SOFTWARE")}}
+{{#if (eq trigger_src "SOFTWARE")}}
   inj_config.trigger_src        = HAL_ADC_INJ_TRIG_SOFTWARE;
-  {{else if (eq trigger_src "TRIG_FROM_GRP_REG")}}
+{{else if (eq trigger_src "TRIG_FROM_GRP_REG")}}
   inj_config.trigger_src        = HAL_ADC_INJ_TRIG_FROM_REGULAR;
-  {{else}}
+{{else}}
+{{#if (helper_adc_is_multiadc_trigger_from_other multiadc_trigger_simult)}}
+  inj_config.trigger_src        = HAL_ADC_INJ_TRIG_SIMULT_{{multiadc_trigger_simult}};
+{{~else}}
+{{#if (eq @root.multimode_instance_role "SLAVE")}}
+  inj_config.trigger_src        = HAL_ADC_INJ_TRIG_{{helper_adc_transform_trigger_name trigger_src_query_other_inst}};
+{{~else}}
   inj_config.trigger_src        = HAL_ADC_INJ_TRIG_{{helper_adc_transform_trigger_name trigger_src_query.source}};
+{{~/if}}{{!multimode_instance_role}}
+{{~/if}}{{!multiadc_trigger_simult}}
   inj_config.trigger_edge       = HAL_ADC_INJ_TRIG_EDGE_{{trigger_edge}};
-  {{/if}}
+{{/if}}
   inj_config.sequencer_length   = {{helper_adc_get_sequencer_length @root.injected_sequencer}};
   inj_config.sequencer_discont  = HAL_ADC_INJ_SEQ_DISCONT_{{sequencer_discontinuous}};
   HAL_ADC_INJ_SetConfig(&h{{uppercase @root.current_resource}}, &inj_config);
+{{#if (eq multiadc_trigger_simult "MASTER")}}
+
+  if (HAL_ADC_INJ_SetMultiADCTriggerSimult(&h{{uppercase @root.current_resource}}, HAL_ADC_MULTIADC_TRIG_SIMULT_ENABLE) != HAL_OK)
+  {
+    return NULL;
+  }
+{{/if}}
 
 {{#if (eq (helper_adc_is_sequencer_not_empty @root.injected_sequencer) 1)}}
 {{#each inj_sequencer}}
@@ -107,7 +196,10 @@
   adc_channel_config.sampling_time   = HAL_ADC_SAMPLING_TIME_{{channel.sampling_time}};
   adc_channel_config.input_mode      = HAL_ADC_IN_{{channel.single_diff}};
   {{/with}}
-  HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_{{helper_adc_transform_channel_name channel.source}}, &adc_channel_config);
+  if (HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_{{helper_adc_transform_channel_name channel.source}}, &adc_channel_config) != HAL_OK)
+  {
+    return NULL;
+  }
 
 {{/each}}
 {{else}}
@@ -116,14 +208,65 @@
   adc_channel_config.sequencer_rank  = ...; // Channel has not been added in sequencer
   adc_channel_config.sampling_time   = ...; // Channel has not been added in sequencer
   adc_channel_config.input_mode      = ...; // Channel has not been added in sequencer
-  HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_CHANNEL_x , &adc_channel_config);
+  if (HAL_ADC_SetConfigChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_CHANNEL_x , &adc_channel_config) != HAL_OK)
+  {
+    return NULL;
+  }
 */
 {{/if}}{{!helper_adc_is_sequencer_not_empty}}
-{{/with}}
+{{/with}}{{!inj_config_t}}
 
 {{/if}}{{! grp_inj_sel true}}
-{{/with}}
+{{/with}}{{!basic.group_panel}}
+{{#with basic.multimode}}
+{{#unless (eq mode "INDEPENDENT")}}
+{{#if @root.adc_mm_other_instance}}
+{{#if (eq instance_role "MASTER")}}
+  /* Multimode: configured by ADC master only */
+{{#if (and (eq (helper_adc_is_sequencer_not_empty @root.regular_sequencer) 0) (eq (helper_adc_is_sequencer_not_empty @root.injected_sequencer) 0))}}
+/* Section commented due to ADC group regular/injected configuration not completed
+  hal_adc_mm_config_t adc_mm_config;
+  adc_mm_config.mode = HAL_ADC_MM_{{mode}};
+  adc_mm_config.reg_data_format = HAL_ADC_MM_REG_DATA_{{reg_data_format}};
+{{#unless (eq reg_data_format "EACH_ADC")}}
+  adc_mm_config.reg_data_transfer_packing = HAL_ADC_MM_REG_DATA_TRANSFER_{{reg_data_transfer_packing}};
+{{/unless}}
+{{#if (or (eq mode "DUAL_REG_INTERL") (eq mode "DUAL_REG_INT_INJ_SIM"))}}
+{{#if (eq interl_delay '1')}}
+  adc_mm_config.interl_delay = HAL_ADC_MM_INTERL_DELAY_{{interl_delay}}CYCLE;
+{{else}}
+  adc_mm_config.interl_delay = HAL_ADC_MM_INTERL_DELAY_{{interl_delay}}CYCLES;
+{{/if}}
+{{/if}}
+  if (HAL_ADC_MM_SetConfig(&h{{uppercase @root.current_resource}}, &adc_mm_config) != HAL_OK)
+  {
+    return NULL;
+  }
+*/
+{{else}}
+  hal_adc_mm_config_t adc_mm_config;
+  adc_mm_config.mode = HAL_ADC_MM_{{mode}};
+  adc_mm_config.reg_data_format = HAL_ADC_MM_REG_DATA_{{reg_data_format}};
+{{#unless (eq reg_data_format "EACH_ADC")}}
+  adc_mm_config.reg_data_transfer_packing = HAL_ADC_MM_REG_DATA_TRANSFER_{{reg_data_transfer_packing}};
+{{/unless}}
+{{#if (or (eq mode "DUAL_REG_INTERL") (eq mode "DUAL_REG_INT_INJ_SIM"))}}
+{{#if (eq interl_delay '1')}}
+  adc_mm_config.interl_delay = HAL_ADC_MM_INTERL_DELAY_{{interl_delay}}CYCLE;
+{{else}}
+  adc_mm_config.interl_delay = HAL_ADC_MM_INTERL_DELAY_{{interl_delay}}CYCLES;
+{{/if}}
+{{/if}}
+  if (HAL_ADC_MM_SetConfig(&h{{uppercase @root.current_resource}}, &adc_mm_config) != HAL_OK)
+  {
+    return NULL;
+  }
+{{/if}}{{!sequencers empty}}
 
+{{/if}}{{!instance_role}}
+{{/if}}{{!@root.adc_mm_other_instance}}
+{{/unless}}{{!mode "INDEPENDENT"}}
+{{/with}}{{!basic.multimode}}
 {{!==================== Features additional (optional) ====================}}
   /****************************************************************************/
   /* Configuration of additional features (optional)                          */
@@ -134,7 +277,10 @@
   hal_adc_post_processing_config_t post_processing_config;
   post_processing_config.left_bit_shift           = HAL_ADC_LEFT_BIT_SHIFT_{{left_bit_shift}};
   post_processing_config.gain_compensation_x1000  = {{gain_compensation_x1000}};
-  HAL_ADC_SetConfigPostProcessing(&h{{uppercase @root.current_resource}}, &post_processing_config);
+  if (HAL_ADC_SetConfigPostProcessing(&h{{uppercase @root.current_resource}}, &post_processing_config) != HAL_OK)
+  {
+    return NULL;
+  }
 
 {{/with}}
 {{/if~}}{{!(eq additional.postproc_sel true)~}}
@@ -143,7 +289,10 @@
 {{#with additional.low_power_config_t}}
   hal_adc_low_power_config_t low_power_config;
   low_power_config.lp_auto_wait       = HAL_ADC_LP_AUTO_WAIT_{{helper_adc_boolean_to_enable_disable lp_auto_wait}};
-  HAL_ADC_SetConfigLowPower(&h{{uppercase @root.current_resource}}, &low_power_config);
+  if (HAL_ADC_SetConfigLowPower(&h{{uppercase @root.current_resource}}, &low_power_config) != HAL_OK)
+  {
+    return NULL;
+  }
 
 {{/with}}
 {{/if~}}{{!(eq additional.lowpower_sel true)~}}
@@ -169,12 +318,18 @@
     {{#if (eq awd_channel_mode "ALL")}}
   adc_awd_config.group          = HAL_{{group}};
   adc_awd_config.channel        = HAL_ADC_CHANNEL_ALL;
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_1, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_1, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
     {{!-- AWD1: single channel --}}
     {{else}} {{!-- awd_channel_mode == "SINGLE" --}}
   adc_awd_config.group          = HAL_{{group}};
   adc_awd_config.channel        = HAL_{{helper_adc_transform_channel_name adc_channel.source}};
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_1, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_1, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
     {{/if}}
   {{!-- ================= AWD2 ================= --}}
   {{else if awd2_sel}}
@@ -182,7 +337,10 @@
     {{#if (eq awd_channel_mode "ALL")}}
   adc_awd_config.group          = HAL_{{group}};
   adc_awd_config.channel        = HAL_ADC_CHANNEL_ALL;
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
     {{!-- AWD2: multiple channels --}}
     {{else if (eq awd_channel_mode "MULTIPLE")}}
       {{#if (eq (helper_adc_is_sequencer_not_empty awd2_sequencer) 1)}}
@@ -190,22 +348,34 @@
           {{#if @first}}
   adc_awd_config.group          = HAL_{{../group}};
   adc_awd_config.channel        = HAL_{{helper_adc_transform_channel_name channel.source}};
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
           {{else}}
-  HAL_ADC_SetAnalogWDChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, HAL_{{helper_adc_transform_channel_name channel.source}});
+  if (HAL_ADC_SetAnalogWDChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, HAL_{{helper_adc_transform_channel_name channel.source}}) != HAL_OK)
+  {
+    return NULL;
+  }
           {{/if}}
         {{/each}}
       {{else}}
   /* The list of ADC channels is currently empty, please add a channel in CubeMX2 interface */
   adc_awd_config.group          = HAL_ADC_GROUP_NONE;
   adc_awd_config.channel        = HAL_ADC_CHANNEL_NONE;
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
       {{/if}}
     {{!-- AWD2: single channel --}}
     {{else}} {{!-- awd_channel_mode == "SINGLE" --}}
   adc_awd_config.group          = HAL_{{group}};
   adc_awd_config.channel        = HAL_{{helper_adc_transform_channel_name adc_channel.source}};
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_2, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
     {{/if}}
   {{!-- ================= AWD3 ================= --}}
   {{else if awd3_sel}}
@@ -213,7 +383,10 @@
     {{#if (eq awd_channel_mode "ALL")}}
   adc_awd_config.group          = HAL_{{group}};
   adc_awd_config.channel        = HAL_ADC_CHANNEL_ALL;
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
     {{!-- AWD3: multiple channels --}}
     {{else if (eq awd_channel_mode "MULTIPLE")}}
       {{#if (eq (helper_adc_is_sequencer_not_empty awd3_sequencer) 1)}}
@@ -221,22 +394,34 @@
           {{#if @first}}
         adc_awd_config.group          = HAL_{{../group}};
   adc_awd_config.channel        = HAL_{{helper_adc_transform_channel_name channel.source}};
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
           {{else}}
-  HAL_ADC_SetAnalogWDChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, HAL_{{helper_adc_transform_channel_name channel.source}});
+  if (HAL_ADC_SetAnalogWDChannel(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, HAL_{{helper_adc_transform_channel_name channel.source}}) != HAL_OK)
+  {
+    return NULL;
+  }
           {{/if}}
         {{/each}}
       {{else}}
   /* The list of ADC channels is currently empty, please add a channel in CubeMX2 interface */
   adc_awd_config.group          = HAL_ADC_GROUP_NONE;
   adc_awd_config.channel        = HAL_ADC_CHANNEL_NONE;
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
       {{/if}}
     {{!-- AWD3: single channel --}}
     {{else}} {{!-- awd_channel_mode == "SINGLE" --}}
   adc_awd_config.group          = HAL_{{group}};
   adc_awd_config.channel        = HAL_{{helper_adc_transform_channel_name adc_channel.source}};
-  HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config);
+  if (HAL_ADC_SetConfigAnalogWD(&h{{uppercase @root.current_resource}}, HAL_ADC_AWD_3, &adc_awd_config) != HAL_OK)
+  {
+    return NULL;
+  }
     {{/if}}
   {{/if}}
 {{/with}}
@@ -258,7 +443,10 @@
   ovs_config.shift      = {{shift}};
   {{~/if}}
 {{~/if~}}{{!(eq scope DISABLE)}}
-  HAL_ADC_SetConfigOverSampling(&h{{uppercase @root.current_resource}}, HAL_ADC_OVS_1, &ovs_config);
+  if (HAL_ADC_SetConfigOverSampling(&h{{uppercase @root.current_resource}}, HAL_ADC_OVS_1, &ovs_config) != HAL_OK)
+  {
+    return NULL;
+  }
 
 {{/with}}{{!ovs_panel}}
 {{/if~}}{{!(eq additional.ovs_sel true)~}}
@@ -273,7 +461,10 @@
   offset_config.level                = {{level}};
   offset_config.saturation_signed    = HAL_ADC_OFFSET_SAT_SIGNED_{{helper_adc_boolean_to_enable_disable saturation_signed}};
   offset_config.saturation_unsigned  = HAL_ADC_OFFSET_SAT_UNSIGNED_{{helper_adc_boolean_to_enable_disable saturation_unsigned}};
-  HAL_ADC_SetConfigOffset(&h{{uppercase @root.current_resource}}, HAL_ADC_OFFSET_{{../offset_number}}, &offset_config);
+  if (HAL_ADC_SetConfigOffset(&h{{uppercase @root.current_resource}}, HAL_ADC_OFFSET_{{../offset_number}}, &offset_config) != HAL_OK)
+  {
+    return NULL;
+  }
 
 {{/with}}
 {{/each}}

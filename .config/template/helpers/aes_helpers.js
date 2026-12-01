@@ -21,7 +21,7 @@
 function helper_aes_string_to_vector(str) {
     try {
         console.info(
-            `[INFO] helper_aes_string_to_vector: HEX String=${str}`
+            `helper_aes_string_to_vector: HEX String=${str}`
         );
 
         // Remove '0x' prefix if it exists
@@ -53,7 +53,7 @@ function helper_aes_string_to_vector(str) {
         return result;
 
     } catch (e) {
-        console.error(`[ERROR] helper_aes_string_to_vector: ${e}`);
+        console.error(`helper_aes_string_to_vector: ${e}`);
         return {};
     }
 }
@@ -66,7 +66,7 @@ function helper_aes_string_to_vector(str) {
  */
 function helper_aes_verify_length(str, length) {
     try {
-        console.info(`[INFO] helper_aes_verify_length: HEX String=${str}, Expected Length=${length}`);
+        console.info(`helper_aes_verify_length: HEX String=${str}, Expected Length=${length}`);
 
         // Check if the string is exactly '0x'
         if (str === '0x') {
@@ -85,7 +85,7 @@ function helper_aes_verify_length(str, length) {
 
         return isValidLength;
     } catch (error) {
-        console.error(`[ERROR] helper_aes_verify_length: ${e}`);
+        console.error(`helper_aes_verify_length: ${e}`);
         return {};
     }
 }
@@ -101,7 +101,7 @@ function helper_aes_verify_length(str, length) {
 function helper_aes_verif(str, size) {
     try {
         console.info(
-            `[INFO] helper_aes_verif: HEX String=${str} and Size=${size}`
+            `helper_aes_verif: HEX String=${str} and Size=${size}`
         );
 
         // Remove '0x' prefix if it exists
@@ -119,7 +119,7 @@ function helper_aes_verif(str, size) {
         return adjustedLength < requiredLength ? 1 : 0;
 
     } catch (e) {
-        console.error(`[ERROR] helper_aes_verif: ${e}`);
+        console.error(`helper_aes_verif: ${e}`);
         return {};
     }
 }
@@ -133,7 +133,7 @@ function helper_aes_verif(str, size) {
 function helper_aes_size_header_msg(str) {
     try {
         console.info(
-            `[INFO] helper_aes_size_header_msg: HEX String=${str}`
+            `helper_aes_size_header_msg: HEX String=${str}`
         );
 
         // Remove '0x' prefix if it exists
@@ -146,7 +146,7 @@ function helper_aes_size_header_msg(str) {
         return Math.ceil(numDigits / 8);
 
     } catch (e) {
-        console.error(`[ERROR] helper_aes_size_header_msg: ${e}`);
+        console.error(`helper_aes_size_header_msg: ${e}`);
         return {};
     }
 }
@@ -161,7 +161,7 @@ function helper_aes_size_header_msg(str) {
 function helper_aes_check_last_word(str, nbr) {
     try {
         console.info(
-            `[INFO] helper_aes_check_last_word: HEX String=${str}, Number=${nbr}`
+            `helper_aes_check_last_word: HEX String=${str}, Number=${nbr}`
         );
 
         // Extract the last word of the input
@@ -173,7 +173,7 @@ function helper_aes_check_last_word(str, nbr) {
         return lastWord === target;
 
     } catch (e) {
-        console.error(`[ERROR] helper_aes_check_last_word: ${e}`);
+        console.error(`helper_aes_check_last_word: ${e}`);
         return {};
     }
 }
@@ -186,7 +186,7 @@ function helper_aes_check_last_word(str, nbr) {
 function helper_aes_is_valid_hex(str) {
     try {
         console.info(
-            `[INFO] helper_aes_is_valid_hex: Checking HEX string=${str}`
+            `helper_aes_is_valid_hex: Checking HEX string=${str}`
         );
 
         // Regular expression to match a valid hexadecimal string, optionally prefixed with '0x'
@@ -198,10 +198,19 @@ function helper_aes_is_valid_hex(str) {
         return isValid;
 
     } catch (e) {
-        console.error(`[ERROR] helper_aes_is_valid_hex: ${e}`);
+        console.error(`helper_aes_is_valid_hex: ${e}`);
         return {};
     }
 }
+/**
+ * Retrieve all the interruptions set by AES but not generated.
+ * @param {object} nvic_api Getter on NVIC API.
+ * @param {object} exti_api Getter on EXTI API (not used).
+ * @param {object} resource Current resource.
+ * @param {object} config Current configuration of AES.
+ * @returns {object}
+ */
+
 function helper_aes_get_irq_handler(nvic_api, exti_api, resource, config) {
     let result = [];
     try {
@@ -253,7 +262,7 @@ function helper_aes_get_irq_handler(nvic_api, exti_api, resource, config) {
         }
       }
     } catch (e) {
-      console.error(`[ERROR] helper_aes_get_irq_handler: ${e}`);
+    console.error(`helper_aes_get_irq_handler: ${e}`);
     }
     return result;
   }

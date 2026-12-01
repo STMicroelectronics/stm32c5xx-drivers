@@ -16,16 +16,27 @@
 {{log "DMA_LL fct='init' dma_config:" @root.dma_config~}}
   {{assign 'dma_channel_instance' @root.dma_config.resourceId~}}
   {{assign 'dma_parent' (helper_dma_get_parent @root.dma_channel_instance)~}}
+  {{assign 'dma_config_owner' @root.dma_config.owner~}}
+  {{assign 'dma_config_selector' @root.dma_config.selector~}}
 {{#if (eq fct 'init')}}
 {{! }}
 {{! Generate the DMA code inside the PPPi init function}}
-{{! > DMA_LL fct='init' needs=dma_config_tx.needs}}
+{{! > DMA_LL fct='init' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name independent_init_call=true}}
+{{! independent_init_call is an optional parameter to indicate if the init code is generated in an independent function or not. If true, the clock activation code will be generated.}}
 {{! }}
+  {{~assign 'independent_init_call' independent_init_call~}}
+  {{~assign 'init_model' init_model~}}
+  {{#if (eq @root.init_model undefined)}}
+    {{~assign 'init_model' 0~}}
+  {{/if}}
+{{#if (eq @root.init_model 0)}}
+  /* ################################################## {{@root.dma_config_owner}}{{#unless (eq @root.dma_config_selector 'GLOBAL')}} {{@root.dma_config_selector}}{{/unless}} DMA configuration */
 
-  /* ################################################## {{@root.dma_config.owner}}_{{@root.dma_config.selector}} DMA configuration */
-
+{{#if (or (helper_dma_clock_should_enable @root.dma_parent @root.dma_config_owner 'init' false) @root.independent_init_call)}}
   /* Enable {{@root.dma_parent}} clock */{{! ~}}
 {{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent~}}
+{{assign 'independent_init_call' false~}}
+{{/if}}
 {{#with @root.dma_config.configuration}}
   {{#with basic}}
     {{~assign 'dma_transfer_mode' dma_mode~}}
@@ -59,6 +70,13 @@
   LL_DMA_ConfigTransfer({{@root.dma_channel_instance}},
                         (LL_DMA_SRC_ADDR_{{src_inc}} | LL_DMA_SRC_DATA_WIDTH_{{src_data_width}} | \
                          LL_DMA_DEST_ADDR_{{dest_inc}} | LL_DMA_DEST_DATA_WIDTH_{{dest_data_width}}));
+
+  /* Configure DMA channel hardware request mode */
+  {{#if (helper_dma_is_hw_request_block request)}}
+  {{helper_common_gen_ll_code_subinst 'LL_DMA_SetHWRequestMode' 'LL_DMA_HARDWARE_REQUEST_BLOCK'}}
+  {{else}}
+  {{helper_common_gen_ll_code_subinst 'LL_DMA_SetHWRequestMode' 'LL_DMA_HARDWARE_REQUEST_BURST'}}
+  {{/if}}
   {{/with}}
 
   {{#with additional.data_handling_xfer}}
@@ -115,13 +133,32 @@
   {{@root.dma_node~}}[LL_DMA_NODE_CTR1_REG_OFFSET] |= LL_DMA_DEST_DATA_TRUNC_{{trunc_padd}};
     {{/if}}
   {{/with}}
+  {{#with security_privilege.security.xfer_sec}}
+    {{#if (and (eq src_sec 'SEC') (eq dest_sec 'SEC'))}}
+
+  /* CTR1 register : Transfer access security attributes configuration */
+  {{@root.dma_node~}}[LL_DMA_NODE_CTR1_REG_OFFSET] |= LL_DMA_SEC_ITEM_ALL;
+    {{else if (eq dest_sec 'SEC')}}
+
+  /* CTR1 register : Transfer access security attributes configuration */
+  {{@root.dma_node~}}[LL_DMA_NODE_CTR1_REG_OFFSET] |= LL_DMA_SEC_ITEM_DEST;
+    {{else if (eq src_sec 'SEC')}}
+
+  /* CTR1 register : Transfer access security attributes configuration */
+  {{@root.dma_node~}}[LL_DMA_NODE_CTR1_REG_OFFSET] |= LL_DMA_SEC_ITEM_SRC;
+    {{/if}}
+  {{/with}}
 
   {{#with basic}}
     {{#if request}}
       {{~assign 'req' (helper_dma_get_request @root.dma_channel_instance @root.current_layer request.id)}}
     {{/if}}
   /* CTR2 register : Request and direction configuration */
-  {{@root.dma_node~}}[LL_DMA_NODE_CTR2_REG_OFFSET] = {{@root.req}} | LL_DMA_DIRECTION_{{direction}};
+  {{#if (helper_dma_is_hw_request_block request)}}
+  {{@root.dma_node~}}[LL_DMA_NODE_CTR2_REG_OFFSET] = {{@root.req}} | LL_DMA_HARDWARE_REQUEST_BLOCK | LL_DMA_DIRECTION_{{direction}};
+  {{else}}
+  {{@root.dma_node~}}[LL_DMA_NODE_CTR2_REG_OFFSET] = {{@root.req}} | LL_DMA_HARDWARE_REQUEST_BURST | LL_DMA_DIRECTION_{{direction}};
+  {{/if}}
   {{/with}}
 
   {{#with additional.trigger_xfer}}
@@ -146,6 +183,43 @@
 {{/if}}
 {{/each}}
 
+{{/if}}
+{{else if (eq @root.init_model 2)}}
+  {{~assign 'fct_name' fct_name}}
+  /* Configure the {{@root.dma_channel_instance}} DMA channel for {{@root.dma_config_owner}} {{@root.dma_config_selector}} */
+  if ({{lowercase @root.fct_name}}_{{lowercase @root.dma_channel_instance}}_init() != SYSTEM_OK)
+  {
+    return NULL;
+  }
+
+{{/if}}
+{{else if (eq fct 'init_independently')}}
+  {{! }}
+  {{! Generate the DMA init code in independent function}}
+  {{! > DMA_LL fct='init_independently' needs=dma_config_tx.needs init_model=@root.codegen_ctxt.init_model fct_name=@root.fct_name type='prototype/implementation'}}
+  {{! }}
+{{~assign 'init_model' init_model~}}
+{{#if (eq @root.init_model undefined)}}
+  {{~assign 'init_model' 0~}}
+{{/if}}
+{{~assign 'fct_name' fct_name~}}
+{{~assign 'type' type~}}
+{{#if (or (eq @root.init_model 1) (eq @root.init_model 2))}}
+{{#if (eq @root.type 'prototype')}}
+/**
+  * @brief {{@root.fct_name}} DMA init function.
+  * This function configures the DMA channel associated with {{@root.dma_config_owner}} {{@root.dma_config_selector}}.
+  * @retval SYSTEM_OK.
+  */
+system_status_t {{lowercase @root.fct_name}}_{{lowercase @root.dma_channel_instance}}_init(void);
+{{else}}
+system_status_t {{lowercase @root.fct_name}}_{{lowercase @root.dma_channel_instance}}_init(void)
+{
+{{> DMA_LL fct='init' needs=needs init_model=0 fct_name=@root.fct_name independent_init_call=true}}
+
+  return SYSTEM_OK;
+}
+{{/if}}
 {{/if}}
 {{else if (eq fct 'deinit')}}
 {{! }}
@@ -280,6 +354,8 @@
           {{#with configuration.basic}}
 {{#if (eq dma_mode 2)}}
 {{~assign 'dma_node' (concat (uppercase request.id) '_LLi_reg')~}}
+/* DMA nodes must be 4-byte aligned. */
+__attribute__((section("non_cacheable_area"), aligned(4U)))
 static uint32_t {{@root.dma_node~}}[LL_DMA_NODE_REGISTER_NUM];
 {{~assign 'dma_node_exist' false}}
 {{/if~}}
@@ -342,12 +418,12 @@ uint32_t *mx_{{request.id}}_get_lli_reg(void)
 
 {{else if (eq fct 'config_security')}}
 {{!
- Generate the DMA LL code inside the mx_pppi_config_security function
- > DMA_LL fct='dma_config_security' resource=@root.current_resource
+ Generate the DMA LL code inside the mx_dmax_chy_config_security_privilege function
+ > DMA_LL fct='config_security' resource=@root.current_resource
 ~}}
 {{~assign 'dma_channel_instance' resource}}
 {{assign 'dma_parent' (helper_dma_get_parent @root.dma_channel_instance)}}
-  /* Enable {{@root.dma_parent}} clock */
+  /* Enable {{@root.dma_parent}} clock */{{! ~}}
 {{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent}}
 {{/RCC}}
 {{~assign 'dma_channel' (helper_dma_get_ll_channel @root.dma_channel_instance)}}
@@ -383,7 +459,7 @@ uint32_t *mx_{{request.id}}_get_lli_reg(void)
   {{/if}}
 
   {{#if clock}}
-  /* Disable {{@root.dma_parent}} clock */
+  /* Disable {{@root.dma_parent}} clock */{{! ~}}
   {{#> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.dma_parent}}
   {{/RCC}}
   {{/if}}
@@ -391,7 +467,7 @@ uint32_t *mx_{{request.id}}_get_lli_reg(void)
 {{/with}}
 {{else if (eq fct 'dma_config_security')}}
 {{!
- Generate the DMA LL code inside the mx_pppi_config_security function
+ Generate the DMA LL code inside the mx_pppi_config_security_privilege function
  > DMA_LL fct='dma_config_security' resource=@root.current_resource
 ~}}
 {{~assign 'needs' (@root.DmaAPI.getAllocatedResourceNeedsByHwInstance resource)~}}
@@ -401,12 +477,13 @@ uint32_t *mx_{{request.id}}_get_lli_reg(void)
 {{assign 'dma_channel_instance' resourceId~}}
 {{assign 'dma_config' (@root.DmaAPI.getNeedById needId)~}}
 {{assign 'dma_parent' (helper_dma_get_parent @root.dma_channel_instance)}}
-  {{log "DMA_HAL dma_channel_instance:" @root.dma_channel_instance}}
-  {{log "DMA_HAL dma_config:" @root.dma_config}}
+{{assign 'dma_config_owner' @root.dma_config.owner~}}
+{{assign 'do_enable_clock' (helper_dma_clock_should_enable @root.dma_parent @root.dma_config_owner 'security_cfg' @root.dma_config.configuration.security_privilege.clock)~}}
 
-  /* Enable {{@root.dma_parent}} clock */
-{{#> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent}}
-{{/RCC}}
+{{#if @root.do_enable_clock}}
+  /* Enable {{@root.dma_parent}} clock */{{! ~}}
+{{> RCC fct='generate_peripheral_clock_activation' hw_resource=@root.dma_parent}}
+{{/if}}
 {{~assign 'dma_channel' (helper_dma_get_ll_channel @root.dma_channel_instance)}}
 
 {{#with @root.dma_config.configuration.security_privilege}}
@@ -439,7 +516,7 @@ uint32_t *mx_{{request.id}}_get_lli_reg(void)
   {{/if}}
 
   {{#if clock}}
-  /* Disable {{@root.dma_parent}} clock */
+  /* Disable {{@root.dma_parent}} clock */{{! ~}}
   {{#> RCC fct='generate_peripheral_clock_deactivation' hw_resource=@root.dma_parent}}
   {{/RCC}}
   {{/if}}

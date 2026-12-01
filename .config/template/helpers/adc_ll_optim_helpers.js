@@ -1,13 +1,16 @@
 /**
- * @file Helpers functions used to optimize the LL code in ADC
- * @license
- * Copyright (c) 2024 STMicroelectronics.
- * All rights reserved.
- *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- */
+  * @file Helpers functions used to optimize the LL code in ADC
+  * @license
+  * @attention
+  *
+  * Copyright (c) 2026 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  */
 
 const LL_ADC_functionsV1 = {
   LL_ADC_REG_SetContinuousMode: ["LL_ADC_REG_CONV_SINGLE"],
@@ -18,11 +21,11 @@ const LL_ADC_functionsV1 = {
   LL_ADC_SetLeftBitShift: ["LL_ADC_LEFT_BIT_SHIFT_NONE"],
   LL_ADC_SetLeftBitShiftReg: ["LL_ADC_LEFT_BIT_SHIFT_NONE"],
   LL_ADC_SetLeftBitShiftInj: ["LL_ADC_LEFT_BIT_SHIFT_NONE"],
-  LL_ADC_SetLowPowerMode: ["LL_ADC_LP_MODE_NONE"],
+  LL_ADC_SetLPModeAutoWait: ["LL_ADC_LP_AUTO_WAIT_DISABLE"],
   LL_ADC_SetGainCompensation: [4096],
   LL_ADC_SetSamplingMode: ["LL_ADC_SAMPLING_MODE_NORMAL"],
   LL_ADC_REG_SetSequencerLength:["LL_ADC_REG_SEQ_SCAN_DISABLE"],
-  LL_ADC_REG_SetDataTransferMode: ["LL_ADC_REG_DR_TRANSFER"],
+  LL_ADC_REG_SetDataTransferMode: ["LL_ADC_REG_TRANSFER_DR"],
   LL_ADC_INJ_SetTriggerSource: ["LL_ADC_INJ_TRIG_SOFTWARE"],
   LL_ADC_INJ_SetSequencerLength: ["LL_ADC_INJ_SEQ_SCAN_DISABLE"],
   LL_ADC_INJ_SetSequencerDiscont: ["LL_ADC_INJ_SEQ_DISCONT_DISABLE"],

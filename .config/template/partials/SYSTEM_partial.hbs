@@ -43,6 +43,79 @@
 {{!                                                                                             ~}}
 {{! clock_activation != HAL_CLK_ENABLE_PERIPH_PWR_SYSTEM: pwr clock need to be configured inside application ~}}
 {{!log 'SYSTEM_partial.hbs (fct=gpio_pwr_activation): core_ctxt=' @root.core_ctxt 'port=' port 'pin=' pin~}}
+{{else if (eq fct 'system_timeout_variable')}}
+  {{!~ Generate a local variable to manage the LL SysTick and Software timeout                       ~}}
+  {{!~  SYSTEM fct='system_timeout_variable' timing=100                                              ~}}
+  {{!~  timing: value in ms (if not defined, the local variable is not initialized)                ~}}
+  {{~assign 'timeout_strategy' (@root.EnvVarAPI.getVariableValue 'SYSTEM_PROJECT_LL_TIMEOUT_MECHANISM')~}}
+  {{#if (gt @root.timeout_strategy 0)}}
+#if defined (USE_LL_TIMEOUT) && (USE_LL_TIMEOUT != 0)
+    {{#if (eq @root.timeout_strategy 1)}}
+  __IO uint32_t timeout_ms{{#if timing}} = {{timing}}{{/if}};
+    {{else}}
+      {{#if timing}}
+  /*
+    18U is the number of required instruction cycles for the below loop statement.
+    The timeout value is expressed in ms.
+  */
+      {{/if}}
+  __IO uint32_t timeout_ms{{#if timing}} = {{timing}} * (SystemCoreClock / 18U / 1000U){{/if}};
+    {{/if}}
+#endif /* USE_LL_TIMEOUT */
+
+  {{/if}}
+{{else if (eq fct 'system_timeout_loop')}}
+  {{!~ Generate the timeout loop for while loop in generated code                                             ~}}
+  {{!~  > SYSTEM fct='system_timeout_loop' timing=100 return_if_failed='NULL'                                 ~}}
+  {{!~  timing: value in ms                                                                                   ~}}
+  {{!~          (if set to 'undefined', local variable is set, as done globally at the declaration )          ~}}
+  {{!~  return_if_failed: return value in case of failed (if undefined, by default 'SYSTEM_PERIPHERAL_ERROR') ~}}
+  {{~assign 'timeout_strategy' (@root.EnvVarAPI.getVariableValue 'SYSTEM_PROJECT_LL_TIMEOUT_MECHANISM')}}
+  {{#if (eq @root.timeout_strategy 0)}}
+  /* Infinite loop */
+  do
+  {
+  }
+{{else if (eq @root.timeout_strategy 1)}}
+  /* LL SysTick timeout */
+    {{#unless (eq timing 'undefined')}}
+#if defined (USE_LL_TIMEOUT) && (USE_LL_TIMEOUT == 1)
+  timeout_ms = {{timing}};
+#endif /* USE_LL_TIMEOUT */
+    {{/unless}}
+  do
+  {
+#if defined (USE_LL_TIMEOUT) && (USE_LL_TIMEOUT == 1)
+    if (SysTick_IsActiveCounterFlag() != 0U)
+    {
+      if (timeout_ms-- == 0U)
+      {
+        return {{#if (or return_if_failed (eq return_if_failed ''))}}{{return_if_failed}}{{else}}SYSTEM_PERIPHERAL_ERROR{{/if}};
+      }
+    }
+#endif /* USE_LL_TIMEOUT */
+  }
+{{else if (eq @root.timeout_strategy 2)}}
+  /* LL software timeout */
+    {{#unless (eq timing 'undefined')}}
+#if defined (USE_LL_TIMEOUT) && (USE_LL_TIMEOUT == 2)
+  /*
+    18U is the number of required instruction cycles for the below loop statement.
+    The timeout value is expressed in ms.
+  */
+  timeout_ms = {{timing}} * (SystemCoreClock / 18U / 1000U);
+#endif /* USE_LL_TIMEOUT */
+    {{/unless}}
+  do
+  {
+#if defined (USE_LL_TIMEOUT) && (USE_LL_TIMEOUT == 2)
+    if (timeout_ms-- == 0U)
+    {
+      return {{#if (or return_if_failed (eq return_if_failed ''))}}{{return_if_failed}}{{else}}SYSTEM_PERIPHERAL_ERROR{{/if}};
+    }
+#endif /* USE_LL_TIMEOUT */
+  }
+{{/if}}
 {{else}}
 #warning "Function {{fct}} not present in partial SYSTEM_partial.hbs"
 
